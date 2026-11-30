@@ -60,6 +60,7 @@ repo::remember_max_version() {
 
 repo::db_records() {
   local repo_db="$1"
+  local require_filenames="${2:-false}"
   local -a entries=()
 
   [[ -e "$repo_db" ]] || return 0
@@ -76,12 +77,43 @@ repo::db_records() {
 
   (( ${#entries[@]} > 0 )) || return 0
 
+  if [[ "$require_filenames" == true ]]; then
+    # Prune needs a filename tied to each member, not a sum over the archive.
+    # Keep member boundaries, including when a malformed member has no %NAME%.
+    for entry in "${entries[@]}"; do
+      if ! contents="$(bsdtar -xOf "$repo_db" -- "$entry" 2>/dev/null)" ||
+        ! record="$(awk '
+          /^%(NAME|VERSION|FILENAME)%$/ {
+            key = $0
+            if (++seen[key] != 1 || getline <= 0 || $0 ~ /^%.*%$/) { bad = 1; exit }
+            value[key] = $0
+          }
+          END {
+            name = value["%NAME%"]
+            version = value["%VERSION%"]
+            filename = value["%FILENAME%"]
+            if (bad || name !~ /^[a-zA-Z0-9_@+][a-zA-Z0-9._@+-]*$/ ||
+                version !~ /^[^[:space:]\/]+$/ ||
+                filename !~ /^[^[:space:]\/]+\.pkg\.tar\.[a-zA-Z0-9]+$/ ||
+                filename ~ /\.sig$/) exit 1
+            printf "P\t%s\t%s\nF\t%s\n", name, version, filename
+          }
+        ' <<<"$contents")"; then
+        echo "error: incomplete repository package metadata in: $repo_db ($entry)" >&2
+        return 1
+      fi
+      records+="$record"$'\n'
+    done
+    printf '%s' "$records"
+    return 0
+  fi
+
   # Extract all desc members in one bsdtar invocation. Emit compact records:
   # P <name> <version>, R <provide> <owning package>, and F <archive filename>.
   contents="$(bsdtar -xOf "$repo_db" "${entries[@]}" 2>/dev/null)" || return 1
   records="$(awk '
       function flush_package(    count, lines, i) {
-        if (name != "" && version != "") {
+        if (name ~ /^[a-zA-Z0-9_@+][a-zA-Z0-9._@+-]*$/ && version ~ /^[^[:space:]\/]+$/) {
           printf "P\t%s\t%s\n", name, version
           count = split(provided, lines, "\n")
           for (i = 1; i <= count; i++) {

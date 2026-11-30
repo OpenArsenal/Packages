@@ -33,7 +33,10 @@ MOCK
 #!/usr/bin/env bash
 [[ "$1" == -Qp && "$2" == -- ]] || exit 2
 case "${3##*/}" in
-  kept-*) echo 'kept 1-1' ;;
+  kept-*)
+    if [[ "${3##*/}" == kept-0-* && "${INSPECT_MODE:-ok}" == failed ]]; then exit 44; fi
+    echo 'kept 1-1'
+    ;;
   orphan-*) echo 'orphan 1-1' ;;
   *) exit 2 ;;
 esac
@@ -78,6 +81,10 @@ MOCK
   grep -q 'kept-0-1-x86_64.pkg.tar.zst' "$tmp/log" || fail 'old archive missing from dry-run'
   ! grep -q 'kept-1-1-x86_64.pkg.tar.zst' "$tmp/log" || fail 'published archive listed for deletion'
   [[ -f "$REPO_DIR/kept-0-1-x86_64.pkg.tar.zst" ]] || fail 'dry-run deleted archive'
+
+  INSPECT_MODE=failed bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 || fail 'unreadable archive should be left alone'
+  [[ -f "$REPO_DIR/kept-0-1-x86_64.pkg.tar.zst" && -f "$REPO_DIR/kept-0-1-x86_64.pkg.tar.zst.sig" ]] ||
+    fail 'retention pruning removed an unreadable archive or its signature'
 
   BSDTAR_MODE=ok bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 || fail 'version retention prune failed'
   [[ ! -e "$REPO_DIR/kept-0-1-x86_64.pkg.tar.zst" && ! -e "$REPO_DIR/kept-0-1-x86_64.pkg.tar.zst.sig" ]] || fail 'old unindexed version not removed'
@@ -327,6 +334,30 @@ MOCK
   )
 }
 
+@test "A failed final archive sort cannot publish a partial list" {
+  (
+  local tmp
+  tmp="$(mktemp -d)"
+  trap 'rm -rf -- "$tmp"' EXIT
+  touch "$tmp/one-1-1-any.pkg.tar.zst" "$tmp/two-1-1-any.pkg.tar.zst"
+  source "$root/.mise/lib/repo/update.sh"
+  pacman() { printf '%s 1-1\n' "${3##*/}"; }
+  repo::add_archives() { touch "$tmp/published"; }
+  sort() {
+    if [[ $# -gt 0 ]]; then command sort "$@"; return; fi
+    local first
+    IFS= read -r first
+    printf '%s\n' "$first"
+    return 47
+  }
+  if repo::update_db "$tmp" "$tmp/db" '' false false false false >"$tmp/log" 2>&1; then
+    fail 'partial archive sort was accepted'
+  fi
+  [[ ! -e "$tmp/published" ]] || fail 'partial archive sort reached publication'
+  grep -Fq 'unable to sort selected package names' "$tmp/log" || fail 'sort failure missing diagnostic'
+  )
+}
+
 @test "Archive publication rejects unreadable or malformed metadata" {
   (
   tmp="$(mktemp -d)"
@@ -524,7 +555,7 @@ MOCK
 
 @test "Pruning rejects repository databases with missing package records" {
   (
-  local tmp kept damaged
+  local tmp kept damaged mode
   tmp="$(mktemp -d)"
   trap 'rm -rf -- "$tmp"' EXIT
   mkdir -p "$tmp/bin" "$tmp/repo"
@@ -539,11 +570,21 @@ MOCK
 case "$1" in
   -tf) printf 'kept/desc\ndamaged/desc\n' ;;
   -xOf)
-    printf '%%NAME%%\nkept\n%%VERSION%%\n1-1\n%%FILENAME%%\nkept-1-1-x86_64.pkg.tar.zst\n'
-    printf '%%NAME%%\ndamaged\n'
-    if [[ "${DB_MODE:-ok}" == ok ]]; then
-      printf '%%VERSION%%\n1-1\n%%FILENAME%%\ndamaged-1-1-x86_64.pkg.tar.zst\n'
-    fi
+    [[ "$3" == -- && $# == 4 ]] || exit 89
+    case "$4" in
+      kept/desc)
+        printf '%%NAME%%\nkept\n%%VERSION%%\n1-1\n%%FILENAME%%\nkept-1-1-x86_64.pkg.tar.zst\n'
+        if [[ "$DB_MODE" == balanced-count ]]; then printf '%%FILENAME%%\nother-1-1-x86_64.pkg.tar.zst\n'; fi
+        ;;
+      damaged/desc)
+        printf '%%NAME%%\ndamaged\n'
+        [[ "$DB_MODE" == incomplete ]] || printf '%%VERSION%%\n1-1\n'
+        if [[ "$DB_MODE" == ok ]]; then printf '%%FILENAME%%\ndamaged-1-1-x86_64.pkg.tar.zst\n'; fi
+        if [[ "$DB_MODE" == duplicate-file ]]; then printf '%%FILENAME%%\nkept-1-1-x86_64.pkg.tar.zst\n'; fi
+        ;;
+      *) exit 2 ;;
+    esac
+    exit 0
     ;;
   *) exit 2 ;;
 esac
@@ -559,15 +600,15 @@ printf 'damaged 1-1\n'
 MOCK
   chmod +x "$tmp/bin/"*
 
-  if DB_MODE=incomplete bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1; then
-    fail 'pruning accepted a repository database with a missing version record'
-  fi
-  grep -Fq 'incomplete repository package metadata' "$tmp/log" ||
-    fail 'incomplete repository database had no useful diagnostic'
-  [[ ! -e "$tmp/paccache-called" ]] ||
-    fail 'pruning began before validating all database package records'
-  [[ -f "$kept" && -f "$damaged" && -f "$damaged.sig" ]] ||
-    fail 'pruning deleted an archive after seeing incomplete database metadata'
+  for mode in incomplete balanced-count duplicate-file; do
+    if DB_MODE="$mode" bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1; then
+      fail "pruning accepted $mode repository metadata"
+    fi
+    grep -Eq 'incomplete repository package metadata|duplicate published archive filename' "$tmp/log" ||
+      fail "invalid repository database had no useful diagnostic: $mode"
+    [[ ! -e "$tmp/paccache-called" ]] || fail 'pruning began before validating all database package records'
+    [[ -f "$kept" && -f "$damaged" && -f "$damaged.sig" ]] || fail 'pruning deleted an archive after invalid metadata'
+  done
 
   DB_MODE=ok bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 ||
     fail "complete repository database was rejected: $(cat "$tmp/log")"
