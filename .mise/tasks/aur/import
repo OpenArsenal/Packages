@@ -10,10 +10,11 @@ set -euo pipefail
 
 source="${usage_source:-auto}"
 force="${usage_force:-false}"
-# Mise supplies variadic arguments as a shell-quoted list.
-eval "packages=(${usage_packages:?Provide at least one package name or URL})"
-
 root="${PKGBUILDS_ROOT:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)}"
+source "$root/.mise/lib/task.sh"
+packages=()
+task::read_args packages "${usage_packages:?Provide at least one package name or URL}"
+[[ ${#packages[@]} -gt 0 ]] || { echo 'Provide at least one package name or URL' >&2; exit 1; }
 destination="${PACKAGES_DIR:-$root/packages}"
 mkdir -p -- "$destination"
 temporary=""

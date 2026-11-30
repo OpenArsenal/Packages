@@ -22,13 +22,27 @@ setup() {
   cat >"$tmp/bin/pacman" <<'MOCK'
 #!/usr/bin/env bash
 case "$1" in
-  -Sl) exit 0 ;;
+  -Sl)
+    case "${SYNC_MODE:-ok}" in
+      partial) printf 'test demo 1-1\n'; exit 37 ;;
+      malformed) printf 'test demo\n' ;;
+      absent) printf 'test other 1-1\n' ;;
+      *) printf 'test demo 1-1 [installed]\n' ;;
+    esac
+    ;;
   -Qq)
     [[ "${QUERY_MODE:-ok}" != partial ]] || printf 'demo\n'
     [[ "${QUERY_MODE:-ok}" == ok ]] || exit 37
     printf 'demo\n'
     ;;
-  -Si) printf 'Packager : Fixture Packager\n' ;;
+  -Si)
+    case "${SYNC_MODE:-ok}" in
+      missing) printf 'Name : demo\n' ;;
+      fail) printf 'Packager : partial\n'; exit 48 ;;
+      absent) exit 99 ;;
+      *) printf 'Packager : Fixture Packager\n' ;;
+    esac
+    ;;
   -Qi)
     case "${INFO_MODE:-ok}" in
       fail) printf 'Packager : partial\n'; exit 48 ;;
@@ -75,6 +89,16 @@ MOCK
     fail 'selection dry-run accepted failed installed metadata'
   fi
   cmp -s "$PACKAGES_FILE" "$tmp/original" || fail 'failed metadata dry-run changed saved selection'
+
+  for mode in partial malformed missing fail; do
+    if SYNC_MODE="$mode" bash "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1; then
+      fail "selection accepted $mode sync metadata"
+    fi
+    cmp -s "$PACKAGES_FILE" "$tmp/original" || fail "$mode sync metadata modified the saved selection"
+  done
+  SYNC_MODE=absent usage_dry_run=true bash "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1 ||
+    fail 'a genuinely absent sync entry should not fail selection'
+  [[ -z "$(cat "$tmp/log")" ]] || fail 'an absent sync entry was selected'
 
   QUERY_MODE=ok usage_dry_run=true bash "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1 || fail 'valid selection dry-run failed'
   [[ "$(cat "$tmp/log")" == demo ]] || fail 'dry-run did not list selected package'
@@ -126,13 +150,26 @@ MOCK
   pkg::load_requested "$tmp/not-present" selected || fail 'missing selection file rejected'
   [[ "${#selected[@]}" -eq 0 ]] || fail 'missing selection file did not clear selection'
 
+  ln -s "$tmp/missing-target" "$tmp/dangling"
+  for bad_selection in "$tmp/packages" "$tmp/dangling" "$tmp/missing-parent/.packages"; do
+    selected=(sentinel)
+    if pkg::load_requested "$bad_selection" selected >"$tmp/log" 2>&1; then
+      fail "invalid selection was treated as missing: $bad_selection"
+    fi
+    [[ "${selected[*]}" == sentinel ]] || fail 'invalid selection changed the output array'
+  done
+  if pkg::write_selected "$tmp/packages" demo >"$tmp/log" 2>&1; then
+    fail 'selection writer accepted a directory destination'
+  fi
+  [[ -z "$(find "$tmp/packages" -maxdepth 1 -type f -print)" ]] || fail 'selection writer created a file inside the destination'
+
   pkg::metadata_outputs() {
     printf 'demo\n'
     [[ "${OUTPUT_MODE:-ok}" != partial ]] || return 49
   }
   pacman() {
     case "$1" in
-      -Sl) return 0 ;;
+      -Sl) printf 'demo demo 1-1\n' ;;
       -Qq) printf 'demo\n' ;;
       -Qi|-Si) printf 'Packager : Fixture Packager\n' ;;
       *) return 2 ;;
@@ -174,7 +211,7 @@ MOCK
 
   pacman() {
     case "$1" in
-      -Sl) return 0 ;;
+      -Sl) printf 'test shared 1-1\n' ;;
       -Qq) printf 'shared\n' ;;
       -Qi|-Si) printf 'Packager : Fixture Packager\n' ;;
       *) return 2 ;;
@@ -219,7 +256,7 @@ MOCK
   cat >"$tmp/bin/pacman" <<'MOCK'
 #!/usr/bin/env bash
 case "$1" in
-  -Sl) exit 0 ;;
+  -Sl) printf 'test exclusive 1-1\ntest shared 1-1\n' ;;
   -Qq) printf '%s\n' "$PACMAN_INSTALLED" ;;
   -Qi|-Si) printf 'Packager : Fixture Packager\n' ;;
   *) exit 2 ;;

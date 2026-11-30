@@ -21,7 +21,8 @@ explicit_selection=false
 file_selection=false
 
 if [[ -n "${usage_package:-}" ]]; then
-  read -r -a requested <<< "${usage_package}"
+  task::read_args requested "$usage_package"
+  [[ ${#requested[@]} -gt 0 ]] || { echo 'error: no package names supplied' >&2; exit 1; }
   explicit_selection=true
 else
   pkg::load_requested "$PACKAGES_FILE" requested
@@ -31,8 +32,19 @@ fi
 declare -a package_dirs=()
 
 if [[ "${#requested[@]}" -gt 0 ]]; then
+  packages_real="$(cd -- "$PACKAGES_DIR" && pwd -P)" || exit 1
   for package in "${requested[@]}"; do
+    case "$package" in
+      ''|.|..|*/*) echo "error: expected a package name, not a path: $package" >&2; exit 1 ;;
+    esac
     dir="$PACKAGES_DIR/$package"
+    if [[ -d "$dir" || -L "$dir" ]]; then
+      resolved="$(realpath -e -- "$dir")" || exit 1
+      [[ "$resolved" == "${packages_real%/}/"* ]] || {
+        echo "error: package directory escapes PACKAGES_DIR: $dir" >&2
+        exit 1
+      }
+    fi
 
     if [[ ! -f "$dir/PKGBUILD" ]]; then
       if [[ "$explicit_selection" == "true" ]]; then
@@ -80,6 +92,14 @@ if [[ "${#package_dirs[@]}" -eq 0 ]]; then
   echo "error: no nvchecker-enabled packages found" >&2
   exit 1
 fi
+
+# Check all targets before invoking any tool that can read or execute a recipe.
+for dir in "${package_dirs[@]}"; do
+  if [[ -L "$dir/PKGBUILD" || -L "$dir/.nvchecker.toml" ]]; then
+    echo "error: refusing symlinked recipe inputs: $dir" >&2
+    exit 1
+  fi
+done
 
 # pkgctl treats upstream commit hashes as conventional versions. Keep
 # commit-based recipes out of its upgrade path and compare Git identities

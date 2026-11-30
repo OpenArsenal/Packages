@@ -4,12 +4,17 @@ pkg::load_requested() {
   local packages_file="$1"
   local outvar_name="$2"
   local -n outvar="$outvar_name"
-  local entries
+  local entries parent
 
-  [[ -f "$packages_file" ]] || {
-    outvar=()
-    return 0
-  }
+  if [[ ! -f "$packages_file" ]]; then
+    parent="$(dirname -- "$packages_file")" || return 1
+    if [[ ! -e "$packages_file" && ! -L "$packages_file" && -d "$parent" && -x "$parent" && "${packages_file: -1}" != / ]]; then
+      outvar=()
+      return 0
+    fi
+    echo "error: invalid package selection file: $packages_file" >&2
+    return 1
+  fi
 
   # A process substitution would hide a failed sed/awk and could accept a
   # truncated package selection. Collect and check before modifying outvar.
@@ -62,11 +67,22 @@ pkg::installed_selected() {
     return 1
   }
 
-  LC_ALL=C pacman -Sl "$repo_name" >/dev/null 2>&1 || {
+  local repo_listing listed_repo name version
+  repo_listing="$(LC_ALL=C pacman -Sl -- "$repo_name" 2>/dev/null)" || {
     echo "error: pacman repository unavailable: $repo_name" >&2
     echo "       configure and refresh the repository before selecting installed packages" >&2
     return 1
   }
+
+  declare -A published=()
+  while read -r listed_repo name version _; do
+    [[ -n "$listed_repo" ]] || continue
+    if [[ "$listed_repo" != "$repo_name" || -z "$name" || -z "$version" ]]; then
+      echo "error: invalid pacman repository listing: $repo_name" >&2
+      return 1
+    fi
+    published["$name"]=1
+  done <<<"$repo_listing"
 
   declare -A installed=()
   # Keep each complete source path in an array. Output-to-directory maps store
@@ -78,7 +94,7 @@ pkg::installed_selected() {
   declare -A repo_installed=()
   declare -A selected_dirs=()
 
-  local name pkg_dir output outputs candidate candidate_id exact_dir
+  local pkg_dir output outputs candidate candidate_id exact_dir
   local installed_packager repo_packager
   local covered installed_names
 
@@ -117,7 +133,7 @@ pkg::installed_selected() {
   done
 
   for output in "${!output_dir_ids[@]}"; do
-    [[ -n "${installed[$output]+x}" ]] || continue
+    [[ -n "${installed[$output]+x}" && -n "${published[$output]+x}" ]] || continue
 
     installed_packager="$(pkg::pacman_info_value Q "$output" Packager)" || {
       echo "error: unable to read installed package metadata: $output" >&2
@@ -128,9 +144,10 @@ pkg::installed_selected() {
       return 1
     }
 
-    # A local recipe may not have a published entry in this repository.
-    repo_packager="$(pkg::pacman_info_value S "$repo_name/$output" Packager)" || continue
-    [[ -n "$repo_packager" ]] || continue
+    if ! repo_packager="$(pkg::pacman_info_value S "$repo_name/$output" Packager)" || [[ -z "$repo_packager" ]]; then
+      echo "error: unable to read repository package metadata: $repo_name/$output" >&2
+      return 1
+    fi
     [[ "$installed_packager" == "$repo_packager" ]] || continue
 
     repo_installed["$output"]=1
@@ -187,18 +204,23 @@ pkg::installed_selected() {
   shopt -u nullglob
 }
 
-pkg::write_selected() {
+pkg::write_selected() (
   local packages_file="$1"
   shift
 
   local tmp
-  tmp="$(mktemp "${packages_file}.XXXXXX")"
+  if [[ ( -e "$packages_file" || -L "$packages_file" ) && ! -f "$packages_file" ]]; then
+    echo "error: invalid package selection destination: $packages_file" >&2
+    return 1
+  fi
+  tmp="$(mktemp -- "${packages_file}.XXXXXX")" || return 1
+  trap 'rm -f -- "$tmp"' EXIT
 
   if (( $# > 0 )); then
-    printf '%s\n' "$@" >"$tmp"
+    printf '%s\n' "$@" >"$tmp" || return 1
   else
-    : >"$tmp"
+    : >"$tmp" || return 1
   fi
 
-  mv "$tmp" "$packages_file"
-}
+  mv -T -- "$tmp" "$packages_file"
+)
