@@ -1,6 +1,6 @@
 pkgbase = ollama-cuda12
 	pkgdesc = CUDA 12 backend for Ollama (Pascal-compatible)
-	pkgver = 0.40.18
+	pkgver = 0.40.19
 	pkgrel = 1
 	url = https://github.com/ollama/ollama
 	arch = x86_64
@@ -10,17 +10,17 @@ pkgbase = ollama-cuda12
 	makedepends = git
 	makedepends = gcc14
 	makedepends = patchelf
-	depends = ollama=0.40.18
+	depends = ollama=0.40.19
 	depends = cuda12
 	depends = glibc
 	depends = libgcc
 	depends = libstdc++
-	provides = ollama-cuda=0.40.18
+	provides = ollama-cuda=0.40.19
 	conflicts = ollama-cuda
 	conflicts = ollama-cuda13
 	options = !lto
-	source = git+https://github.com/ollama/ollama#tag=v0.40.18
-	sha256sums = 82af7918eb75b81a00e40102d2593021017aa558a500ea81d215ac8fedef4705
-	b2sums = 5a01ce425b006b29203f1121415c58a64e4eeac6a774801f2e769c403c0bc628ad4476012cb44d013af5755acce72562d780aa1f50028f4fb43b99008671a9ea
+	source = ollama-0.40.19.tar.gz::https://github.com/ollama/ollama/archive/refs/tags/v0.40.19.tar.gz
+	sha256sums = bbd385cb813a26fa2e1ce19c398a3d3125a224673f6b2a1807de337101442d66
+	b2sums = 8a064705dcc68370e09f839dbb860c6150212efeb5f8257c81d4b67feac8c364173587b0b878fd92afcb60b5b86f99c3813a2ec9633606931015bd7a71d2fd99
 
 pkgname = ollama-cuda12

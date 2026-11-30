@@ -1,5 +1,5 @@
 pkgname=ollama-cuda12
-pkgver=0.40.18
+pkgver=0.40.19
 pkgrel=1
 pkgdesc='CUDA 12 backend for Ollama (Pascal-compatible)'
 arch=(x86_64)
@@ -22,10 +22,11 @@ makedepends=(
 )
 provides=("ollama-cuda=${pkgver}")
 conflicts=('ollama-cuda' 'ollama-cuda13')
-source=("git+${url}#tag=v${pkgver}")
-sha256sums=('82af7918eb75b81a00e40102d2593021017aa558a500ea81d215ac8fedef4705')
-b2sums=('5a01ce425b006b29203f1121415c58a64e4eeac6a774801f2e769c403c0bc628ad4476012cb44d013af5755acce72562d780aa1f50028f4fb43b99008671a9ea')
+source=("ollama-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
+sha256sums=('bbd385cb813a26fa2e1ce19c398a3d3125a224673f6b2a1807de337101442d66')
+b2sums=('8a064705dcc68370e09f839dbb860c6150212efeb5f8257c81d4b67feac8c364173587b0b878fd92afcb60b5b86f99c3813a2ec9633606931015bd7a71d2fd99')
 
+_source_dir="ollama-${pkgver}"
 _build_dir='build/llama-server-cuda_v12'
 _payload_dir='dist/lib/ollama/cuda_v12'
 
@@ -52,7 +53,7 @@ _require_cuda12() {
 }
 
 _assert_cuda_payload() {
-  local payload="${srcdir}/ollama/${_payload_dir}"
+  local payload="${srcdir}/${_source_dir}/${_payload_dir}"
   local backend="${payload}/libggml-cuda.so"
   local rpath
 
@@ -75,6 +76,21 @@ _assert_cuda_payload() {
 
 build() {
   _require_cuda12
+
+  # Keep compiler temporary files in the build workspace
+  # rather than the size-limited chroot /tmp tmpfs.
+  export TMPDIR="${srcdir}/.cuda-tmp"
+  install -dm700 "${TMPDIR}"
+
+  # Limit peak memory usage during CUDA compilation.
+  local _build_jobs=2
+
+  export CMAKE_BUILD_PARALLEL_LEVEL="${_build_jobs}"
+  export MAKEFLAGS="-j${_build_jobs}"
+
+  printf '==> CUDA build jobs: %s\n' "${_build_jobs}"
+  printf '==> Compiler temporary directory: %s\n' "${TMPDIR}"
+  df -h "${TMPDIR}"
 
   local _path_flags=(
     "-ffile-prefix-map=${srcdir}=."
@@ -99,7 +115,7 @@ build() {
   export CXX=g++-14
   export CUDAHOSTCXX=g++-14
 
-  cd ollama
+  cd "${srcdir}/${_source_dir}"
   rm -rf -- "${_build_dir}" dist
 
   cmake -S llama/server --preset llama_cuda_v12_linux \
@@ -108,21 +124,25 @@ build() {
     -D CMAKE_SKIP_BUILD_RPATH=ON \
     -D CMAKE_BUILD_WITH_INSTALL_RPATH=OFF \
     -D CMAKE_INSTALL_RPATH='' \
-    -D CMAKE_CUDA_FLAGS="-Wno-deprecated-gpu-targets -t 2 ${_cuda_path_flags[*]}"
+    -D CMAKE_CUDA_FLAGS="-Wno-deprecated-gpu-targets -t 1 ${_cuda_path_flags[*]}"
 
-  cmake --build "${_build_dir}"
+  cmake --build "${_build_dir}" --parallel "${_build_jobs}"
   cmake --install "${_build_dir}" --component llama-server
 
   # The CUDA plugin is installed one directory below Ollama's shared
   # libraries. Keep bundled CUDA libraries local while allowing the loader
   # to resolve libggml-base.so.0 and friends from /usr/lib/ollama.
-  patchelf --set-rpath '$ORIGIN:$ORIGIN/..' "${srcdir}/ollama/${_payload_dir}/libggml-cuda.so"
+  patchelf --set-rpath '$ORIGIN:$ORIGIN/..' "${srcdir}/${_source_dir}/${_payload_dir}/libggml-cuda.so"
 
   _assert_cuda_payload
+
+  # Remove temporary compiler files after a successful build.
+  rm -rf -- "${srcdir}/.cuda-tmp"
+  unset TMPDIR
 }
 
 package() {
-  cd ollama
+  cd "${srcdir}/${_source_dir}"
   _assert_cuda_payload
 
   install -dm755 "${pkgdir}/usr/lib/ollama"
