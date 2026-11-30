@@ -29,10 +29,12 @@ while (( $# )); do
 done
 [[ -n "$output" && -n "$url" ]] || exit 91
 printf '%s\n' "$url" >>"$FFMPEG_CURL_LOG"
-if [[ "$url" == *'148.0.7778.221'* ]]; then
+if [[ "${FFMPEG_TRANSPORT_FAIL:-0}" == 1 ]]; then
+  exit 7
+elif [[ "$url" == *'148.0.7778.221'* ]]; then
   code="${FFMPEG_HTTP_STATUS:-404}"
 else
-  code=200
+  code="${FFMPEG_FALLBACK_STATUS:-200}"
 fi
 if [[ "$code" == 200 ]]; then
   cat "$FFMPEG_DEPS_B64" >"$output"
@@ -82,6 +84,42 @@ MOCK
       fail "$variant changed unrelated PKGBUILD content"
     grep -Fq 'was not public' "$tmp/output" ||
       fail "$variant did not explain the genuine 404 fallback"
+
+    # A caller outside the checkout still selects its own default PKGBUILD.
+    (cd "$tmp" && printf '_chromium_version=old\n_chromium_ffmpeg_ref=old\n_vivaldi_major_version=8.0\n' >PKGBUILD
+      printf 'unchanged\n' >.SRCINFO
+      FFMPEG_HTTP_STATUS=200 FFMPEG_CURL_LOG="$tmp/curl.log" FFMPEG_DEPS_B64="$tmp/deps.base64" \
+        PATH="$tmp/bin:$PATH" bash "$source_pkg" 148.0.7778.221 '' 8.3 >"$tmp/output" 2>"$tmp/errors"
+      [[ ! -s "$tmp/errors" ]]
+      grep -Fxq '_vivaldi_major_version=8.3' PKGBUILD
+      grep -Fxq 'unchanged' .SRCINFO)
+
+    run bash "$source_pkg" --help
+    [[ "$status" == 0 && "$output" == *'usage: update-ffmpeg-ref.sh'* ]]
+    run bash "$source_pkg" --latest unexpected
+    [[ "$status" == 2 && "$output" == 'usage: updater --latest' ]]
+    run bash "$source_pkg" invalid "$tmp/PKGBUILD"
+    [[ "$status" == 2 && "$output" == *'invalid Chromium version'* ]]
+
+    cp "$tmp/PKGBUILD" "$tmp/original"
+    printf '@@@ invalid base64\n' >"$tmp/invalid"
+    printf 'no matching DEPS field\n' | base64 >"$tmp/no-ref"
+    for mode in transport decode no-ref missing; do
+      local body="$tmp/deps.base64" exact=200 lower=200 transport=0 version=148.0.7778.221 expected_calls=1
+      case "$mode" in
+        transport) transport=1 ;;
+        decode) body="$tmp/invalid" ;;
+        no-ref) body="$tmp/no-ref" ;;
+        missing) version=148.0.7778.1; lower=404; expected_calls=2 ;;
+      esac
+      : >"$tmp/curl.log"
+      run env PATH="$tmp/bin:$PATH" FFMPEG_CURL_LOG="$tmp/curl.log" FFMPEG_DEPS_B64="$body" \
+        FFMPEG_HTTP_STATUS="$exact" FFMPEG_FALLBACK_STATUS="$lower" FFMPEG_TRANSPORT_FAIL="$transport" \
+        bash "$source_pkg" "$version" "$tmp/PKGBUILD"
+      [[ "$status" == 1 ]] || fail "$variant accepted $mode: $output"
+      [[ "$(wc -l <"$tmp/curl.log")" == "$expected_calls" ]] || fail "$variant probed unexpected tags: $mode"
+      cmp -s "$tmp/original" "$tmp/PKGBUILD" || fail "$variant changed PKGBUILD after $mode"
+    done
   done
   )
 }
