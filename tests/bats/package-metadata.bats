@@ -169,6 +169,66 @@ MOCK
   )
 }
 
+@test "Installed checks reject unsanitized state paths and redact upstream output" {
+  (
+  local tmp config
+  tmp="$(mktemp -d)"
+  trap 'rm -rf -- "$tmp"' EXIT
+  mkdir -p "$tmp/bin" "$tmp/packages/sample"
+  export PKGBUILDS_ROOT="$root" PACKAGES_DIR="$tmp/packages" PATH="$tmp/bin:$PATH" TEST_TMP="$tmp"
+  export GITHUB_TOKEN='test-secret-from-fixture'
+  printf 'pkgbase = sample\n\tpkgname = sample\n' >"$PACKAGES_DIR/sample/.SRCINFO"
+  config="$PACKAGES_DIR/sample/.nvchecker.toml"
+  cat >"$tmp/bin/pacman" <<'MOCK'
+#!/usr/bin/env bash
+[[ "${PACMAN_EMPTY:-false}" == true ]] || printf 'sample 1.0-1\n'
+MOCK
+  cat >"$tmp/bin/timeout" <<'MOCK'
+#!/usr/bin/env bash
+[[ "$1" == --kill-after=1s && "$2" == 30s ]] || exit 89
+shift 2
+exec "$@"
+MOCK
+  cat >"$tmp/bin/nvchecker" <<'MOCK'
+#!/usr/bin/env bash
+touch "$TEST_TMP/called"
+if grep -Fq 'newver' "${@: -1}"; then touch "$TEST_TMP/state-written"; fi
+for ((i=1; i<$#; i++)); do
+  if [[ "${!i}" == --keyfile ]]; then
+    j=$((i+1))
+    stat -c %a -- "${!j}" >"$TEST_TMP/keyfile-mode"
+  fi
+done
+if [[ "${UPSTREAM_MODE:-ok}" == fail ]]; then
+  printf '{"level":"error","event":"upstream echoed %s"}\n' "$GITHUB_TOKEN"
+  exit 1
+fi
+printf '%s\n' 'true' '"non-object log"'
+printf '{"event":"updated","name":"sample","version":"%s"}\n' "$GITHUB_TOKEN"
+MOCK
+  printf '#!/usr/bin/env bash\nexit 89\n' >"$tmp/bin/vercmp"
+  chmod +x "$tmp/bin/"*
+
+  printf '[__config__]\n"newver" = "%s/state"\n[sample]\nsource = "github"\n' "$tmp" >"$config"
+  if usage_strict=true bash "$root/.mise/tasks/check-installed" >"$tmp/log" 2>&1; then
+    fail 'strict check accepted an unsanitized state path'
+  fi
+  grep -Fq 'unable to make nvchecker config read-only' "$tmp/log" || fail 'read-only refusal missing diagnostic'
+  [[ ! -e "$tmp/called" && ! -e "$tmp/state-written" ]] || fail 'unsanitized config reached nvchecker'
+
+  printf '[__config__]\nnewver = "%s/state"\n[sample]\nsource = "github"\n' "$tmp" >"$config"
+  for mode in ok fail; do
+    UPSTREAM_MODE="$mode" bash "$root/.mise/tasks/check-installed" >"$tmp/log" 2>&1 ||
+      fail 'non-strict check failed instead of reporting an upstream warning'
+    grep -Fq '[REDACTED]' "$tmp/log" || fail 'warning did not redact the fixture token'
+    ! grep -Fq "$GITHUB_TOKEN" "$tmp/log" || fail 'warning disclosed the fixture token'
+    [[ ! -e "$tmp/state-written" && "$(cat "$tmp/keyfile-mode")" == 600 ]] || fail 'check did not isolate state or token'
+  done
+  PACMAN_EMPTY=true bash "$root/.mise/tasks/check-installed" >"$tmp/log" 2>&1 || fail 'empty installed list caused an error'
+  grep -Fq 'Checked 0 installed local package(s).' "$tmp/log" || fail 'empty installed list showed phantom packages'
+  )
+}
+
 @test "SRCINFO consistency check rejects missing or stale metadata" {
   (
   tmp="$(mktemp -d)"

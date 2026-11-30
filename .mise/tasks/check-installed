@@ -6,7 +6,7 @@ set -euo pipefail
 
 strict="${usage_strict:-false}"
 
-for tool in pacman nvchecker jq vercmp timeout; do
+for tool in pacman nvchecker jq vercmp timeout python3; do
   command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
 done
 root="${PKGBUILDS_ROOT:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)}"
@@ -24,6 +24,7 @@ source_dir="$(cd -- "$source_dir" && pwd -P)" || {
 installed="$(pacman -Q)" || exit 1
 declare -A versions=() rows=() counts=()
 while read -r name version; do
+  [[ -n "$name" ]] || continue
   versions["$name"]="$version"
 done <<< "$installed"
 
@@ -37,14 +38,31 @@ trap 'exit 143' TERM
 # Authentication is configured locally, not fetched on each task invocation.
 auth=()
 if [[ -n "${GITHUB_TOKEN:-}" ]]; then
-  printf '[keys]\n"github.com" = %s\n' "$(printf '%s' "$GITHUB_TOKEN" | jq -Rs .)" > "$work/keys.toml"
+  quoted_token="$(printf '%s' "$GITHUB_TOKEN" | jq -Rs .)" || exit 1
+  printf '[keys]\n"github.com" = %s\n' "$quoted_token" > "$work/keys.toml"
   auth=(--keyfile "$work/keys.toml")
 fi
 
 record() {
   local status="$1" name="$2" detail="$3"
+  if [[ -n "${GITHUB_TOKEN:-}" ]]; then detail="${detail//"$GITHUB_TOKEN"/[REDACTED]}"; fi
   counts[$status]=$(( ${counts[$status]:-0} + 1 ))
   rows[$status]+="  $name: $detail"$'\n'
+}
+
+stateless_config() {
+  sed -E '/^[[:space:]]*(oldver|newver)[[:space:]]*=/d' "$1" >"$2" || return 1
+  # Check that no alternate TOML spelling survives and no unrelated value changed.
+  python3 -I -c 'import sys, tomllib
+with open(sys.argv[1], "rb") as source, open(sys.argv[2], "rb") as candidate:
+    original = tomllib.load(source)
+    filtered = tomllib.load(candidate)
+options = original.get("__config__", {})
+if not isinstance(options, dict):
+    sys.exit(1)
+for key in ("oldver", "newver"):
+    options.pop(key, None)
+sys.exit(original != filtered)' "$1" "$2" 2>/dev/null
 }
 
 compare() {
@@ -100,7 +118,10 @@ for srcinfo in "$source_dir"/*/.SRCINFO; do
   fi
 
   # Keep checks read-only even for configs that normally write version-state files.
-  sed -E '/^[[:space:]]*(oldver|newver)[[:space:]]*=/d' "$config" > "$work/config.toml"
+  if ! stateless_config "$config" "$work/config.toml"; then
+    for name in "${names[@]}"; do record warning "$name" 'unable to make nvchecker config read-only'; done
+    continue
+  fi
   if [[ -t 2 ]]; then printf '\r\033[2KChecking %s…' "${names[0]}" >&2; fi
   result=0
   (cd -- "$directory" && timeout --kill-after=1s 30s nvchecker --logger json --failures --tries 1 \
@@ -114,30 +135,32 @@ for srcinfo in "$source_dir"/*/.SRCINFO; do
         if grep -Eqi 'rate.?limit' "$work/log"; then
           reason='GitHub rate limit reached; set GITHUB_TOKEN in .env or retry later'
         else
-          reason="$(jq -Rrs '[split("\n")[] | fromjson? | select(.level == "error") | .event] | unique | join("; ")' "$work/log")"
+          reason="$(jq -Rrs '[split("\n")[] | fromjson? | objects | select(.level == "error") | .event | strings] | unique | join("; ")' "$work/log")" || reason=''
           reason="${reason:-nvchecker exited $result; check the package config or upstream}"
         fi
         ;;
     esac
-    # Never include the locally supplied token in diagnostics.
-    if [[ -n "${GITHUB_TOKEN:-}" ]]; then reason="${reason//"$GITHUB_TOKEN"/[REDACTED]}"; fi
     for name in "${names[@]}"; do record warning "$name" "$reason"; done
     continue
   fi
 
   for name in "${names[@]}"; do
     latest="$(jq -Rrs --arg name "$name" --arg base "$base" '
-      [split("\n")[] | fromjson? | select(.event == "updated" or .event == "up-to-date")]
+      [split("\n")[] | fromjson? | objects | select(.event == "updated" or .event == "up-to-date")]
       | (map(select(.name == $name))[0] // map(select(.name == $base))[0]
          // (if length == 1 then .[0] else null end))
-      | .version // empty
-    ' "$work/log")"
+      | .version | strings
+    ' "$work/log")" || latest=''
     if [[ -z "$latest" ]]; then
       record warning "$name" 'no unambiguous upstream version returned'
       continue
     fi
     compare "$name" "${versions[$name]}" "$latest"
-    [[ "$latest" =~ ^[[:xdigit:]]{40,64}$ ]] && latest="${latest:0:12}"
+    if [[ -n "${GITHUB_TOKEN:-}" && "$latest" == *"$GITHUB_TOKEN"* ]]; then
+      latest="${latest//"$GITHUB_TOKEN"/[REDACTED]}"
+    elif [[ "$latest" =~ ^[[:xdigit:]]{40,64}$ ]]; then
+      latest="${latest:0:12}"
+    fi
     detail="${versions[$name]} -> $latest"
     if [[ "$status" == unknown ]]; then
       record warning "$name" "unsupported comparison ($detail)"
