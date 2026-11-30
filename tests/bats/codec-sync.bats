@@ -188,6 +188,29 @@ for restore_fails in (False, True):
             assert not backups and build.read_bytes() == original[0]
     else:
         raise AssertionError("pair replacement accepted a failed second rename")
+
+# A signal can arrive after the kernel has already completed the second rename.
+directory = work / "interrupted"
+directory.mkdir()
+build = directory / "PKGBUILD"
+info = directory / ".SRCINFO"
+build.write_bytes(original[0])
+info.write_bytes(original[1])
+
+def interrupt_replace(src, dst):
+    replace(src, dst)
+    if dst == info:
+        raise KeyboardInterrupt
+
+try:
+    with patch.object(codec.os, "replace", side_effect=interrupt_replace):
+        codec.install_pair(directory, candidate, "new info", original)
+except KeyboardInterrupt:
+    assert build.read_bytes() == b"new build" and info.read_bytes() == b"new info"
+    assert next(directory.glob(".PKGBUILD.codec-*")).read_bytes() == original[0]
+    assert next(directory.glob("..SRCINFO.codec-*")).read_bytes() == original[1]
+else:
+    raise AssertionError("pair replacement swallowed the interrupt")
 PY
 }
 
