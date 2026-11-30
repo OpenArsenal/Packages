@@ -100,9 +100,8 @@ pkg::apply_release_update() (
   local tmp stage field rc build_tmp="" info_tmp=""
 
   # These recipes pin Chromium source revisions as well as pkgver.
-  local helper
-  for helper in update-ffmpeg-ref.sh; do
-    [[ -f "$dir/$helper" ]] || continue
+  local helper=update-ffmpeg-ref.sh
+  if [[ -f "$dir/$helper" ]]; then
     if pkgctl version check --verbose "$dir"; then
       exit 0
     else
@@ -115,7 +114,7 @@ pkg::apply_release_update() (
       exit 0
     fi
     exit "$rc"
-  done
+  fi
 
   tmp="$(mktemp -d)" || exit 1
   trap 'rm -rf -- "$tmp"; [[ -z "$build_tmp" ]] || rm -f -- "$build_tmp"; [[ -z "$info_tmp" ]] || rm -f -- "$info_tmp"' EXIT
