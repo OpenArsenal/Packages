@@ -64,6 +64,13 @@ assert_version() {
   VERCMP_MODE=fail assert_version false 1 '<=' 1
   VERCMP_MODE=malformed assert_version false 1 '=' 1
   VERCMP_MODE=fail assert_version true 1 '' ''
+
+  run repo::version_satisfies 2 '=' 1
+  [[ "$status" -eq 1 ]] || fail 'ordinary mismatch returned the wrong status'
+  VERCMP_MODE=fail run repo::version_satisfies 1 '=' 1
+  [[ "$status" -eq 2 ]] || fail 'comparator failure was indistinguishable from a mismatch'
+  VERCMP_MODE=malformed run repo::version_satisfies 1 '=' 1
+  [[ "$status" -eq 2 ]] || fail 'malformed comparator output was indistinguishable from a mismatch'
 }
 
 @test "Version index retains the highest valid version and rejects comparator errors" {

@@ -50,6 +50,8 @@ pkg::update_exact_deps_available() {
       self_version="$(pkg::metadata_version "$stage")" || return 2
       if repo::version_satisfies "$self_version" "$op" "$ver"; then
         continue
+      elif (( $? != 1 )); then
+        return 2
       fi
       echo "Deferred ${original##*/}: incompatible split-package dependency $raw" >&2
       return 1
@@ -67,6 +69,8 @@ pkg::update_exact_deps_available() {
       repo::ensure_index "$REPO_DIR" || return 2
       if repo::is_dep_satisfied "$REPO_DIR" "$dep" "$op" "$ver"; then
         continue
+      elif (( $? != 1 )); then
+        return 2
       fi
     fi
 

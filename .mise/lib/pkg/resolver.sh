@@ -113,6 +113,8 @@ pkg::provider_matches_version() {
     actual="$(pkg::metadata_version "$pkg_dir")" || return 2
     if repo::version_satisfies "$actual" "$op" "$ver"; then
       return 0
+    elif (( $? != 1 )); then
+      return 2
     fi
   else
     local rc=$?
@@ -125,9 +127,11 @@ pkg::provider_matches_version() {
     provide_op=""
     provide_ver=""
     spec::parse "$raw" provide_name provide_op provide_ver
-    if [[ "$provide_name" == "$wanted" && "$provide_op" == '=' && -n "$provide_ver" ]] &&
-      repo::version_satisfies "$provide_ver" "$op" "$ver"; then
+    [[ "$provide_name" == "$wanted" && "$provide_op" == '=' && -n "$provide_ver" ]] || continue
+    if repo::version_satisfies "$provide_ver" "$op" "$ver"; then
       return 0
+    elif (( $? != 1 )); then
+      return 2
     fi
   done <<<"$provides"
 
@@ -248,7 +252,7 @@ pkg::all_outputs_in_repo() {
     [[ -n "$output" ]] || continue
     found=true
     [[ -n "${REPO_PACKAGE_VERSION[$output]-}" ]] || return 1
-    repo::version_satisfies "${REPO_PACKAGE_VERSION[$output]}" ">=" "$version" || return 1
+    repo::version_satisfies "${REPO_PACKAGE_VERSION[$output]}" ">=" "$version" || return $?
   done <<<"$outputs"
 
   if [[ "$found" != true ]]; then
@@ -323,6 +327,8 @@ pkg::plan_deps() {
 
     if repo::is_dep_satisfied "$REPO_DIR" "$dep" "$op" "$ver"; then
       continue
+    elif (( $? != 1 )); then
+      return 1
     fi
 
     # Prefer distro packages over unselected local recipes.
@@ -477,7 +483,10 @@ pkg::finalize_plan() {
         [[ -n "$repo_owner" ]] || continue
         if [[ -n "$op" && -n "$ver" ]]; then
           [[ -n "$published_ver" ]] || continue
-          repo::version_satisfies "$published_ver" "$op" "$ver" || continue
+          repo::version_satisfies "$published_ver" "$op" "$ver" || {
+            (( $? == 1 )) && continue
+            return 1
+          }
         fi
         if [[ -n "${output_provider[$repo_owner]+x}" ]]; then
           retired_match=true
@@ -489,9 +498,12 @@ pkg::finalize_plan() {
       [[ "$retired_match" == "true" && "$unchanged_match" != "true" ]] || continue
 
       # A separately published real package may still satisfy the name.
-      if [[ -n "${REPO_PACKAGE_VERSION[$dep]+x}" ]] &&
-        repo::version_satisfies "${REPO_PACKAGE_VERSION[$dep]}" "$op" "$ver"; then
-        continue
+      if [[ -n "${REPO_PACKAGE_VERSION[$dep]+x}" ]]; then
+        if repo::version_satisfies "${REPO_PACKAGE_VERSION[$dep]}" "$op" "$ver"; then
+          continue
+        elif (( $? != 1 )); then
+          return 1
+        fi
       fi
 
       # Replacement packages may continue providing the alias, change its
@@ -511,7 +523,10 @@ pkg::finalize_plan() {
           [[ "$provided_name" == "$dep" ]] || continue
           if [[ -n "$op" && -n "$ver" ]]; then
             [[ "$provided_op" == "=" && -n "$provided_ver" ]] || continue
-            repo::version_satisfies "$provided_ver" "$op" "$ver" || continue
+            repo::version_satisfies "$provided_ver" "$op" "$ver" || {
+              (( $? == 1 )) && continue
+              return 1
+            }
           fi
           [[ "$j" == "$i" ]] || prerequisites["$i"]+="$j "
           matching_replacement=true

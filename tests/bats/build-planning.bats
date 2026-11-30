@@ -903,7 +903,7 @@ MOCK
 
 @test "Build tasks validate and plan before invoking privileged setup" {
   (
-  local tmp task rc
+  local tmp task rc mode
   tmp="$(mktemp -d)"
   trap 'rm -rf -- "$tmp"' EXIT
   mkdir -p "$tmp/bin" "$tmp/packages with spaces/demo" "$tmp/repo"
@@ -945,6 +945,10 @@ MOCK
   cat >"$tmp/bin/vercmp" <<'MOCK'
 #!/usr/bin/env bash
 [[ "$1" == "$2" ]] || exit 83
+case "${VERCMP_MODE:-ok}" in
+  fail) printf 'partial\n'; exit 84 ;;
+  malformed) printf 'invalid\n'; exit 0 ;;
+esac
 printf '0\n'
 MOCK
   chmod +x "$tmp/bin/"*
@@ -977,6 +981,14 @@ MOCK
   [[ ! -e "$tmp/setup-calls" ]] || fail 'up-to-date packages still triggered setup'
   grep -Fq 'No packages need building.' "$tmp/log" ||
     fail 'no-work build did not report that setup was skipped'
+
+  for mode in fail malformed; do
+    if VERCMP_MODE="$mode" usage_package=demo bash "$root/.mise/tasks/pkg/build" >"$tmp/log" 2>&1; then
+      fail "build accepted $mode version comparison"
+    fi
+    [[ ! -e "$tmp/setup-calls" ]] || fail "$mode comparison reached privileged setup"
+    grep -Eq 'unable to compare package versions|invalid vercmp result' "$tmp/log" || fail 'comparison failure was hidden'
+  done
 
   # The setup call order must be repo:create then chroot:create. The
   # chroot mock deliberately fails, so no build or publication can begin.

@@ -24,10 +24,14 @@ repo::version_satisfies() {
   [[ -z "$op" || -z "$wanted" ]] && return 0
 
   local cmp
-  cmp="$(vercmp "$actual" "$wanted")" || return 1
+  # 0 matches, 1 does not match, and 2 means the comparison is unavailable.
+  if ! cmp="$(vercmp "$actual" "$wanted")"; then
+    printf 'error: unable to compare package versions: %s and %s\n' "$actual" "$wanted" >&2
+    return 2
+  fi
   case "$cmp" in
     -1|0|1) ;;
-    *) return 1 ;;
+    *) printf 'error: invalid vercmp result for %s and %s\n' "$actual" "$wanted" >&2; return 2 ;;
   esac
 
   case "$op" in
@@ -266,11 +270,14 @@ repo::is_dep_satisfied() {
   local op="$3"
   local ver="$4"
 
-  repo::ensure_index "$repo_dir" || return 1
+  repo::ensure_index "$repo_dir" || return 2
 
-  if [[ -n "${REPO_PACKAGE_VERSION[$dep]+x}" ]] \
-    && repo::version_satisfies "${REPO_PACKAGE_VERSION[$dep]}" "$op" "$ver"; then
-    return 0
+  if [[ -n "${REPO_PACKAGE_VERSION[$dep]+x}" ]]; then
+    if repo::version_satisfies "${REPO_PACKAGE_VERSION[$dep]}" "$op" "$ver"; then
+      return 0
+    elif (( $? != 1 )); then
+      return 2
+    fi
   fi
 
   [[ -n "${REPO_PROVIDE_PRESENT[$dep]+x}" ]] || return 1
@@ -281,8 +288,11 @@ repo::is_dep_satisfied() {
 
   local provided
   while IFS= read -r provided; do
-    if [[ -n "$provided" ]] && repo::version_satisfies "$provided" "$op" "$ver"; then
+    [[ -n "$provided" ]] || continue
+    if repo::version_satisfies "$provided" "$op" "$ver"; then
       return 0
+    elif (( $? != 1 )); then
+      return 2
     fi
   done <<< "${REPO_PROVIDE_VERSIONS[$dep]-}"
   return 1
