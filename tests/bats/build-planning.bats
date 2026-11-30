@@ -930,7 +930,7 @@ MOCK
 [[ "$1" == run ]] || exit 80
 printf '%s\n' "$*" >>"$TEST_TMP/setup-calls"
 case "$2" in
-  repo:create) exit 0 ;;
+  repo:create) exit "${REPO_CREATE_STATUS:-0}" ;;
   chroot:create) exit 47 ;;
   *) exit 81 ;;
 esac
@@ -995,19 +995,21 @@ MOCK
   # chroot mock deliberately fails, so no build or publication can begin.
   rm -f "$REPO_DB"
   for task in build build-selected; do
+    local -a args=(env usage_package=demo bash "$root/.mise/tasks/pkg/$task")
     rm -f "$tmp/setup-calls"
-    if [[ "$task" == build ]]; then
-      if usage_package=demo bash "$root/.mise/tasks/pkg/build" >"$tmp/log" 2>&1; then
-        fail 'single-package build ignored setup failure'
-      else
-        rc=$?
-      fi
+    if REPO_CREATE_STATUS=46 "${args[@]}" >"$tmp/log" 2>&1; then
+      fail "pkg:$task ignored repository setup failure"
     else
-      if bash "$root/.mise/tasks/pkg/build-selected" >"$tmp/log" 2>&1; then
-        fail 'selected build ignored setup failure'
-      else
-        rc=$?
-      fi
+      rc=$?
+    fi
+    [[ "$rc" -eq 46 && "$(cat "$tmp/setup-calls")" == 'run repo:create' ]] ||
+      fail "pkg:$task continued past repository setup failure or changed its status: $rc"
+
+    rm -f "$tmp/setup-calls"
+    if "${args[@]}" >"$tmp/log" 2>&1; then
+      fail "pkg:$task ignored chroot setup failure"
+    else
+      rc=$?
     fi
     [[ "$rc" -eq 47 ]] || fail "pkg:$task changed chroot setup failure status: $rc"
     [[ -f "$tmp/setup-calls" ]] || fail "pkg:$task did not invoke setup"

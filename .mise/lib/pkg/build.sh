@@ -1,5 +1,18 @@
 # shellcheck shell=bash
 
+pkg::plan_and_build() {
+  # Selection and a complete plan must precede any privileged setup.
+  pkg::plan_selected "$@"
+  if (( ${#PKG_PLAN[@]} == 0 )); then
+    echo "No packages need building."
+    return 0
+  fi
+
+  mise run repo:create
+  mise run chroot:create
+  pkg::build_plan
+}
+
 pkg::pacman_can_resolve() {
   local spec="$1"
 

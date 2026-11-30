@@ -19,14 +19,4 @@ pkg::load_requested "$PACKAGES_FILE" requested
   exit 1
 }
 
-# Planning can fail on an invalid selection or dependency before any
-# setup; empty plans must not invoke privileged provisioning either.
-pkg::plan_selected "$PACKAGES_DIR" "${usage_force:-false}" "${requested[@]}"
-if (( ${#PKG_PLAN[@]} == 0 )); then
-  echo "No packages need building."
-  exit 0
-fi
-
-mise run repo:create
-mise run chroot:create
-pkg::build_plan
+pkg::plan_and_build "$PACKAGES_DIR" "${usage_force:-false}" "${requested[@]}"
