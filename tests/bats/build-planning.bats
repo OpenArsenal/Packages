@@ -551,6 +551,7 @@ MOCK
   repo::index_reset
   REPO_INDEX_DIR="$REPO_DIR"
   REPO_PACKAGE_VERSION[libdemo]='1-1'
+  pkg::pacman_can_resolve() { return 1; }
 
   # In Ubuntu CI, model just the Arch version comparison used in the
   # versioned case. The planner itself and metadata readers remain real.
