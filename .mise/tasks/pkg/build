@@ -13,15 +13,4 @@ source "${PKGBUILDS_ROOT}/.mise/lib/pkg.sh"
 task::bootstrap
 task::require_env PACKAGES_DIR REPO_DIR REPO_DB CHROOT_DIR
 
-target="${usage_package:-$PWD}"
-# Validate the requested recipe and resolve the complete build plan before
-# provisioning any repository or privileged chroot resources.
-pkg::plan_selected "$PACKAGES_DIR" "${usage_force:-false}" "$target"
-if (( ${#PKG_PLAN[@]} == 0 )); then
-  echo "No packages need building."
-  exit 0
-fi
-
-mise run repo:create
-mise run chroot:create
-pkg::build_plan
+pkg::plan_and_build "$PACKAGES_DIR" "${usage_force:-false}" "${usage_package:-$PWD}"
