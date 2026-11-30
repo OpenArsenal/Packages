@@ -9,7 +9,7 @@ strict="${usage_strict:-false}"
 for tool in pacman nvchecker jq vercmp timeout python3; do
   command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
 done
-root="${PKGBUILDS_ROOT:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)}"
+root="${PKGBUILDS_ROOT:-${MISE_CONFIG_ROOT:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)}}"
 source_dir="${PACKAGES_DIR:-$root/packages}"
 # A typo or inaccessible source directory must not become a successful
 # zero-package report, even when --strict is requested.

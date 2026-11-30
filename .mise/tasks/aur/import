@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE lock="openarsenal-packaging-state"
+#MISE lock="{{ vars.packaging_state_lock }}"
 #MISE description="Import AUR or Arch Linux packaging into packages/"
 #USAGE arg "<packages>" var=#true help="Package names or HTTPS packaging URLs"
 #USAGE flag "--source <source>" default="auto" help="Packaging source" {
@@ -11,8 +11,8 @@ set -euo pipefail
 
 source="${usage_source:-auto}"
 force="${usage_force:-false}"
-root="${PKGBUILDS_ROOT:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)}"
-source "$root/.mise/lib/task.sh"
+root="${PKGBUILDS_ROOT:-${MISE_CONFIG_ROOT:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)}}"
+source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
 packages=()
 task::read_args packages "${usage_packages:?Provide at least one package name or URL}"
 [[ ${#packages[@]} -gt 0 ]] || { echo 'Provide at least one package name or URL' >&2; exit 1; }

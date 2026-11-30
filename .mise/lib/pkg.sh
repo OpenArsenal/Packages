@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 
-source "${PKGBUILDS_ROOT}/.mise/lib/spec.sh"
-source "${PKGBUILDS_ROOT}/.mise/lib/pkg/list.sh"
-source "${PKGBUILDS_ROOT}/.mise/lib/pkg/metadata.sh"
-source "${PKGBUILDS_ROOT}/.mise/lib/pkg/build.sh"
-source "${PKGBUILDS_ROOT}/.mise/lib/pkg/resolver.sh"
+source "${BASH_SOURCE[0]%/*}/spec.sh"
+source "${BASH_SOURCE[0]%/*}/pkg/list.sh"
+source "${BASH_SOURCE[0]%/*}/pkg/metadata.sh"
+source "${BASH_SOURCE[0]%/*}/pkg/build.sh"
+source "${BASH_SOURCE[0]%/*}/pkg/resolver.sh"

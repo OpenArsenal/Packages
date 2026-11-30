@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-#MISE lock="openarsenal-packaging-state"
+#MISE lock="{{ vars.packaging_state_lock }}"
 #MISE description="Populate PACKAGES_FILE with packages installed from REPO_NAME"
 #USAGE flag "-n --dry-run" help="Print the selected package list without writing PACKAGES_FILE"
 
-source "${PKGBUILDS_ROOT}/.mise/lib/task.sh"
-source "${PKGBUILDS_ROOT}/.mise/lib/pkg.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
+source "$task_lib_dir/pkg.sh"
 
 task::bootstrap
 task::require_env PACKAGES_DIR PACKAGES_FILE REPO_NAME

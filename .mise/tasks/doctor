@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Check tools used by the package workflows"
 
-source "${PKGBUILDS_ROOT}/.mise/lib/task.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/../lib/task.sh"
 
 task::bootstrap
 

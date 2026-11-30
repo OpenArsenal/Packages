@@ -14,7 +14,7 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[2]
+MISE_DIR = Path(__file__).resolve().parents[1]
 COMPOSITE = {"chromium-ffmpeg", "vivaldi-ffmpeg"}
 BROWSER_VERSION = r"[0-9]+(?:\.[0-9]+){3}"
 FFMPEG_VERSION = r"[0-9]+(?:\.[0-9]+){1,2}"
@@ -163,7 +163,7 @@ def sync(directory):
         work = Path(work)
         stage = work / name
         run(["bash", "-c", 'set -euo pipefail; source "$1"; pkg::stage_update_recipe "$2" "$3"',
-             "_", str(ROOT / ".mise/lib/pkg/update.sh"), str(directory), str(stage)])
+             "_", str(MISE_DIR / "lib/pkg/update.sh"), str(directory), str(stage)])
         recipe = stage / "PKGBUILD"
         versions = latest(stage, names)
         target = versions[name]

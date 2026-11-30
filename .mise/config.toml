@@ -1,6 +1,10 @@
 # Packaging mutations rely on mise resource locks, including nested tasks.
 min_version = "2026.11.14"
 
+[vars]
+# Keep the existing lock identity across OpenArsenal worktrees.
+packaging_state_lock = "openarsenal-packaging-state"
+
 [tools]
 bats = "1.14.0"
 shellcheck = "0.11.0"
@@ -40,7 +44,7 @@ run = "bash .mise/lib/install-bats-libs.sh"
 [tasks."lint:shell"]
 description = "Run ShellCheck on packaging Bash helpers and mise task scripts (opt-in)"
 shell = "bash -o pipefail -c"
-run = "find .mise/lib .mise/tasks .mise/scripts/codec-ref.sh -type f -print0 | xargs -0 -r shellcheck -s bash -S warning"
+run = "find .mise/lib .mise/tasks .mise/scripts/codec-ref.sh -type f ! -name '*.toml' -print0 | xargs -0 -r shellcheck -s bash -S warning"
 
 [tasks.default]
 description = "List available tasks"
@@ -61,13 +65,3 @@ run = "bats tests/bats/build-planning.bats tests/bats/chroot-config.bats tests/b
 [tasks."test:all"]
 description = "Run the root shared suite and then the package-root test suite"
 run = ["mise run test", "cd packages && mise run test"]
-
-[tasks."repo:maintain"]
-description = "Update, reconcile, prune, and refresh the published repository"
-lock = "openarsenal-packaging-state"
-run = [
-  "mise run repo:update",
-  "mise run repo:clean",
-  "mise run repo:prune",
-  "mise run repo:refresh-sync",
-]

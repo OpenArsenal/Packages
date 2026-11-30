@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-#MISE lock="openarsenal-packaging-state"
+#MISE lock="{{ vars.packaging_state_lock }}"
 #MISE description="Remove database entries for packages no longer defined in packages/"
 #USAGE flag "-d --dry-run" help="Print stale database package names without changing the database"
 #USAGE flag "--refresh-sync" help="Refresh the host pacman sync database after changes"
 
-source "${PKGBUILDS_ROOT}/.mise/lib/task.sh"
-source "${PKGBUILDS_ROOT}/.mise/lib/repo.sh"
-source "${PKGBUILDS_ROOT}/.mise/lib/pkg.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
+source "$task_lib_dir/repo.sh"
+source "$task_lib_dir/pkg.sh"
 
 task::bootstrap
 task::require_env PACKAGES_DIR REPO_DB REPO_NAME
