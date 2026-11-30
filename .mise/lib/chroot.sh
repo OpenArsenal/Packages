@@ -120,15 +120,23 @@ chroot::create() {
     return 1
   fi
 
-  task::run_root mkdir -p "$CHROOT_DIR"
-
-  local mount_opts
-  mount_opts="$(findmnt --noheadings --output OPTIONS --target "$CHROOT_DIR" 2>/dev/null || true)"
+  local mount_opts mount_target
+  mount_target="$(realpath -m -- "$CHROOT_DIR")" || return 1
+  while [[ ! -e "$mount_target" ]]; do
+    mount_target="${mount_target%/*}"
+    mount_target="${mount_target:-/}"
+  done
+  if ! mount_opts="$(findmnt --noheadings --output OPTIONS --target "$mount_target")" || [[ -z "$mount_opts" ]]; then
+    echo "error: unable to inspect chroot mount options: $mount_target" >&2
+    return 1
+  fi
   if [[ ",$mount_opts," == *,nosuid,* ]]; then
     echo "error: chroot filesystem is mounted nosuid: $CHROOT_DIR" >&2
     echo "       set CHROOT_BASE to a filesystem that permits setuid binaries" >&2
     return 1
   fi
+
+  task::run_root mkdir -p -- "$CHROOT_DIR" || return 1
 
   local resolved_conf
   resolved_conf="$(mktemp)"
@@ -192,14 +200,36 @@ chroot::destroy() {
   esac
 
   task::require_env CHROOT_BASE
-  local base target
+  local base target path protected mounts mount
   base="$(realpath -m -- "$CHROOT_BASE")" || return 1
   target="$(realpath -m -- "$CHROOT_DIR")" || return 1
 
-  if [[ "$base" == "/" || "${target%/*}" != "$base" ]]; then
+  if [[ "$base" == "/" || "${target%/*}" != "$base" || -L "${CHROOT_DIR%/}" ]]; then
     echo "error: refusing unsafe CHROOT_DIR: $CHROOT_DIR" >&2
     return 1
   fi
 
-  task::run_root rm -rf -- "$CHROOT_DIR"
+  for path in "${REPO_DIR:-}" "${REPO_DB:-}"; do
+    [[ -n "$path" ]] || continue
+    protected="$(realpath -m -- "$path")" || return 1
+    if [[ "$target" == "$protected" || "$protected" == "$target/"* || "$target" == "${protected%/}/"* ]]; then
+      echo "error: chroot overlaps published repository data: $path" >&2
+      return 1
+    fi
+  done
+
+  # Raw findmnt output escapes whitespace and backslashes in mount targets.
+  if ! mounts="$(findmnt --list --raw --noheadings --output TARGET)" || [[ -z "$mounts" ]]; then
+    echo "error: unable to inspect mounts before deleting: $target" >&2
+    return 1
+  fi
+  while IFS= read -r mount; do
+    printf -v mount '%b' "$mount"
+    if [[ "$mount" == "$target" || "$mount" == "$target/"* ]]; then
+      echo "error: refusing to delete chroot containing a mount: $mount" >&2
+      return 1
+    fi
+  done <<<"$mounts"
+
+  task::run_root rm -rf --one-file-system -- "$target"
 }

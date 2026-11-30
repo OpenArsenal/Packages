@@ -432,6 +432,7 @@ MOCK
       relative) printf 'var/lib/pacman/\n' ;;
       root) printf '/\n' ;;
       slashes) printf '////\n' ;;
+      multiline) printf '%s\n' "$tmp/db" "$tmp/outside" ;;
       ok) printf '%s/db/../db///\n' "$tmp" ;;
       *) return 2 ;;
     esac
@@ -445,13 +446,26 @@ MOCK
     esac
   }
 
-  for mode in fail empty relative root slashes; do
+  for mode in fail empty relative root slashes multiline; do
     rm -f -- "$tmp/calls"
     if DBPATH_MODE="$mode" repo::refresh_sync_db demo >"$tmp/log" 2>&1; then
       fail "sync refresh accepted unsafe or failed DBPath: $mode"
     fi
     [[ ! -e "$tmp/calls" ]] || fail "sync cleanup ran after $mode DBPath"
   done
+
+  mkdir -p "$tmp/db" "$tmp/outside"
+  ln -s "$tmp/outside" "$tmp/db/sync"
+  if repo::refresh_sync_db demo >"$tmp/log" 2>&1; then
+    fail 'sync refresh followed an outside sync directory'
+  fi
+  if repo::refresh_sync_db '../demo' >"$tmp/log" 2>&1; then
+    fail 'sync refresh accepted a path as a repository name'
+  fi
+  [[ ! -e "$tmp/calls" ]] || fail 'unsafe sync inputs reached privileged commands'
+  rm -- "$tmp/db/sync"
+  mkdir "$tmp/db/sync"
+  touch "$tmp/db/sync/demo.dbg.db"
 
   rm -f -- "$tmp/calls"
   if RUN_ROOT_MODE=rm-fail repo::refresh_sync_db demo >"$tmp/log" 2>&1; then
@@ -473,14 +487,38 @@ MOCK
   repo::refresh_sync_db demo >"$tmp/log" 2>&1 ||
     fail "valid sync refresh failed: $(cat "$tmp/log")"
   [[ "$(wc -l <"$tmp/calls")" -eq 2 ]] || fail 'valid sync refresh missed a step'
-  grep -Fq "rm -f $tmp/db/sync/demo.db" "$tmp/calls" ||
+  grep -Fq "rm -f -- $tmp/db/sync/demo.db" "$tmp/calls" ||
     fail 'sync cleanup used the wrong pacman DBPath'
   grep -Fq "$tmp/db/sync/demo.files" "$tmp/calls" ||
     fail 'sync cleanup missed repository file index'
+  ! grep -Fq 'demo.dbg.db' "$tmp/calls" || fail 'sync cleanup targeted another repository'
   grep -qx 'pacman -Sy --noconfirm' "$tmp/calls" ||
     fail 'valid sync refresh did not invoke pacman -Sy'
 
   echo 'PASS sync_dbpath_failures (failed and unsafe DBPath, cleanup failures, sync failures)'
+  )
+}
+
+@test "Mise repo update preview cannot provision an absent repository" {
+  (
+  local tmp command
+  tmp="$(mktemp -d)"
+  trap 'rm -rf -- "$tmp"' EXIT
+  mkdir "$tmp/bin"
+  export REPO_DIR="$tmp/repo" REPO_DB="$tmp/repo/demo.db" PATH="$tmp/bin:$PATH" TEST_TMP="$tmp"
+  for command in sudo install repo-add pacman; do
+    cat >"$tmp/bin/$command" <<'MOCK'
+#!/usr/bin/env bash
+touch "$TEST_TMP/mutation-attempted"
+exit 78
+MOCK
+    chmod +x "$tmp/bin/$command"
+  done
+  if (cd "$root" && mise run repo:update --dry-run --refresh-sync) >"$tmp/log" 2>&1; then
+    fail 'preview unexpectedly found a repository to inspect'
+  fi
+  grep -Fq "unable to enumerate package archives in $REPO_DIR" "$tmp/log" || fail "unexpected preview error: $(cat "$tmp/log")"
+  [[ ! -e "$REPO_DIR" && ! -e "$tmp/mutation-attempted" ]] || fail 'preview attempted to create or mutate repository state'
   )
 }
 

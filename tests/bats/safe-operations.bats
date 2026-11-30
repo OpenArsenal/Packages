@@ -18,10 +18,21 @@ setup() {
   source "$root/.mise/lib/task.sh"
   source "$root/.mise/lib/chroot.sh"
 
+  findmnt() {
+    [[ "$*" == '--list --raw --noheadings --output TARGET' ]] || return 76
+    case "${MOUNT_MODE:-ok}" in
+      fail) printf '/\n'; return 47 ;;
+      empty) return 0 ;;
+      target) printf '/\n%s\n' "$tmp/base/build" ;;
+      nested) printf '/\n%s\\x20data\n' "$tmp/base/build/mounted" ;;
+      ok) printf '/\n%s\n' "$tmp/base/build-other/mount" ;;
+    esac
+  }
+
   # Only permit fixture deletion, even if a safety check regresses.
   task::run_root() {
     printf '%s\n' "$*" >>"$tmp/root-called"
-    [[ "$*" == "rm -rf -- $tmp/base/build" ]] || return 77
+    [[ "$*" == "rm -rf --one-file-system -- $tmp/base/build" ]] || return 77
     rm -rf -- "$tmp/base/build"
   }
 
@@ -41,10 +52,52 @@ setup() {
   [[ ! -e "$tmp/root-called" && -d "$tmp/base/build" ]] ||
     fail 'root-level base reached root deletion'
 
+  for mode in fail empty target nested; do
+    if MOUNT_MODE="$mode" chroot::destroy >"$tmp/log" 2>&1; then
+      fail "chroot deletion accepted mount condition: $mode"
+    fi
+    [[ ! -e "$tmp/root-called" ]] || fail "mount condition $mode reached root deletion"
+  done
+  for repo in "$tmp/base" "$tmp/base/build" "$tmp/base/build/published"; do
+    if REPO_DIR="$repo" chroot::destroy >"$tmp/log" 2>&1; then
+      fail "chroot deletion accepted overlapping repo: $repo"
+    fi
+  done
+  if REPO_DB="$tmp/base/build/published.db" chroot::destroy >"$tmp/log" 2>&1; then
+    fail 'chroot deletion accepted an overlapping database'
+  fi
+  [[ ! -e "$tmp/root-called" ]] || fail 'published data overlap reached root deletion'
+
   chroot::destroy || fail 'safe direct-child chroot deletion failed'
   [[ ! -e "$tmp/base/build" ]] || fail 'safe chroot deletion left the build directory'
-  [[ "$(cat "$tmp/root-called")" == "rm -rf -- $tmp/base/build" ]] ||
+  [[ "$(cat "$tmp/root-called")" == "rm -rf --one-file-system -- $tmp/base/build" ]] ||
     fail 'safe chroot deletion targeted the wrong path'
+  )
+}
+
+@test "Chroot provisioning does not run privileged commands if mount inspection fails" {
+  (
+  local tmp mode
+  tmp="$(mktemp -d)"
+  trap 'rm -rf -- "$tmp"' EXIT
+  export CHROOT_DIR="$tmp/not-created/build"
+  source "$root/.mise/lib/task.sh"
+  source "$root/.mise/lib/chroot.sh"
+  findmnt() {
+    [[ "$*" == "--noheadings --output OPTIONS --target $tmp" ]] || return 77
+    case "$mode" in
+      fail) printf 'rw\n'; return 47 ;;
+      empty) return 0 ;;
+      nosuid) printf 'rw,nosuid,nodev\n' ;;
+    esac
+  }
+  task::run_root() { touch "$tmp/root-called"; return 78; }
+  for mode in fail empty nosuid; do
+    if chroot::create >"$tmp/log" 2>&1; then
+      fail "chroot provisioning accepted mount condition: $mode"
+    fi
+    [[ ! -e "$tmp/root-called" && ! -e "$CHROOT_DIR" ]] || fail "mount condition $mode reached provisioning"
+  done
   )
 }
 
