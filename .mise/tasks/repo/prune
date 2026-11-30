@@ -22,7 +22,7 @@ declare -A published=()
 if [[ -e "$REPO_DB" ]]; then
   declare -A indexed=()
 
-  records="$(repo::db_records "$REPO_DB")" || {
+  records="$(repo::db_records "$REPO_DB" true)" || {
     echo "error: unable to read repository database: $REPO_DB" >&2
     exit 1
   }
@@ -31,12 +31,20 @@ if [[ -e "$REPO_DB" ]]; then
   while IFS=$'\t' read -r kind first second; do
     case "$kind" in
       P)
-        [[ -n "$first" ]] && indexed["$first"]=1
+        [[ -n "$first" && -z "${indexed[$first]+x}" ]] || {
+          echo "error: invalid or duplicate package name in: $REPO_DB" >&2
+          exit 1
+        }
+        indexed["$first"]=1
         ((package_count += 1))
         ;;
       F)
         [[ -n "$first" && "$first" != */* && "$first" == *.pkg.tar.* ]] || {
           echo "error: invalid published archive filename in: $REPO_DB" >&2
+          exit 1
+        }
+        [[ -z "${published[$first]+x}" ]] || {
+          echo "error: duplicate published archive filename in: $REPO_DB" >&2
           exit 1
         }
         published["$first"]=1
@@ -117,6 +125,8 @@ prune_candidates_output="$(paccache "${args[@]}")" || {
   exit 1
 }
 
+declare -a removals=() removal_reasons=()
+declare -A selected=()
 if [[ -e "$REPO_DB" ]]; then
   # An incomplete scan must never delete a subset of archives. Capture its
   # exit status before processing (a process substitution would hide it).
@@ -128,39 +138,51 @@ if [[ -e "$REPO_DB" ]]; then
   fi
 
   while IFS= read -r -d '' archive; do
+    if [[ "$archive" == *$'\n'* ]]; then
+      echo 'error: repository archive path contains a newline' >&2
+      exit 1
+    fi
     [[ -n "${protected[${archive##*/}]+x}" ]] && continue
 
     meta="$(pacman -Qp -- "$archive" 2>/dev/null)" || {
       echo "warning: unable to inspect package archive: $archive" >&2
+      protected["${archive##*/}"]=1
       continue
     }
 
-    pkg_name="${meta%% *}"
+    if [[ ! "$meta" =~ ^([^[:space:]]+)[[:space:]]+([^[:space:]]+)$ ]]; then
+      echo "error: invalid package archive metadata: $archive" >&2
+      exit 1
+    fi
+    pkg_name="${BASH_REMATCH[1]}"
     [[ -n "${indexed[$pkg_name]+x}" ]] && continue
 
-    if [[ "${usage_dry_run:-false}" == "true" ]]; then
-      printf '%s\n' "$archive"
-      [[ -f "$archive.sig" ]] && printf '%s\n' "$archive.sig"
-      continue
-    fi
-
-    [[ "${usage_quiet:-false}" == "true" ]] || echo "Removing unindexed archive: $archive"
-    rm -f -- "$archive" "$archive.sig" || exit 1
+    removals+=("$archive")
+    removal_reasons+=(unindexed)
+    selected["${archive##*/}"]=1
   done <"$archive_listing"
 fi
 
 while IFS= read -r filename; do
   [[ "$filename" == *.pkg.tar.* && "$filename" != *.sig && "$filename" != */* ]] || continue
   [[ -n "${protected[$filename]+x}" ]] && continue
+  [[ -n "${selected[$filename]+x}" ]] && continue
   archive="$REPO_DIR/$filename"
   [[ -f "$archive" ]] || continue
 
+  removals+=("$archive")
+  removal_reasons+=(old)
+  selected["$filename"]=1
+done <<<"$prune_candidates_output"
+
+for i in "${!removals[@]}"; do
+  archive="${removals[$i]}"
   if [[ "${usage_dry_run:-false}" == "true" ]]; then
     printf '%s\n' "$archive"
     [[ -f "$archive.sig" ]] && printf '%s\n' "$archive.sig"
     continue
   fi
 
-  [[ "${usage_quiet:-false}" == "true" ]] || echo "Removing old archive: $archive"
+  [[ "${usage_quiet:-false}" == "true" ]] || echo "Removing ${removal_reasons[$i]} archive: $archive"
   rm -f -- "$archive" "$archive.sig" || exit 1
-done <<<"$prune_candidates_output"
+done

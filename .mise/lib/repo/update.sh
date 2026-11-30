@@ -20,7 +20,8 @@ repo::match_package_archives() {
   local pkg_version="${3:-}"
   local repo_dir_abs
 
-  repo_dir_abs="$(cd "$repo_dir" && pwd -P)" || return 1
+  [[ -d "$repo_dir" && -r "$repo_dir" && -x "$repo_dir" ]] || return 1
+  repo_dir_abs="$(cd -- "$repo_dir" && pwd -P)" || return 1
 
   (
     cd "$repo_dir_abs" || exit 1
@@ -37,7 +38,10 @@ repo::match_package_archives() {
         || [[ "$pkg_filter" == *"*"* ]] \
         || [[ "$pkg_filter" == *"?"* ]] \
         || [[ "$pkg_filter" == *"["* ]]; then
-        mapfile -t pkgs < <(compgen -G "$pkg_filter" || true)
+        # Globbing is intentional. Disable word splitting so spaces survive.
+        local IFS=''
+        # shellcheck disable=SC2206
+        pkgs=( $pkg_filter )
       else
         # Narrow exact-name lookups before inspecting package metadata. The
         # metadata check below still rejects names that merely share a prefix.
@@ -53,6 +57,10 @@ repo::match_package_archives() {
     for pkg in "${pkgs[@]}"; do
       [[ "$pkg" == *.sig ]] && continue
       [[ -f "$pkg" ]] || continue
+      if [[ "$pkg" == *$'\n'* || "$repo_dir_abs" == *$'\n'* ]]; then
+        echo 'error: package archive path contains a newline' >&2
+        return 1
+      fi
 
       if [[ "$exact_name" == "true" ]]; then
         pkg_meta="$(pacman -Qp -- "$pkg" 2>/dev/null)" || {
@@ -134,9 +142,12 @@ repo::select_newest_archives() {
   }
 
   local -a pkg_names=()
-  mapfile -t pkg_names < <(
-    printf '%s\n' "${!newest_file[@]}" | sort
-  )
+  local sorted_names
+  if ! sorted_names="$(set -o pipefail; printf '%s\n' "${!newest_file[@]}" | sort)"; then
+    echo 'error: unable to sort selected package names' >&2
+    return 1
+  fi
+  mapfile -t pkg_names <<<"$sorted_names"
 
   newest_archives_ref=()
   for pkg_name in "${pkg_names[@]}"; do
