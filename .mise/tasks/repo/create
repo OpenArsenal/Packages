@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#MISE lock="openarsenal-packaging-state"
 #MISE description="Ensure the published repository directory exists"
 #MISE hide=true
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#MISE lock="openarsenal-packaging-state"
 #MISE description="Check or apply package updates with pkgctl"
 #MISE alias="update"
 #USAGE flag "-a --apply" help="Update release PKGBUILDs and report Git packages requiring a rebuild"

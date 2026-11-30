@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#MISE lock="openarsenal-packaging-state"
 #MISE description="Update the pristine package-build chroot"
 #MISE depends=["chroot:create"]
 

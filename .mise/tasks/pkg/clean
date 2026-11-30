@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#MISE lock="openarsenal-packaging-state"
 #MISE description="Preview or remove package build logs"
 #MISE alias="clean"
 #USAGE flag "-f --force" help="Remove package build logs instead of only previewing"

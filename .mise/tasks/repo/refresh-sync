@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#MISE lock="openarsenal-packaging-state"
 #MISE description="Refresh the host pacman sync database for the published repository"
 
 source "${PKGBUILDS_ROOT}/.mise/lib/task.sh"
