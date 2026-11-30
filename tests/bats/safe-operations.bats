@@ -140,6 +140,11 @@ mkdir -p "$target/.git"
 MOCK
   chmod +x "$tmp/bin/git"
 
+  if usage_packages='"unterminated' bash "$root/.mise/tasks/aur/import" >"$tmp/log" 2>&1; then
+    fail 'import accepted malformed serialized arguments'
+  fi
+  [[ ! -e "$tmp/git-called" ]] || fail 'malformed arguments reached Git'
+
   rm -f "$tmp/git-called"
   if GIT_MODE=ok usage_force=false bash "$root/.mise/tasks/aur/import" >"$tmp/log" 2>&1; then
     fail 'import overwrote existing recipe without --force'
@@ -163,6 +168,13 @@ MOCK
   [[ ! -e "$target/.git" ]] || fail 'import retained transient Git metadata'
   [[ -z "$(find "$PACKAGES_DIR" -maxdepth 1 -name '.import.*' -print)" ]] ||
     fail 'import left a staging directory behind'
+
+  rm -f -- "$tmp/git-called"
+  local url="https://example.invalid/it's-a-fixture/quoted.git"
+  (cd "$root" && mise run aur:import --source aur -- "$url" second) >"$tmp/log" 2>&1 ||
+    fail "mise import failed: $(cat "$tmp/log")"
+  [[ "$(cat "$tmp/git-called")" == "$(printf '%s\n' "$url" 'https://aur.archlinux.org/second.git')" ]] ||
+    fail 'mise import lost a quoted argument boundary'
   )
 }
 

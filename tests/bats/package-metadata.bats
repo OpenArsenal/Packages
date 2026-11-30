@@ -8,6 +8,43 @@ setup() {
   bats_repo_setup
 }
 
+@test "Package update rejects invalid selections and preserves quoted package boundaries through mise" {
+  (
+  local tmp name input
+  tmp="$(mktemp -d)"
+  trap 'rm -rf -- "$tmp"' EXIT
+  mkdir -p "$tmp/bin" "$tmp/packages/with spaces" "$tmp/packages/other" "$tmp/outside"
+  export PKGBUILDS_ROOT="$root" PACKAGES_DIR="$tmp/packages" PACKAGES_FILE="$tmp/selection"
+  export PATH="$tmp/bin:$PATH" TEST_TMP="$tmp"
+  for name in "$tmp/packages/with spaces" "$tmp/packages/other" "$tmp/outside"; do
+    touch "$name/PKGBUILD" "$name/.nvchecker.toml"
+  done
+  ln -s "$tmp/outside" "$PACKAGES_DIR/escape"
+  ln -s "$tmp/missing" "$tmp/dangling"
+  mkdir "$PACKAGES_FILE"
+  cat >"$tmp/bin/pkgctl" <<'MOCK'
+#!/usr/bin/env bash
+printf '%s\n' "$@" >"$TEST_TMP/pkgctl-args"
+MOCK
+  chmod +x "$tmp/bin/pkgctl"
+  for input in "$PACKAGES_FILE" "$tmp/dangling" "$tmp/missing-parent/selection"; do
+    if PACKAGES_FILE="$input" usage_apply=true bash "$root/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
+      fail "update accepted invalid selection file: $input"
+    fi
+  done
+  for input in '../outside' escape; do
+    if usage_package="$input" usage_apply=true bash "$root/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
+      fail "update accepted an outside recipe: $input"
+    fi
+  done
+  [[ ! -e "$tmp/pkgctl-args" ]] || fail 'an unsafe selection reached pkgctl'
+
+  (cd "$root" && mise run pkg:update --verbose -- 'with spaces' other) >"$tmp/log" 2>&1 || fail "mise update failed: $(cat "$tmp/log")"
+  [[ "$(cat "$tmp/pkgctl-args")" == "$(printf '%s\n' version check --verbose "$PACKAGES_DIR/with spaces" "$PACKAGES_DIR/other")" ]] ||
+    fail 'mise update lost a package argument boundary'
+  )
+}
+
 @test "Package update preserves SRCINFO on failed or incomplete generation" {
   (
   tmp="$(mktemp -d)"

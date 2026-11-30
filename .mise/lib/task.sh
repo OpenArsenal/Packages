@@ -19,6 +19,24 @@ task::require_env() {
   done
 }
 
+# Mise serializes variadic values as shell words. Decode them without executing them.
+task::read_args() {
+  local -n _task_args="$1"
+  local _task_fd _task_pid
+  local -a _task_values=()
+  exec {_task_fd}< <(python3 -c 'import os, shlex, sys
+words = shlex.split(sys.argv[1])
+sys.stdout.buffer.write(b"".join(os.fsencode(word) + b"\0" for word in words))' "$2" 2>/dev/null) || return 1
+  _task_pid=$!
+  mapfile -d '' -t _task_values <&"$_task_fd"
+  exec {_task_fd}<&-
+  if ! wait "$_task_pid"; then
+    echo 'error: unable to decode task arguments' >&2
+    return 1
+  fi
+  _task_args=("${_task_values[@]}")
+}
+
 task::run_root() {
   if (( EUID == 0 )); then
     "$@"
