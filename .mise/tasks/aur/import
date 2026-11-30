@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#MISE lock="openarsenal-packaging-state"
 #MISE description="Import AUR or Arch Linux packaging into packages/"
 #USAGE arg "<packages>" var=#true help="Package names or HTTPS packaging URLs"
 #USAGE flag "--source <source>" default="auto" help="Packaging source" {

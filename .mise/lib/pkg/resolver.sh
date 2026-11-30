@@ -655,7 +655,8 @@ pkg::build_plan() {
   fi
 
   for pkg_dir in "${PKG_PLAN[@]}"; do
-    # shortcut: assumes one writer to REPO_DIR; use staged outputs for parallel builds.
+    # The mise task lock excludes cooperating writers. Direct or external writers
+    # must stay idle while a build identifies its outputs by this timestamp.
     marker="$(mktemp)" || return 1
     if ! pkg::build_dir "$pkg_dir" || ! pkg::publish_outputs "$pkg_dir" "$marker"; then
       rm -f -- "$marker"

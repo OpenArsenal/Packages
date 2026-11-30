@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#MISE lock="openarsenal-packaging-state"
 #MISE description="Prune old versions and archives no longer indexed by the repository"
 #USAGE flag "-q --quiet" help="Do not print removed orphan archive names"
 #USAGE flag "-d --dry-run" help="Preview removals"

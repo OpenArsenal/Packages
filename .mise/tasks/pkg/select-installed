@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#MISE lock="openarsenal-packaging-state"
 #MISE description="Populate PACKAGES_FILE with packages installed from REPO_NAME"
 #USAGE flag "-n --dry-run" help="Print the selected package list without writing PACKAGES_FILE"
 

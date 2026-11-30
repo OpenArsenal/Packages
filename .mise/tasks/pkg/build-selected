@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#MISE lock="openarsenal-packaging-state"
 #MISE description="Build packages from PACKAGES_FILE and their local dependencies"
 #USAGE flag "--force" help="Rebuild explicitly selected packages even if the same version is already published"
 

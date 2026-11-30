@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#MISE lock="openarsenal-packaging-state"
 #MISE description="Update the repository database"
 #USAGE flag "--new" help="Only add packages not already present"
 #USAGE flag "--prevent-downgrade" help="Skip if a newer version already exists"

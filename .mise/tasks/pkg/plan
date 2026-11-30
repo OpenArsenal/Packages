@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#MISE lock="openarsenal-packaging-state"
 #MISE description="Show the local package build order without building"
 #MISE dir="{{cwd}}"
 #USAGE flag "--force" help="Plan explicitly selected packages even if the same version is already published"

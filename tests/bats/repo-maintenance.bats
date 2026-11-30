@@ -553,6 +553,66 @@ MOCK
   )
 }
 
+@test "Mise serializes repository validation and publication across separate invocations" {
+  (
+  local tmp writer='' pruner='' i
+  tmp="$(mktemp -d)"
+  trap 'touch "$tmp/release"; if [[ -n "$writer" ]]; then wait "$writer" || true; fi; if [[ -n "$pruner" ]]; then wait "$pruner" || true; fi; rm -rf -- "$tmp"' EXIT
+  mkdir -p "$tmp/bin" "$tmp/repo"
+  export REPO_DIR="$tmp/repo" REPO_DB="$tmp/repo/demo.db" PATH="$tmp/bin:$PATH" TEST_TMP="$tmp"
+  touch "$REPO_DB" "$REPO_DIR/demo-1-1-any.pkg.tar.zst"
+
+  cat >"$tmp/bin/repo-add" <<'MOCK'
+#!/usr/bin/env bash
+[[ "$1" != --help ]] || exit 0
+[[ "$1" == "$TEST_TMP/repo/demo.db" ]] || exit 89
+touch "$TEST_TMP/held"
+for ((i=0; i<600; i++)); do
+  [[ ! -e "$TEST_TMP/release" ]] || exit 0
+  sleep .05
+done
+exit 90
+MOCK
+  cat >"$tmp/bin/bsdtar" <<'MOCK'
+#!/usr/bin/env bash
+touch "$TEST_TMP/prune-inspected"
+case "$1" in
+  -tf) printf 'demo/desc\n' ;;
+  -xOf) printf '%%NAME%%\ndemo\n%%VERSION%%\n1-1\n%%FILENAME%%\ndemo-1-1-any.pkg.tar.zst\n' ;;
+  *) exit 91 ;;
+esac
+MOCK
+  printf '#!/usr/bin/env bash\nprintf "demo 1-1\\n"\n' >"$tmp/bin/pacman"
+  printf '#!/usr/bin/env bash\nexit 0\n' >"$tmp/bin/paccache"
+  chmod +x "$tmp/bin/"*
+
+  cd "$root"
+  mise run repo:update >"$tmp/writer.log" 2>&1 & writer=$!
+  for ((i=0; i<400; i++)); do
+    [[ ! -e "$tmp/held" ]] || break
+    kill -0 "$writer" 2>/dev/null || fail "writer stopped: $(cat "$tmp/writer.log")"
+    sleep .05
+  done
+  [[ -e "$tmp/held" ]] || fail 'writer never reached mocked publication'
+
+  mise run repo:prune --dry-run >"$tmp/pruner.log" 2>&1 & pruner=$!
+  for ((i=0; i<400; i++)); do
+    grep -q 'waiting for lock openarsenal-packaging-state' "$tmp/pruner.log" && break
+    [[ ! -e "$tmp/prune-inspected" ]] || fail 'prune read the database during publication'
+    kill -0 "$pruner" 2>/dev/null || fail "pruner stopped: $(cat "$tmp/pruner.log")"
+    sleep .05
+  done
+  grep -q 'waiting for lock openarsenal-packaging-state' "$tmp/pruner.log" || fail 'prune never waited for the shared lock'
+  [[ ! -e "$tmp/prune-inspected" ]] || fail 'prune read the database while waiting'
+  touch "$tmp/release"
+  wait "$writer" || fail "mocked publication failed: $(cat "$tmp/writer.log")"
+  writer=''
+  wait "$pruner" || fail "prune preview failed: $(cat "$tmp/pruner.log")"
+  pruner=''
+  [[ -e "$tmp/prune-inspected" ]] || fail 'prune did not resume after publication'
+  )
+}
+
 @test "Pruning rejects repository databases with missing package records" {
   (
   local tmp kept damaged mode

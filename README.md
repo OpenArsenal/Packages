@@ -8,7 +8,7 @@ This repository keeps package sources under [`packages/`](packages/) and uses [m
 
 ## Quick start
 
-You need Git and [mise](https://mise.jdx.dev/) installed. These first steps are non-destructive and do not require an Arch host:
+You need Git and [mise](https://mise.jdx.dev/) 2026.11.14 or newer installed. These first steps are non-destructive and do not require an Arch host:
 
 ```sh
 git clone https://github.com/OpenArsenal/Packages.git
@@ -197,6 +197,10 @@ mise run repo:prune --dry-run
 - `repo:prune` removes unindexed archives and older versions (retaining two versions per indexed package by default).
 
 Run each task again without `--dry-run` to apply it. `mise run repo:maintain` performs update, database reconciliation, pruning, and a host pacman sync refresh in sequence; it **does modify and remove published data**. The published repository is persistent and has no `repo:destroy` task.
+
+Run packaging mutations through `mise run` as the same maintenance user, using the same mise state directory. A shared task lock serializes builds, recipe changes, chroot operations, and repository maintenance across terminals and worktrees for that user. `repo:maintain` holds the lock across its full sequence. Direct scripts (including the codec updaters), manual pacman or repo commands, and other users or hosts do not share the lock. Do not run them against the same state while a packaging task is active.
+
+If a forced import or recipe update reports a retained recovery copy, stop other packaging tasks and inspect the reported path before retrying. Restore the original recipe directory or the matching `PKGBUILD` and `.SRCINFO` before building. Review newly imported recipes and updater configuration before running tooling that evaluates them. `makepkg --printsrcinfo` evaluates recipe code, and `nvchecker` configuration can invoke external programs.
 
 For chroot maintenance, use `mise run chroot:update` to provision/update it. `mise run chroot:destroy` removes **only** the configured disposable build chroot, not the published repository.
 

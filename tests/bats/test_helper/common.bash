@@ -2,6 +2,8 @@
 # Shared test setup for the Bats suite. No Arch tooling is required.
 bats_repo_setup() {
   root="$(cd -- "$BATS_TEST_DIRNAME/../.." && pwd -P)" || return 1
+  export MISE_STATE_DIR="$BATS_TEST_TMPDIR/mise-state"
+  export MISE_TRUSTED_CONFIG_PATHS="$root"
   set -euo pipefail
 }
 

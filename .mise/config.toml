@@ -1,3 +1,6 @@
+# Packaging mutations rely on mise resource locks, including nested tasks.
+min_version = "2026.11.14"
+
 [tools]
 bats = "1.14.0"
 shellcheck = "0.11.0"
@@ -61,6 +64,7 @@ run = ["mise run test", "cd packages && mise run test"]
 
 [tasks."repo:maintain"]
 description = "Update, reconcile, prune, and refresh the published repository"
+lock = "openarsenal-packaging-state"
 run = [
   "mise run repo:update",
   "mise run repo:clean",

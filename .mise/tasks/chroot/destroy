@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#MISE lock="openarsenal-packaging-state"
 #MISE description="Destroy the clean package-build chroot"
 #MISE hide=true
 #MISE confirm={ message = "Delete the configured build chroot?", default = "no" }

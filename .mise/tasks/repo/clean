@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+#MISE lock="openarsenal-packaging-state"
 #MISE description="Remove database entries for packages no longer defined in packages/"
 #USAGE flag "-d --dry-run" help="Print stale database package names without changing the database"
 #USAGE flag "--refresh-sync" help="Refresh the host pacman sync database after changes"
