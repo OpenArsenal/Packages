@@ -53,11 +53,15 @@ MOCK
   export PKGBUILDS_ROOT="$root" PACKAGES_DIR="$tmp/packages" PACKAGES_FILE="$tmp/packages.txt"
   export usage_package=demo usage_apply=true PATH="$tmp/bin:$PATH"
   touch "$PACKAGES_FILE" "$PACKAGES_DIR/demo/PKGBUILD" "$PACKAGES_DIR/demo/.nvchecker.toml"
+  printf 'pkgver=1\n' >"$PACKAGES_DIR/demo/PKGBUILD"
   printf 'pkgbase = demo\n\tpkgver = 1\n\tpkgrel = 1\npkgname = demo\n' >"$PACKAGES_DIR/demo/.SRCINFO"
   cp "$PACKAGES_DIR/demo/.SRCINFO" "$tmp/original"
   cat >"$tmp/bin/pkgctl" <<'MOCK'
 #!/usr/bin/env bash
-exit 0
+printf 'pkgver=2\n' >"${@: -1}/PKGBUILD"
+if [[ "${EDIT_RECIPE_DURING_UPDATE:-false}" == true ]]; then
+  printf 'user edit\n' >"$PACKAGES_DIR/demo/PKGBUILD"
+fi
 MOCK
   cat >"$tmp/bin/makepkg" <<'MOCK'
 #!/usr/bin/env bash
@@ -84,6 +88,36 @@ MOCK
       fail "pkg update left partial metadata after $mode generation"
     fi
   done
+
+  if EDIT_RECIPE_DURING_UPDATE=true bash "$root/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
+    fail 'update accepted a changed working recipe'
+  fi
+  grep -qx 'user edit' "$PACKAGES_DIR/demo/PKGBUILD" || fail 'update overwrote a concurrent edit'
+  cmp -s "$tmp/original" "$PACKAGES_DIR/demo/.SRCINFO" || fail 'concurrent edit also changed metadata'
+  printf 'pkgver=1\n' >"$PACKAGES_DIR/demo/PKGBUILD"
+
+  cat >"$tmp/bin/mv" <<'MOCK'
+#!/usr/bin/env bash
+case "${@: -2:1}" in
+  */.SRCINFO.tmp.*) exit 48 ;;
+  */.PKGBUILD.backup.*) [[ "${MOVE_MODE:-}" != restore-fails ]] || exit 49 ;;
+esac
+exec /usr/bin/mv "$@"
+MOCK
+  chmod +x "$tmp/bin/mv"
+  if MOVE_MODE=install-fails bash "$root/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
+    fail 'update accepted a failed .SRCINFO commit'
+  fi
+  grep -qx 'pkgver=1' "$PACKAGES_DIR/demo/PKGBUILD" || fail 'failed .SRCINFO commit did not restore PKGBUILD'
+  cmp -s "$tmp/original" "$PACKAGES_DIR/demo/.SRCINFO" || fail 'failed .SRCINFO commit changed metadata'
+  if MOVE_MODE=restore-fails bash "$root/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
+    fail 'update accepted a failed rollback'
+  fi
+  local backups=("$PACKAGES_DIR/demo"/.PKGBUILD.backup.*)
+  [[ ${#backups[@]} -eq 1 ]] && grep -qx 'pkgver=1' "${backups[0]}" || fail 'failed rollback discarded original PKGBUILD'
+  grep -Fq "${backups[0]}" "$tmp/log" || fail 'rollback diagnostic omitted recovery path'
+  /usr/bin/mv -fT -- "${backups[0]}" "$PACKAGES_DIR/demo/PKGBUILD"
+  rm -- "$tmp/bin/mv"
 
   MAKEPKG_MODE=ok bash "$root/.mise/tasks/pkg/update" >"$tmp/log" 2>&1 ||
     fail "pkg update failed on success: $(cat "$tmp/log")"

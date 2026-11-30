@@ -143,6 +143,54 @@ RECIPE
   cmp -s "$fixture/original-info" "$dir/.SRCINFO" || fail 'series change modified metadata'
 }
 
+@test "Codec pair replacement restores originals or retains backups if restoring fails" {
+  python3 -B - "$root/.mise/scripts/codec-sync.py" "$BATS_TEST_TMPDIR" <<'PY'
+import importlib.util
+import os
+from pathlib import Path
+import sys
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location("codec_sync", sys.argv[1])
+codec = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(codec)
+work = Path(sys.argv[2])
+replace = os.replace
+candidate = work / "candidate"
+candidate.write_bytes(b"new build")
+for restore_fails in (False, True):
+    directory = work / str(restore_fails)
+    directory.mkdir()
+    build = directory / "PKGBUILD"
+    info = directory / ".SRCINFO"
+    original = [b"old build", b"old info"]
+    build.write_bytes(original[0])
+    info.write_bytes(original[1])
+    calls = []
+
+    def fail_replace(src, dst):
+        calls.append(dst)
+        if len(calls) == 2 or (len(calls) == 3 and restore_fails):
+            raise OSError("injected rename failure")
+        replace(src, dst)
+
+    try:
+        with patch.object(codec.os, "replace", side_effect=fail_replace):
+            codec.install_pair(directory, candidate, "new info", original)
+    except (OSError, ValueError) as error:
+        assert info.read_bytes() == original[1]
+        assert len(calls) == 3
+        backups = list(directory.glob(".PKGBUILD.codec-*"))
+        if restore_fails:
+            assert len(backups) == 1 and backups[0].read_bytes() == original[0]
+            assert str(backups[0]) in str(error)
+        else:
+            assert not backups and build.read_bytes() == original[0]
+    else:
+        raise AssertionError("pair replacement accepted a failed second rename")
+PY
+}
+
 @test "Codec synchronization increments pkgrel when repairing an unchanged version" {
   codec_fixture chromium-ffmpeg 8.1.1_156.0.8078.91 update-ffmpeg-ref.sh
   run bash "$dir/update-ffmpeg-ref.sh" --latest

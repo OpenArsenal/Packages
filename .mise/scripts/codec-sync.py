@@ -103,6 +103,7 @@ def install_pair(directory, recipe, info, original):
     payloads = [recipe.read_bytes(), info.encode()]
     pending = []
     backups = []
+    preserve_backups = False
     try:
         for target, data, saved in zip(targets, payloads, original):
             if target.is_symlink() or (target.read_bytes() if target.exists() else None) != saved:
@@ -117,14 +118,25 @@ def install_pair(directory, recipe, info, original):
                     files.append(Path(stream.name))
                     stream.write(data_to_write)
                     os.fchmod(stream.fileno(), mode)
-        os.replace(pending[0], targets[0])
+        preserve_backups = True
         try:
-            os.replace(pending[1], targets[1])
-        except OSError:
-            os.replace(backups[0], targets[0])
+            os.replace(pending[0], targets[0])
+            try:
+                os.replace(pending[1], targets[1])
+            except (OSError, KeyboardInterrupt):
+                if targets[0].is_symlink() or targets[0].read_bytes() != payloads[0]:
+                    raise ValueError(f"recipe changed during rollback: {targets[0]}")
+                os.replace(backups[0], targets[0])
+                preserve_backups = False
+                raise
+            preserve_backups = False
+        except (OSError, ValueError, KeyboardInterrupt) as exc:
+            if preserve_backups:
+                saved = ", ".join(str(path) for path in backups if path is not None)
+                raise ValueError(f"recipe replacement incomplete; recovery copies retained at: {saved}") from exc
             raise
     finally:
-        for path in pending + backups:
+        for path in pending + ([] if preserve_backups else backups):
             if path is not None:
                 path.unlink(missing_ok=True)
 
