@@ -93,6 +93,13 @@ MOCK
     fail "valid repository prune failed: $(cat "$tmp/log")"
   [[ ! -e "$orphan" && ! -e "$orphan.sig" ]] ||
     fail 'valid repository prune left unindexed archive or signature'
+
+  touch "$orphan" "$orphan.sig"
+  ln -s "$REPO_DIR" "$tmp/repo-link"
+  REPO_DIR="$tmp/repo-link" SCAN_MODE=ok bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 ||
+    fail "prune through the configured repository symlink failed: $(cat "$tmp/log")"
+  [[ ! -e "$orphan" && ! -e "$orphan.sig" ]] ||
+    fail 'prune skipped archive inspection through a configured repository symlink'
   )
 }
 
