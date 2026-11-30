@@ -176,6 +176,8 @@ upstream FFmpeg 8.1 maintenance series independently of system FFmpeg.
 The Arch Chromium patch stays pinned to its original packaging tag
 across FFmpeg point releases; the build must successfully apply that patch.
 Both Chromium and Vivaldi codec recipes use the same maintenance policy.
+Run their existing updater entrypoints in the checkout. Both use the shared
+resolver at `.mise/scripts/codec-ref.sh`.
 The updater refuses mismatched browser/codec series, component downgrades,
 and FFmpeg major/minor series changes pending an ABI and patch review. A failed update leaves
 the original PKGBUILD and .SRCINFO unchanged. Test playback after installing

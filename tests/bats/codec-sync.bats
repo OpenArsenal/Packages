@@ -12,6 +12,7 @@ codec_fixture() {
   mkdir -p "$dir" "$fixture/.mise/lib/pkg" "$fixture/.mise/scripts" "$fixture/bin"
   cp "$root/.mise/lib/pkg/update.sh" "$fixture/.mise/lib/pkg/"
   cp "$root/.mise/scripts/codec-sync.py" "$fixture/.mise/scripts/"
+  cp "$root/.mise/scripts/codec-ref.sh" "$fixture/.mise/scripts/"
   cp "$root/packages/$name/$script" "$dir/"
   cp "$root/packages/$name/.nvchecker.toml" "$dir/"
   export PATH="$fixture/bin:$PATH" TARGET_VERSION="$target"
