@@ -7,3 +7,7 @@
 !.SRCINFO
 !.nvchecker.toml
 !REUSE.toml
+
+# Required by these recipes before the upstream archive is unpacked.
+!/windscribe/windscribe.install
+!/windscribe-cli/windscribe-cli.install
