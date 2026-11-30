@@ -18,7 +18,20 @@ task::read_args packages "${usage_packages:?Provide at least one package name or
 destination="${PACKAGES_DIR:-$root/packages}"
 mkdir -p -- "$destination"
 temporary=""
-trap '[[ -z "$temporary" ]] || rm -rf -- "$temporary"' EXIT
+backup=""
+cleanup() {
+  if [[ -n "$temporary" ]]; then rm -rf -- "$temporary"; fi
+  if [[ -n "$backup" ]]; then
+    if [[ -e "$backup/original" || -L "$backup/original" ]]; then
+      printf 'error: original recipe retained at: %s\n' "$backup/original" >&2
+    else
+      rmdir -- "$backup"
+    fi
+  fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 for package in "${packages[@]}"; do
   package="${package%/}"
@@ -48,12 +61,27 @@ for package in "${packages[@]}"; do
     if git clone --depth 1 -- "$url" "$temporary"; then imported=true; break; fi
     rm -rf -- "$temporary"
   done
-  [[ "$imported" == true && -f "$temporary/PKGBUILD" ]] || { echo "Could not import a PKGBUILD for $name." >&2; exit 1; }
+  [[ "$imported" == true && -f "$temporary/PKGBUILD" && ! -L "$temporary/PKGBUILD" ]] || { echo "Could not import a regular PKGBUILD for $name." >&2; exit 1; }
 
   # Only replace an existing recipe after the new clone has been verified.
   rm -rf -- "$temporary/.git"
-  if [[ -e "$target" || -L "$target" ]]; then rm -rf --one-file-system -- "$target"; fi
-  mv -- "$temporary" "$target"
+  if [[ -e "$target" || -L "$target" ]]; then
+    [[ "$force" == true ]] || { echo "$target appeared during import; not replacing it." >&2; exit 1; }
+    backup="$(mktemp -d "$destination/.import-backup.XXXXXX")"
+    mv -T -- "$target" "$backup/original"
+  fi
+  # Older mv versions return success when -n skips a move. Check the source too.
+  if ! mv -nT -- "$temporary" "$target" || [[ -e "$temporary" ]]; then
+    echo "error: unable to install imported recipe: $target" >&2
+    if [[ -n "$backup" ]]; then
+      mv -nT -- "$backup/original" "$target" || true
+    fi
+    exit 1
+  fi
   temporary=""
+  if [[ -n "$backup" ]]; then
+    rm -rf --one-file-system -- "$backup"
+    backup=""
+  fi
   echo "Imported $name -> $target"
 done

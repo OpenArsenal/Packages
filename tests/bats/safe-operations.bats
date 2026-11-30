@@ -161,6 +161,29 @@ MOCK
       fail "import lost original recipe after $mode"
   done
 
+  cat >"$tmp/bin/mv" <<'MOCK'
+#!/usr/bin/env bash
+source_path="${@: -2:1}"
+if [[ "$1" == -nT ]]; then
+  if [[ "$source_path" == */.import.* ]] || [[ "${MOVE_MODE:-}" == restore-fails ]]; then exit 48; fi
+fi
+exec /usr/bin/mv "$@"
+MOCK
+  chmod +x "$tmp/bin/mv"
+  if MOVE_MODE=install-fails bash "$root/.mise/tasks/aur/import" >"$tmp/log" 2>&1; then
+    fail 'failed install was reported as success'
+  fi
+  [[ "$(cat "$target/PKGBUILD")" == 'original recipe' ]] || fail 'failed install did not restore original'
+  if MOVE_MODE=restore-fails bash "$root/.mise/tasks/aur/import" >"$tmp/log" 2>&1; then
+    fail 'failed restore was reported as success'
+  fi
+  local recovery=("$PACKAGES_DIR"/.import-backup.*/original)
+  [[ "$(cat "${recovery[0]}/PKGBUILD")" == 'original recipe' ]] || fail 'failed restore discarded original'
+  grep -Fq "${recovery[0]}" "$tmp/log" || fail 'recovery path was not reported'
+  /usr/bin/mv -T -- "${recovery[0]}" "$target"
+  rmdir -- "${recovery[0]%/*}"
+  rm -- "$tmp/bin/mv"
+
   GIT_MODE=fallback bash "$root/.mise/tasks/aur/import" >"$tmp/log" 2>&1 ||
     fail "AUR-to-Arch fallback did not import a valid recipe: $(cat "$tmp/log")"
   [[ "$(cat "$target/PKGBUILD")" == $'pkgname=demo\npkgver=2' ]] ||

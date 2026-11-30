@@ -97,7 +97,7 @@ pkg::update_exact_deps_available() {
 pkg::apply_release_update() (
   local dir="$1"
   shift
-  local tmp stage field rc build_tmp="" info_tmp=""
+  local tmp stage field rc build_tmp="" info_tmp="" build_backup="" keep_backup=false
 
   # These recipes pin Chromium source revisions as well as pkgver.
   local helper=update-ffmpeg-ref.sh
@@ -117,9 +117,29 @@ pkg::apply_release_update() (
   fi
 
   tmp="$(mktemp -d)" || exit 1
-  trap 'rm -rf -- "$tmp"; [[ -z "$build_tmp" ]] || rm -f -- "$build_tmp"; [[ -z "$info_tmp" ]] || rm -f -- "$info_tmp"' EXIT
-  stage="$tmp/${dir##*/}"
+  cleanup_release_update() {
+    rm -rf -- "$tmp"
+    if [[ -n "$build_tmp" ]]; then rm -f -- "$build_tmp"; fi
+    if [[ -n "$info_tmp" ]]; then rm -f -- "$info_tmp"; fi
+    if [[ "$keep_backup" == true ]]; then
+      printf 'error: original PKGBUILD retained at: %s\n' "$build_backup" >&2
+    elif [[ -n "$build_backup" ]]; then
+      rm -f -- "$build_backup"
+    fi
+  }
+  trap cleanup_release_update EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  stage="$tmp/stage/${dir##*/}"
 
+  mkdir -- "$tmp/original" || exit 1
+  for field in PKGBUILD .SRCINFO; do
+    if [[ -L "$dir/$field" || ( -e "$dir/$field" && ! -f "$dir/$field" ) ]]; then
+      echo "error: refusing non-regular recipe metadata: $dir/$field" >&2
+      exit 1
+    fi
+    if [[ -f "$dir/$field" ]]; then cp -p -- "$dir/$field" "$tmp/original/$field" || exit 1; fi
+  done
   pkg::stage_update_recipe "$dir" "$stage" || exit 1
   # pkgctl can partially edit a recipe even when checksum generation fails.
   # Only ever run it against the private candidate.
@@ -162,6 +182,29 @@ pkg::apply_release_update() (
   cat -- "$stage/.SRCINFO" >"$info_tmp" || exit 1
   chmod --reference="$dir/PKGBUILD" "$build_tmp" || exit 1
   chmod 644 -- "$info_tmp" || exit 1
-  mv -f -- "$build_tmp" "$dir/PKGBUILD" || exit 1
-  mv -f -- "$info_tmp" "$dir/.SRCINFO" || exit 1
+  build_backup="$(mktemp "$dir/.PKGBUILD.backup.XXXXXX")" || exit 1
+  cp -p -- "$tmp/original/PKGBUILD" "$build_backup" || exit 1
+  for field in PKGBUILD .SRCINFO; do
+    if [[ ! -L "$dir/$field" ]]; then
+      if [[ -f "$tmp/original/$field" ]]; then
+        [[ -f "$dir/$field" ]] && cmp -s -- "$tmp/original/$field" "$dir/$field" && continue
+      elif [[ ! -e "$dir/$field" ]]; then
+        continue
+      fi
+    fi
+    echo "error: recipe changed during update: $dir/$field" >&2
+    exit 1
+  done
+
+  keep_backup=true
+  mv -fT -- "$build_tmp" "$dir/PKGBUILD" || exit 1
+  if ! mv -fT -- "$info_tmp" "$dir/.SRCINFO"; then
+    echo "error: unable to replace .SRCINFO: $dir" >&2
+    if [[ ! -L "$dir/PKGBUILD" ]] && cmp -s -- "$stage/PKGBUILD" "$dir/PKGBUILD" &&
+      mv -fT -- "$build_backup" "$dir/PKGBUILD"; then
+      keep_backup=false
+    fi
+    exit 1
+  fi
+  keep_backup=false
 )
