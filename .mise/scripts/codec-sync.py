@@ -123,7 +123,7 @@ def install_pair(directory, recipe, info, original):
             os.replace(pending[0], targets[0])
             try:
                 os.replace(pending[1], targets[1])
-            except (OSError, KeyboardInterrupt):
+            except OSError:
                 if targets[0].is_symlink() or targets[0].read_bytes() != payloads[0]:
                     raise ValueError(f"recipe changed during rollback: {targets[0]}")
                 os.replace(backups[0], targets[0])
@@ -133,7 +133,12 @@ def install_pair(directory, recipe, info, original):
         except (OSError, ValueError, KeyboardInterrupt) as exc:
             if preserve_backups:
                 saved = ", ".join(str(path) for path in backups if path is not None)
-                raise ValueError(f"recipe replacement incomplete; recovery copies retained at: {saved}") from exc
+                message = f"recipe replacement incomplete; recovery copies retained at: {saved}"
+                if isinstance(exc, KeyboardInterrupt):
+                    # The interrupted rename may already have happened.
+                    print(f"error: {message}", file=sys.stderr)
+                else:
+                    raise ValueError(message) from exc
             raise
     finally:
         for path in pending + ([] if preserve_backups else backups):
