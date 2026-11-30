@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-#MISE lock="openarsenal-packaging-state"
+#MISE lock="{{ vars.packaging_state_lock }}"
 #MISE description="Show the local package build order without building"
 #MISE dir="{{cwd}}"
 #USAGE flag "--force" help="Plan explicitly selected packages even if the same version is already published"
 #USAGE arg "[package]" help="Package name or directory; omit to use PACKAGES_FILE"
 
-source "${PKGBUILDS_ROOT}/.mise/lib/task.sh"
-source "${PKGBUILDS_ROOT}/.mise/lib/repo.sh"
-source "${PKGBUILDS_ROOT}/.mise/lib/pkg.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
+source "$task_lib_dir/repo.sh"
+source "$task_lib_dir/pkg.sh"
 
 task::bootstrap
 task::require_env PACKAGES_DIR PACKAGES_FILE REPO_DIR

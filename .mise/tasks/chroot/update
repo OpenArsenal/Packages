@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-#MISE lock="openarsenal-packaging-state"
+#MISE lock="{{ vars.packaging_state_lock }}"
 #MISE description="Update the pristine package-build chroot"
 #MISE depends=["chroot:create"]
 
-source "${PKGBUILDS_ROOT}/.mise/lib/task.sh"
-source "${PKGBUILDS_ROOT}/.mise/lib/chroot.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
+source "$task_lib_dir/chroot.sh"
 
 task::bootstrap
 chroot::update

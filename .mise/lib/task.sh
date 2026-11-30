@@ -1,5 +1,8 @@
 # shellcheck shell=bash
 
+# Locate toolkit code from this file, never from the consumer's data root.
+task_lib_dir="${BASH_SOURCE[0]%/*}"
+
 task::bootstrap() {
   set -euo pipefail
 

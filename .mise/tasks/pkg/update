@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE lock="openarsenal-packaging-state"
+#MISE lock="{{ vars.packaging_state_lock }}"
 #MISE description="Check or apply package updates with pkgctl"
 #MISE alias="update"
 #USAGE flag "-a --apply" help="Update release PKGBUILDs and report Git packages requiring a rebuild"
@@ -9,10 +9,10 @@
 #USAGE flag "--list-outdated" help="Print only out-of-date package names"
 #USAGE arg "[package]" var=#true help="Package names to check; defaults to PACKAGES_FILE, then all nvchecker-enabled packages"
 
-source "${PKGBUILDS_ROOT}/.mise/lib/task.sh"
-source "${PKGBUILDS_ROOT}/.mise/lib/repo.sh"
-source "${PKGBUILDS_ROOT}/.mise/lib/pkg.sh"
-source "${PKGBUILDS_ROOT}/.mise/lib/pkg/update.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
+source "$task_lib_dir/repo.sh"
+source "$task_lib_dir/pkg.sh"
+source "$task_lib_dir/pkg/update.sh"
 
 task::bootstrap
 task::require_env PACKAGES_DIR PACKAGES_FILE
@@ -105,7 +105,7 @@ done
 # pkgctl treats upstream commit hashes as conventional versions. Keep
 # commit-based recipes out of its upgrade path and compare Git identities
 # using the structured version check results instead.
-version_helper="${PKGBUILDS_ROOT}/.mise/scripts/pkg-version.py"
+version_helper="$task_lib_dir/../scripts/pkg-version.py"
 classification="$(python3 "$version_helper" classify "${package_dirs[@]}")" || exit 1
 mapfile -t kinds <<<"$classification"
 [[ "${#kinds[@]}" -eq "${#package_dirs[@]}" ]] || {

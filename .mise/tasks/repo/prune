@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-#MISE lock="openarsenal-packaging-state"
+#MISE lock="{{ vars.packaging_state_lock }}"
 #MISE description="Prune old versions and archives no longer indexed by the repository"
 #USAGE flag "-q --quiet" help="Do not print removed orphan archive names"
 #USAGE flag "-d --dry-run" help="Preview removals"
 #USAGE flag "-k --keep <count>" help="Versions to keep per indexed package" default="2"
 #USAGE flag "-a --min-atime <age>" help="Only remove old versions unused for this long" required=#false
 
-source "${PKGBUILDS_ROOT}/.mise/lib/task.sh"
-source "${PKGBUILDS_ROOT}/.mise/lib/repo.sh"
+source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
+source "$task_lib_dir/repo.sh"
 
 task::bootstrap
 task::require_env REPO_DIR REPO_DB

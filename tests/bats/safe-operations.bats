@@ -216,6 +216,7 @@ MOCK
     repo-remove updpkgsums vercmp sudo; do
     ln -s /bin/true "$tmp/bin/$tool"
   done
+  ln -s "$(command -v dirname)" "$tmp/bin/dirname"
 
   if PATH="$tmp/bin" /bin/bash "$root/.mise/tasks/doctor" >"$tmp/log" 2>&1; then
     fail 'doctor reported OK without jq or timeout'
