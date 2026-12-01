@@ -151,8 +151,6 @@ def copy_trust(original: Path, keyring: Path) -> None:
             "unsupported versioned GnuPG configuration or TOFU trust store"
         )
     before = {name: trust_stamp(source) for name, source in sources.items()}
-    if before["trustdb.gpg"] is None:
-        raise ValueError("missing GnuPG ownertrust database")
     for name, identity in before.items():
         if identity is None:
             continue
@@ -184,6 +182,8 @@ def copy_trust(original: Path, keyring: Path) -> None:
             ):
                 raise ValueError(f"unsupported GnuPG trust option in {name}: {option}")
 
+    if before["trustdb.gpg"] is None:
+        raise ValueError("missing GnuPG ownertrust database")
     source_db = original / "public-keys.d" / "pubring.db"
     if (db_identity := trust_stamp(source_db)) is not None:
         if source_db.parent.is_symlink():

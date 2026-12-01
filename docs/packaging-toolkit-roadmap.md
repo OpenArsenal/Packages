@@ -343,6 +343,74 @@ policy to get a pass. The standard keyboxd failure is fixed. Production
 cutover still requires a qualified read-only treatment for the remaining
 native trust layouts or explicit approval to narrow the supported layout.
 
+#### External keyring complexity checkpoint
+
+**Stop before cutover.** The bounded investigation did not qualify an
+automatic external-keyring snapshot. Neither the NUL handoff nor the
+three production task entrypoints changed. The candidate still supports
+the established traditional and keyboxd stores at an effective
+`GPGDir`, including a custom directory path. It explicitly rejects
+alternate trust file layouts. A `trustdb-name` directive is reported as
+unsupported even when the default `trustdb.gpg` does not exist.
+
+| Layout | Native fixture | Candidate |
+| --- | --- | --- |
+| Traditional default and standard keyboxd | Accepted | Accepted |
+| Absolute keyring, primary keyring, ordered multiple keyrings | Accepted | Inspection error |
+| Bare `GPGDir`-relative keyring and slash-bearing invocation-relative keyring | Accepted | Inspection error |
+| Absolute or `GPGDir`-relative `trustdb-name`, symlinked keyring or trust DB | Accepted | Inspection error |
+| keyboxd with an unused legacy keyring directive naming a missing file | Accepted | Inspection error |
+
+Native transaction-free `pacman --sync --list` and the private candidate
+were compared on disposable Arch and CachyOS fixtures. A manually prepared
+public-only replica with the fixture's exact paths and ring order verified
+the same cached archives. This showed the minimum data needed for those
+known layouts, not a reliable way to discover it automatically. Bare and
+slash-bearing relative names are not interchangeable. GnuPG also ignores
+legacy keyring directives in keyboxd mode, so inferring required files
+from those directives without checking the native mode can reject a valid
+store. See the [GnuPG configuration options](https://gnupg.org/documentation/manuals/gnupg/GPG-Configuration-Options.html).
+
+Two shortcuts failed on both distros:
+
+- Guarded native verification against the configured source files worked
+  after native verification had warmed the trust cache. Under the same
+  read-only guard, the cold, still-valid fixtures failed. A stopped
+  keyboxd also could not initialize its source store under the guard.
+  Verification cannot depend on whether another process previously
+  wrote trust state. Source bytes stayed unchanged during the guarded reads.
+- Reversing two rings holding the current and revoked copies of one
+  certificate reversed the native decision. Merging them rejected the
+  same valid signature that the original current-first layout accepted.
+  A union of exported keys is not an equivalent verification input.
+  Additionally, GnuPG `--show-keys` read exported OpenPGP packets but did
+  not read a native `.kbx` keybox in the format probe. A raw copy of
+  arbitrary configured paths cannot be called a public-only snapshot.
+
+Automatic support would need to reproduce GnuPG configuration and path
+resolution, preserve ring order and format, identify public-only inputs,
+and obtain a coherent generation of all certificates and trust files
+under concurrent changes. Per-file stamps reject observed replacements,
+but they do not make an arbitrary multi-file configuration atomic. The
+imperative adapter already owns private repository copies, signature
+checks, keyboxd backup, and cleanup. It should not also own a general
+GnuPG relocation engine. Regressions record native ring-order behavior and
+verify source-file preservation and fail-closed handling of an observed
+flat-file replacement during capture. All 70 Python tests passed on both
+distros, including the regressions that record remaining disagreements.
+Ruff and mise task validation passed. The production cutover suite was
+not rerun because the handoff and production routing remain unchanged.
+
+The simpler native alternative is a coherent public-only replica supplied
+by the trust-store owner. Pacman and GnuPG can verify against that replica
+with their original policy and ordering, using normal locking on the
+replica. That contract needs separate qualification. Explicitly narrowing
+the layout to the established stores is another option. It would exclude
+consumers with native-valid alternate files until they provide a qualified
+layout. It is not an equivalent cutover for those consumers and requires
+explicit approval. No dependency, verifier, new trust service, or
+live-source fallback was introduced.
+
 Both ty 0.0.115 and Pyright 1.1.414 accepted the actual core and identified
 a wrong comparator return type in a disposable probe. Neither demonstrated
 enough additional value to require it. ty is the simpler candidate to

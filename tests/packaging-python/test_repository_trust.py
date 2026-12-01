@@ -31,6 +31,7 @@ VALIDITY = {
     "optional-missing": True,
 }
 REQUEST = "real>=2"
+REVOCATION_MARKER = b"-----BEGIN PGP PUBLIC KEY BLOCK-----"
 
 
 def gpg(home, *args, data=None):
@@ -91,6 +92,11 @@ def trust(home, public_key, fingerprint=None):
         gpg(home, "--import-ownertrust", data=f"{fingerprint}:6:\n".encode())
 
 
+def public_revocation(home, fingerprint):
+    certificate = (home / f"openpgp-revocs.d/{fingerprint}.rev").read_bytes()
+    return REVOCATION_MARKER + certificate.split(b":" + REVOCATION_MARKER, 1)[1]
+
+
 def assert_result(config, expected):
     result = native_availability((REQUEST,), config=config)[REQUEST]
     if expected:
@@ -139,11 +145,7 @@ def test_native_trust_matrix(tmp_path, monkeypatch, signers, keyboxd, case):
     kind = case if case in ("expired", "revoked") else "normal"
     signer, fingerprint = signers[kind]
     public = gpg(signer, "--export")
-    revocation = None
-    if case == "revoked":
-        cert = (signer / f"openpgp-revocs.d/{fingerprint}.rev").read_bytes()
-        revocation = cert.split(b":-----BEGIN PGP PUBLIC KEY BLOCK-----", 1)[1]
-        revocation = b"-----BEGIN PGP PUBLIC KEY BLOCK-----" + revocation
+    revocation = public_revocation(signer, fingerprint) if case == "revoked" else None
     try:
         # Refresh a real native trust cache against the fixture key only.
         if case == "unknown":
@@ -240,30 +242,127 @@ def test_honors_explicit_repository_trust_policy(tmp_path, signers):
         stop(keyring)
 
 
-def test_external_keyring_is_detected_not_silently_dropped(tmp_path, signers):
+@pytest.mark.parametrize(
+    "layout",
+    [
+        "external",
+        "primary",
+        "multiple",
+        "home-relative",
+        "cwd-relative",
+        "symlink-keyring",
+        "external-trustdb",
+        "relative-trustdb",
+        "symlink-trustdb",
+        "keyboxd-with-ignored-keyring",
+    ],
+)
+def test_unqualified_native_layout_fails_closed(tmp_path, signers, monkeypatch, layout):
     sync, conf = fixture(tmp_path, "SigLevel = PackageNever DatabaseRequired")
     keyring = tmp_path / "keyring"
-    configure_keyring(keyring, False)
-    outside = tmp_path / "external.gpg"
+    keyboxd = layout == "keyboxd-with-ignored-keyring"
+    configure_keyring(keyring, keyboxd)
+    external = tmp_path / "outside"
+    external.mkdir()
+    outside = external / "certificates.gpg"
     signer, fpr = signers["normal"]
+    public = gpg(signer, "--export")
+    outside.write_bytes(public)
+    (keyring / "additional.gpg").write_bytes(public)
+    (external / "link.gpg").symlink_to(outside.name)
+    (external / "decoy.gpg").write_bytes(gpg(signers["other"][0], "--export"))
+    options = {
+        "external": f"keyring {outside}",
+        "primary": f"primary-keyring {outside}",
+        "multiple": f"primary-keyring {external / 'decoy.gpg'}\nkeyring {outside}",
+        "home-relative": "keyring additional.gpg",
+        "cwd-relative": "keyring ./outside/certificates.gpg",
+        "symlink-keyring": f"keyring {external / 'link.gpg'}",
+        "external-trustdb": f"trustdb-name {external / 'trust.gpg'}",
+        "relative-trustdb": "trustdb-name trust.gpg",
+        "symlink-trustdb": f"trustdb-name {external / 'trust-link.gpg'}",
+        "keyboxd-with-ignored-keyring": "keyring missing.gpg",
+    }[layout]
+    if "trustdb" in layout:
+        (keyring / "pubring.gpg").write_bytes(public)
+    else:
+        options = f"no-default-keyring\n{options}"
+    (keyring / "gpg.conf").write_text(options + "\n")
+    monkeypatch.chdir(tmp_path)
     try:
-        (keyring / "gpg.conf").write_text(
-            f"no-default-keyring\nkeyring {outside}\ntrusted-key {fpr[-16:]}\n"
-        )
-        trust(keyring, gpg(signer, "--export"), fpr)
+        if keyboxd:
+            gpg(keyring, "--import", data=public)
+        ownertrust = f"{fpr}:6:\n".encode()
+        if layout == "symlink-trustdb":
+            gpg(
+                keyring,
+                "--trustdb-name",
+                str(external / "trust.gpg"),
+                "--import-ownertrust",
+                data=ownertrust,
+            )
+            (external / "trust-link.gpg").symlink_to("trust.gpg")
+        else:
+            gpg(keyring, "--import-ownertrust", data=ownertrust)
         for db in sync.glob("*.db"):
             gpg(signer, "--detach-sign", str(db))
-        assert outside.stat().st_size > 0
         native = pacman_list(conf)
-        assert native.returncode == 0, native.stderr
+        assert native.returncode == 0 and "other real 3-1" in native.stdout, (
+            native.stderr
+        )
         before = snapshot(tmp_path)
         result = native_availability((REQUEST,), config=conf)[REQUEST]
         assert isinstance(result, Diagnostic)
         assert result.kind == Failure.NATIVE
         assert "unsupported GnuPG trust option" in result.message
+        if "trustdb" in layout:
+            assert result.message.endswith(": trustdb-name")
         assert snapshot(tmp_path) == before
     finally:
         stop(keyring)
+
+
+def test_native_ring_order_is_not_equivalent_to_a_merged_export(tmp_path, signers):
+    sync, conf = fixture(tmp_path, "SigLevel = PackageNever DatabaseRequired")
+    template = conf.read_text()
+    signer, fingerprint = signers["normal"]
+    public = gpg(signer, "--export")
+    revoked = tmp_path / "revoked"
+    revoked.mkdir(mode=0o700)
+    try:
+        gpg(revoked, "--import", data=public)
+        gpg(revoked, "--import", data=public_revocation(signer, fingerprint))
+        revoked_public = gpg(revoked, "--export")
+    finally:
+        stop(revoked)
+    for database in sync.glob("*.db"):
+        gpg(signer, "--detach-sign", str(database))
+
+    for order, rings, expected in (
+        ("clean-first", (public, revoked_public), True),
+        ("revoked-first", (revoked_public, public), False),
+        ("merged", (), False),
+    ):
+        home = tmp_path / order
+        home.mkdir(mode=0o700)
+        configure_keyring(home, False)
+        try:
+            if rings:
+                for i, ring in enumerate(rings, 1):
+                    (home / f"ring{i}.gpg").write_bytes(ring)
+                (home / "gpg.conf").write_text(
+                    "no-default-keyring\nkeyring ring1.gpg\nkeyring ring2.gpg\n"
+                )
+            else:
+                gpg(home, "--import", data=public + revoked_public)
+            gpg(home, "--import-ownertrust", data=f"{fingerprint}:6:\n".encode())
+            conf.write_text(template.replace(str(tmp_path / "keyring"), str(home)))
+            result = pacman_list(conf)
+            assert (result.returncode == 0) is expected, result.stderr
+            if expected:
+                assert "other real 3-1" in result.stdout
+        finally:
+            stop(home)
 
 
 @pytest.mark.parametrize("problem", ["missing", "unreadable", "symlink"])
@@ -319,3 +418,25 @@ def test_copy_keyboxd_with_uncommitted_wal(tmp_path, signers):
         with closing(sqlite3.connect(copy)) as db:
             assert db.execute("SELECT version FROM test_only").fetchall() == [(1,)]
         writer.execute("ROLLBACK")
+
+
+def test_flat_trust_replacement_during_capture_fails_closed(tmp_path, monkeypatch):
+    original, target = (tmp_path / name for name in ("original", "snapshot"))
+    original.mkdir()
+    target.mkdir()
+    (original / "pubring.gpg").touch()
+    trustdb = original / "trustdb.gpg"
+    trustdb.write_bytes(b"old fixture state")
+    original_open = planner_cli.os.open
+
+    def racing_open(path, *args, **kwargs):
+        if path == trustdb:
+            replacement = original / "new"
+            replacement.write_bytes(b"new fixture state")
+            replacement.replace(trustdb)
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(planner_cli.os, "open", racing_open)
+    with pytest.raises(ValueError, match="trust file changed during snapshot"):
+        copy_trust(original, target)
+    assert not (target / "trustdb.gpg").exists()
