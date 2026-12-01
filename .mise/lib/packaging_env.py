@@ -423,6 +423,9 @@ def dev_task(root: Path, operation: str, fd: int) -> int:
             ".mise/lib/pkg/installed_check.py",
             ".mise/lib/pkg/codec.py",
             ".mise/lib/pkg/staging.py",
+            ".mise/lib/pkg/update.py",
+            ".mise/lib/pkg/catalog.py",
+            ".mise/tasks/pkg/update",
             ".mise/lib/pkg/clean.py",
             ".mise/lib/pkg/installed_selection.py",
             ".mise/lib/repo/config.py",
@@ -453,6 +456,10 @@ def installed_checker() -> int:
             file=sys.stderr,
         )
         return 1
+    return package_worker("installed_check.py", source.resolve(), sys.argv[0])
+
+
+def package_worker(script: str, *args: str | Path) -> int:
     try:
         with lease(ROOT) as fd:
             readiness(ROOT, fd)
@@ -463,9 +470,8 @@ def installed_checker() -> int:
                 [
                     python,
                     "-IB",
-                    ROOT / ".mise/lib/pkg/installed_check.py",
-                    source.resolve(),
-                    sys.argv[0],
+                    ROOT / ".mise/lib/pkg" / script,
+                    *args,
                 ],
                 clean_env(),
             )

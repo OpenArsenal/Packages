@@ -149,7 +149,7 @@ MOCK
     else
       export SCAN_MODE=ok SORT_MODE=partial
     fi
-    if usage_apply=true bash "$root/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
+    if usage_apply=true bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
       fail "package update accepted partial $failure output"
     fi
     [[ ! -e "$tmp/pkgctl-ran" && ! -e "$tmp/makepkg-ran" ]] ||
@@ -160,7 +160,7 @@ MOCK
       fail "failed $failure scan did not explain the error"
   done
 
-  SCAN_MODE=ok SORT_MODE=ok usage_apply=false bash "$root/.mise/tasks/pkg/update" >"$tmp/log" 2>&1 ||
+  SCAN_MODE=ok SORT_MODE=ok usage_apply=false bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/log" 2>&1 ||
     fail "valid nvchecker scan failed: $(cat "$tmp/log")"
   grep -Fq "version check $PACKAGES_DIR/demo" "$tmp/pkgctl-ran" ||
     fail 'valid nvchecker scan did not check selected package'

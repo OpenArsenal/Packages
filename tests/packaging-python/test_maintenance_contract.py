@@ -156,7 +156,9 @@ def test_reference(tmp_path, workflow, case):
     assert replay(tmp_path, workflow, case, REFERENCE) == expected[f"{workflow}/{case}"]
 
 
-@pytest.mark.parametrize("case", CASES["codec"])
-def test_codec_candidate(tmp_path, case):
+@pytest.mark.parametrize(
+    ("workflow", "case"), [(w, c) for w in ("codec", "recipe") for c in CASES[w]]
+)
+def test_candidate(tmp_path, workflow, case):
     expected = json.loads((REFERENCE / "observations.json").read_text())
-    assert replay(tmp_path, "codec", case, ROOT) == expected[f"codec/{case}"]
+    assert replay(tmp_path, workflow, case, ROOT) == expected[f"{workflow}/{case}"]

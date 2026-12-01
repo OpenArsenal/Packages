@@ -4,8 +4,8 @@
 setup() {
   load 'test_helper/common'
   bats_repo_setup
-  source "$root/.mise/lib/spec.sh"
-  source "$root/.mise/lib/repo/inspect.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/spec.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/repo/inspect.sh"
 }
 
 assert_parse() {

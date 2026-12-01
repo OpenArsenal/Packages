@@ -136,7 +136,7 @@ MOCK
   touch "$tmp/packages/demo/PKGBUILD"
   printf 'pkgbase = demo\n\tpkgname = demo\n' >"$tmp/packages/demo/.SRCINFO"
   source "$root/.mise/lib/pkg/list.sh"
-  source "$root/.mise/lib/pkg/metadata.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/pkg/metadata.sh"
 
   printf '  # comment\r\n  demo  # selected\r\n\nother\n' >"$tmp/.packages"
   local -a selected=(sentinel)
@@ -224,7 +224,7 @@ MOCK
   printf 'pkgbase = shared-extra\n\tpkgname = shared\n' >"$packages/shared-extra/.SRCINFO"
   printf 'pkgbase = unrelated\n\tpkgname = unrelated\n' >"$packages/shared/.SRCINFO"
 
-  source "$root/.mise/lib/pkg/metadata.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/pkg/metadata.sh"
   source "$root/tests/fixtures/phase5a-installed/.mise/lib/pkg/list.sh"
 
   pacman() {
