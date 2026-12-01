@@ -4,6 +4,8 @@ setup() {
   bats_require_minimum_version 1.5.0
   load 'test_helper/common'
   bats_repo_setup
+  toolkit="$BATS_TEST_TMPDIR/fixture-toolkit"
+  bats_task_toolkit "$toolkit"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   export MISE_CONFIG_DIR="$BATS_TEST_TMPDIR/mise-config"
   export MISE_CACHE_DIR="$BATS_TEST_TMPDIR/mise-cache"
@@ -19,7 +21,7 @@ tool="${0##*/}"
 pause_at() {
   local stage="$1" i
   touch "$FIXTURE_LOG.$stage-held"
-  for ((i = 0; i < 1200; i++)); do
+  for ((i = 0; i < 3000; i++)); do
     [[ ! -e "$FIXTURE_LOG.$stage-release" ]] || return 0
     sleep .02
   done
@@ -116,8 +118,8 @@ consumer() {
 min_version = "2026.11.14"
 
 [task_config]
-includes = ["$root/.mise/tasks"]
-excludes = ["$root/.mise/tasks/check-installed"]
+includes = ["$toolkit/.mise/tasks"]
+excludes = ["$toolkit/.mise/tasks/check-installed"]
 
 [env]
 PKGBUILDS_ROOT = "$checkout"
@@ -203,8 +205,8 @@ EOF
 }
 
 wait_for_file() {
-  local file="$1" process="$2" log="$3" i
-  for ((i = 0; i < 300; i++)); do
+  local file="$1" process="$2" log="$3" attempts="${4:-300}" i
+  for ((i = 0; i < attempts; i++)); do
     [[ ! -e "$file" ]] || return 0
     kill -0 "$process" 2>/dev/null || fail "task stopped: $(cat "$log")"
     sleep .03
@@ -250,5 +252,41 @@ wait_for_file() {
   [[ "$(cat "$tmp/overlap/calls")" == $'inspect\ninspect\nprune' ]] || fail 'waiting consumer did not resume'
   [[ "$(tail -3 "$shared/lock-order.log")" == $'owner-repo sync\noverlap-repo inspect\noverlap-repo inspect' ]] ||
     fail "maintenance lost its lock before the last stage: $(cat "$shared/lock-order.log")"
+  )
+}
+
+@test "A waiting plan sees publication finish and disjoint plans do not wait" {
+  (
+  local tmp="$BATS_TEST_TMPDIR" shared="$BATS_TEST_TMPDIR/shared" disjoint="$BATS_TEST_TMPDIR/disjoint"
+  local writer='' waiter='' i
+  trap 'touch "$tmp/owner/calls.publish-release"; for child in "$writer" "$waiter"; do if [[ -n "$child" ]]; then wait "$child" || true; fi; done' EXIT
+  consumer "$tmp/owner" shared-repo "$shared" shared-domain
+  consumer "$tmp/waiter" shared-repo "$shared" shared-domain
+  consumer "$tmp/independent" other-repo "$disjoint" other-domain
+
+  (cd "$tmp/owner" && HOLD_MAINTENANCE=1 exec timeout -k 2s 180s mise run pkg:build demo) \
+    >"$tmp/writer.log" 2>&1 & writer=$!
+  # The builder reaches publication only after two nested mise invocations.
+  wait_for_file "$tmp/owner/calls.publish-held" "$writer" "$tmp/writer.log" 1800
+  (cd "$tmp/waiter" && exec timeout -k 2s 180s mise run pkg:plan) \
+    >"$tmp/waiter.out" 2>"$tmp/waiter.err" & waiter=$!
+  for ((i = 0; i < 300; i++)); do
+    grep -q 'waiting for lock shared-domain' "$tmp/waiter.err" && break
+    kill -0 "$waiter" 2>/dev/null || fail "plan stopped: $(cat "$tmp/waiter.err")"
+    sleep .03
+  done
+  grep -q 'waiting for lock shared-domain' "$tmp/waiter.err" || fail 'plan never waited for publication'
+  [[ ! -e "$tmp/waiter/calls" && ! -s "$tmp/waiter.out" ]] || fail 'plan inspected before publication'
+
+  cd "$tmp/independent"
+  run --separate-stderr timeout 40s mise run pkg:plan
+  [[ "$status" == 0 && "$output" == $'demo\t'"$tmp/independent/recipe sources/demo" ]] || fail "$output $stderr"
+  touch "$tmp/owner/calls.publish-release"
+  wait "$writer" || fail "$(cat "$tmp/writer.log")"
+  writer=''
+  wait "$waiter" || fail "$(cat "$tmp/waiter.err")"
+  waiter=''
+  [[ ! -s "$tmp/waiter.out" && "$(cat "$tmp/waiter/calls")" == $'inspect\ninspect' ]]
+  [[ "$(tail -3 "$shared/lock-order.log")" == $'shared-repo sync\nshared-repo inspect\nshared-repo inspect' ]]
   )
 }

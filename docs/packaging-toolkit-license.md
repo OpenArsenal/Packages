@@ -7,8 +7,9 @@ test harness under `tests/packaging-python/` use `GPL-3.0-or-later`.
 `tests/fixtures/planner-contract.json` is covered as planner test data.
 The covered Python files carry the SPDX license identifier and the
 applicable Phase 2 or Phase 3 contributors’ copyright notice. The shell
-tasks invoke the readiness probe separately and do not load the binding.
-The Phase 3 planner is a candidate only, not invoked by the shell tasks.
+tasks invoke the readiness probe and Phase 3 planner as separate processes
+and do not load the binding. The frozen Bash test oracle retains the
+original Bash code's licensing.
 The full license text is in [LICENSES/GPL-3.0-or-later.txt](../LICENSES/GPL-3.0-or-later.txt).
 
 This is not a repository-wide license. It does not change the license of

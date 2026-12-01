@@ -3,6 +3,7 @@
 
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -204,6 +205,112 @@ def test_producer_framing_preserves_path_bytes():
         == b"/path with space\0/tab\t/newline\n/undecodable-\xff\0\0"
     )
     assert produce((), "paths") == b"\0"
+
+
+def build_invocation(tmp_path):
+    recipes = tmp_path / "recipes"
+    package = recipes / "demo"
+    package.mkdir(parents=True)
+    (package / "PKGBUILD").touch()
+    (package / ".SRCINFO").write_text(
+        "pkgbase = demo\npkgver = 1\npkgrel = 1\npkgname = demo\n"
+    )
+    commands = tmp_path / "bin"
+    commands.mkdir()
+    calls = tmp_path / "setup-was-called"
+    guard = commands / "guard"
+    guard.write_text('#!/usr/bin/env bash\ntouch -- "$SETUP_WAS_CALLED"\nexit 97\n')
+    guard.chmod(0o700)
+    for name in ("mise", "uv", "uvx", "makechrootpkg", "repo-add", "sudo", "pacman"):
+        (commands / name).symlink_to("guard")
+    env = {
+        **os.environ,
+        "PATH": f"{commands}:{os.environ['PATH']}",
+        "SETUP_WAS_CALLED": str(calls),
+        "PACKAGES_DIR": str(recipes),
+        "REPO_DIR": str(tmp_path / "published"),
+        "REPO_DB": str(tmp_path / "published.db"),
+        "CHROOT_DIR": str(tmp_path / "chroot"),
+        "usage_package": "demo",
+    }
+    return env, package, calls
+
+
+@pytest.mark.parametrize("missing", [True, False], ids=["missing", "stale"])
+def test_production_build_refuses_unready_toolkit(tmp_path, missing):
+    env, _, calls = build_invocation(tmp_path)
+    toolkit = tmp_path / "toolkit"
+    shutil.copytree(ROOT / ".mise/lib", toolkit / ".mise/lib")
+    for relative in (
+        "pyproject.toml",
+        "uv.lock",
+        ".mise/scripts/python-ready.py",
+        ".mise/tasks/pkg/build",
+    ):
+        destination = toolkit / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / relative, destination)
+    if not missing:
+        venv = toolkit / ".venv"
+        (venv / "bin").mkdir(parents=True)
+        (venv / "bin/python").symlink_to("/usr/bin/python")
+        (venv / ".toolkit-ready").write_text("stale fixture stamp\n")
+    result = subprocess.run(
+        ["bash", toolkit / ".mise/tasks/pkg/build"],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 1
+    assert "Python environment not ready" in result.stderr
+    if not missing:
+        assert "dependency configuration changed" in result.stderr
+    assert not calls.exists()
+
+
+def test_production_build_hands_off_a_valid_native_plan(tmp_path):
+    env, package, calls = build_invocation(tmp_path)
+    # Exercise the real NUL producer and Bash reader. The setup guard exits
+    # before even repo:create can touch the fixture's resources.
+    env["usage_package"] = str(package)
+    result = subprocess.run(
+        ["bash", ROOT / ".mise/tasks/pkg/build"],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 97 and calls.exists()
+    assert not (tmp_path / "published").exists()
+
+
+def test_production_build_cannot_provision_after_unsupported_trust(tmp_path):
+    env, package, calls = build_invocation(tmp_path)
+    (package / ".SRCINFO").write_text(
+        "pkgbase = demo\npkgver = 1\npkgrel = 1\ndepends = real>=2\npkgname = demo\n"
+    )
+    _, conf = fixture(tmp_path, "SigLevel = PackageNever DatabaseRequired")
+    (tmp_path / "keyring/gpg.conf").write_text("trust-model tofu\n")
+    wrapper = tmp_path / "bin/pacman-conf"
+    wrapper.write_text(
+        '#!/bin/bash\nexec /usr/bin/pacman-conf --config "$FIXTURE_CONF" "$@"\n'
+    )
+    wrapper.chmod(0o700)
+    env["FIXTURE_CONF"] = str(conf)
+    result = subprocess.run(
+        ["bash", ROOT / ".mise/tasks/pkg/build"],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 1 and not result.stdout
+    assert "unsupported active GnuPG trust model: tofu" in result.stderr
+    assert not calls.exists()
 
 
 @pytest.mark.parametrize("case", CASES, ids=[case["case"] for case in CASES])

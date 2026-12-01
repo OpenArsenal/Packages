@@ -14,6 +14,7 @@ BASH = """
 set -euo pipefail
 source "$1/.mise/lib/repo.sh"
 source "$1/.mise/lib/pkg.sh"
+source "$1/tests/fixtures/bash-planner.sh"
 shift
 export REPO_DIR="$PWD/repo" REPO_DB="$PWD/repo.db"
 makepkg() { echo 'unexpected makepkg' >&2; return 97; }

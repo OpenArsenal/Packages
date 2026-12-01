@@ -36,9 +36,11 @@ mise run doctor
 
 The doctor checks for `makepkg`, `pkgctl`, `mkarchroot`, `makechrootpkg`, `repo-add`, `repo-remove`, `nvchecker`, and other tools used by the workflows. See [`.mise/tasks/doctor`](.mise/tasks/doctor) for the full list.
 
-The native Python environment is optional for the existing Bash workflows.
-See the [Phase 2 setup and recovery instructions](docs/packaging-toolkit-roadmap.md#phase-2-handoff--native-python-environment)
-for explicit provisioning and `mise run doctor --python`.
+The three planning tasks require the toolkit's native Python environment.
+From the toolkit checkout, provision it explicitly with `mise run py:sync`
+and check it with `mise run doctor --python`. Planning tasks do not install
+or repair the environment. Other Bash workflows do not require it.
+See the [setup and recovery instructions](docs/packaging-toolkit-roadmap.md#phase-2-handoff--native-python-environment).
 
 ## Build a package
 
@@ -56,6 +58,17 @@ Use `mise run pkg:build arch-mcp --force` to rebuild an already-published versio
 ## Configuration and repository layout
 
 Defaults are defined in [`.mise/config.toml`](.mise/config.toml); copy [`.env.example`](.env.example) to `.env` to override them for your machine.
+
+When planning needs verified host repository data, `pacman-conf` supplies
+the effective signature policy and `GPGDir`. Standard traditional and
+keyboxd stores are supported at that directory, including a custom path.
+External, primary, and multiple public keyrings, alternate trust database
+paths, symlinked trust files, active TOFU, and owner-provided trust replicas
+are not supported. A dormant TOFU database can be omitted only when
+GnuPG's model is established as non-TOFU. If required trust cannot be
+verified, planning reports an inspection error and does not provision or
+publish. The toolkit does not change your trust configuration or fall back
+to Bash. [Compatibility matrix](docs/packaging-toolkit-roadmap.md#external-keyring-complexity-checkpoint).
 
 | Setting | Default | Purpose |
 | --- | --- | --- |

@@ -235,13 +235,14 @@ Requalify the Python and libalpm combination if either changes before
 cutover. Do not add a second native binding strategy, automatically fall
 back, or extract a toolkit repository during this phase.
 
-### Phase 3 candidate and cutover gate
+### Phase 3 handoff — functional Python planner
 
-**Status: cutover blocked.** `pkg:plan`, `pkg:build`, and
-`pkg:build-selected` still use the existing Bash planner. Their task flags,
-consumer and invocation roots, provisioning, publication, and lock scope
-are unchanged. Nothing was removed from production Bash. The Python core,
-adapter, and fixtures are available for qualification only.
+`pkg:plan`, `pkg:build`, and `pkg:build-selected` use the same functional
+Python planner. Flags, consumer and invocation roots, Bash provisioning,
+publication and refresh, and the mise lock scope are unchanged. The Bash
+planner is a frozen test oracle, not a runtime fallback. The tasks use
+the toolkit's explicitly provisioned environment and fail if it is not
+ready. They never provision Python or regenerate `uv.lock`.
 
 - [`planner_core.py`](../.mise/scripts/planner_core.py) normalizes recipe-wide
   `.SRCINFO` fields into frozen records and builds provider indexes with
@@ -257,14 +258,17 @@ adapter, and fixtures are available for qualification only.
   sync and local metadata. A name found only in the installed DB is not an
   extra satisfaction tier. Published archives still use the checked
   `bsdtar` reader. Chroot configuration is not an input to host lookup.
-- The candidate rejects a scheduled recipe without valid real outputs,
+- The planner rejects a scheduled recipe without valid real outputs,
   including when forced. It also distinguishes an unusable native
   snapshot from a genuine lookup miss. The former never permits a local
   fallback or an incomplete plan. Eight frozen Bash cases replay against
   the Python CLI. Seven match status, preview bytes, and diagnostics
   exactly. The eighth differs intentionally for a forced recipe without
   outputs. The producer encodes an ordered NUL-framed path list and an
-  empty completion record. The checked Bash consumer is not implemented.
+  empty completion record. The Bash reader checks producer exit status,
+  requires one final completion record, and rejects invalid paths,
+  duplicates, missing markers, truncated records, and trailing data.
+  An invalid frame never reaches provisioning or publication.
 
 Arch and CachyOS fixture runs use distro CPython 3.14.10, libalpm 16.0.1,
 pinned pyalpm source `538375f2d265830fda17d64f511aec0c12602376`, and the
@@ -333,29 +337,29 @@ beside the external keyring during a guarded read. The kernel denied that
 write, and the command failed. Disabling keyring locks is not a safe
 substitute when writers can run concurrently. No fallback was added.
 
-**Remaining parity gap.** Native pacman verifies a signed cache whose
+**Approved trust-layout deviation.** Native pacman verifies a signed cache whose
 `gpg.conf` uses `no-default-keyring` and a separately configured `keyring`.
 The candidate deliberately returns an inspection error for that same
-valid fixture. External trust paths, TOFU state, and version-specific
+valid fixture. External trust paths, active TOFU, and version-specific
 GnuPG configuration are not covered by this snapshot. Do not drop such
 settings, copy arbitrary files into the private home, or lower signature
-policy to get a pass. The standard keyboxd failure is fixed. Production
-cutover still requires a qualified read-only treatment for the remaining
-native trust layouts or explicit approval to narrow the supported layout.
+policy to get a pass. The approved initial-release contract supports
+the standard layouts below, not every native GnuPG configuration.
 
 #### External keyring complexity checkpoint
 
-**Stop before cutover.** The bounded investigation did not qualify an
-automatic external-keyring snapshot. Neither the NUL handoff nor the
-three production task entrypoints changed. The candidate still supports
-the established traditional and keyboxd stores at an effective
-`GPGDir`, including a custom directory path. It explicitly rejects
-alternate trust file layouts. A `trustdb-name` directive is reported as
+The external-keyring investigation stopped without an automatic replica.
+The initial release supports standard traditional and keyboxd stores at
+the effective `GPGDir`, including a custom directory path. It explicitly
+rejects alternate trust file layouts when they are needed for native
+signature inspection. A `trustdb-name` directive is reported as
 unsupported even when the default `trustdb.gpg` does not exist.
 
 | Layout | Native fixture | Candidate |
 | --- | --- | --- |
-| Traditional default and standard keyboxd | Accepted | Accepted |
+| Traditional default and standard keyboxd, also at a custom `GPGDir` | Accepted | Supported |
+| Dormant TOFU with established non-TOFU model | Accepted | Supported |
+| Active, conflicting, or unqualified stored TOFU | Native-dependent | Inspection error |
 | Absolute keyring, primary keyring, ordered multiple keyrings | Accepted | Inspection error |
 | Bare `GPGDir`-relative keyring and slash-bearing invocation-relative keyring | Accepted | Inspection error |
 | Absolute or `GPGDir`-relative `trustdb-name`, symlinked keyring or trust DB | Accepted | Inspection error |
@@ -398,18 +402,16 @@ GnuPG relocation engine. Regressions record native ring-order behavior and
 verify source-file preservation and fail-closed handling of an observed
 flat-file replacement during capture. All 70 Python tests passed on both
 distros, including the regressions that record remaining disagreements.
-Ruff and mise task validation passed. The production cutover suite was
-not rerun because the handoff and production routing remain unchanged.
+Ruff and mise task validation passed at that checkpoint without changing
+production routing.
 
 The simpler native alternative is a coherent public-only replica supplied
 by the trust-store owner. Pacman and GnuPG can verify against that replica
 with their original policy and ordering, using normal locking on the
-replica. That contract needs separate qualification. Explicitly narrowing
-the layout to the established stores is another option. It would exclude
-consumers with native-valid alternate files until they provide a qualified
-layout. It is not an equivalent cutover for those consumers and requires
-explicit approval. No dependency, verifier, new trust service, or
-live-source fallback was introduced.
+replica. That contract is deferred. The explicit initial-release scope
+excludes native-valid alternate files until a supported layout is
+available. The toolkit does not alter trust configuration or route failed
+inspections to Bash. No new trust service or verifier was introduced.
 
 #### Dormant TOFU compatibility
 
@@ -436,27 +438,32 @@ Both ty 0.0.115 and Pyright 1.1.414 accepted the actual core and identified
 a wrong comparator return type in a disposable probe. Neither demonstrated
 enough additional value to require it. ty is the simpler candidate to
 revisit. Neither is in the lockfile. Ruff covers the probe and candidate
-modules. Candidate isolation was checked with a conflicting consumer
-project from a separate invocation directory, alongside the Phase 2
-readiness test for an active consumer virtual environment. This is not a
-substitute for testing cutover against distinct consumers with overlapping
-and disjoint resource locks.
+modules. The production plan task is exercised from an independent
+consumer with its own Python environment and a separate invocation
+directory. Guarded Bash tests check the complete build frame, exact
+setup order and statuses, publication, and overlapping and disjoint
+resource locking. Native tests cover a valid handoff, missing or stale
+environments, and unsupported trust that cannot reach setup.
 
-The two candidate modules add 776 lines gross and net before tests and
-documentation. No production Bash was removed, and no process count or
-runtime improvement is claimed. To roll back the candidate, revert its
-signed commits in reverse order. No system packages, published DBs, or
+Compared with Phase 2, the two Python modules add 971 lines. In the
+production planner paths (those modules, the `pkg` libraries and task
+entrypoints), there are 1,190 additions and 713 deletions, for a net
+increase of 477 lines. Bash alone is down 494 lines in that scope. The
+obsolete resolver was removed from production. Bash retains the
+executor, chroot and repository operations, and catalog/version helpers
+still used by `pkg:update`. No process count or runtime improvement is
+claimed. To roll back routing, revert the signed cutover commit. No
+system packages, published DBs, or
 chroots were changed. The combined planner and applicable tests use the
 [scoped GPL license](packaging-toolkit-license.md). Confirm Phase 3
 contributor rights before any public distribution.
 
 ### Phase 4 prerequisites
 
-Complete the Phase 3 native gate, then qualify the checked Bash handoff
-before changing production task routing. Re-run public task, consumer
-isolation, clean-checkout, and lock-through-publication checks after cutover.
-Remove only obsolete planner code. Phase 4 requires separate approval and
-has not started.
+Keep the Phase 3 consumer contract, scoped license, and lock guarantees
+as the baseline. Establish parity for installed and metadata consumers
+independently before migrating them. Phase 4 requires separate approval
+and has not started.
 
 ## Architectural decisions
 

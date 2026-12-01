@@ -187,7 +187,16 @@ def test_native_trust_matrix(
         assert_result(conf, expected)
         assert snapshot(tmp_path) == before
         assert len(created) == 2 and not any(path.exists() for path in created)
-        oracle = pacman_list(conf)
+        # Exercise native verification without letting libalpm attempt a
+        # network import for the fixture's deliberately unknown signer.
+        public_ring = custom / "pubring.gpg"
+        if case == "unknown":
+            public_ring.chmod(0o400)
+        try:
+            oracle = pacman_list(conf)
+        finally:
+            if case == "unknown":
+                public_ring.chmod(0o600)
         assert (oracle.returncode == 0) is expected, oracle.stderr
         if expected:
             assert "other real 3-1" in oracle.stdout

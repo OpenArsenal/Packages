@@ -12,3 +12,20 @@ fail() {
   printf 'FAIL: %s\n' "$*" >&2
   exit 1
 }
+
+# Shell orchestration tests run even on Ubuntu without an Arch venv. Only the
+# disposable toolkit substitutes its interpreter boundary. Never trust a
+# consumer-supplied path in a production entrypoint.
+bats_task_toolkit() {
+  local toolkit="$1"
+  mkdir -p "$toolkit/.mise" "$toolkit/.venv/bin"
+  cp -a "$root/.mise/lib" "$root/.mise/tasks" "$root/.mise/scripts" "$toolkit/.mise/"
+  cp "$root/tests/fixtures/planner-producer.bash" "$toolkit/.venv/bin/python"
+  chmod +x "$toolkit/.venv/bin/python"
+  cat >"$toolkit/.mise/lib/python-env.sh" <<'STUB'
+python_root="$(cd -- "${BASH_SOURCE[0]%/*}/../.." && pwd -P)"
+python_venv="$python_root/.venv"
+python::require() { [[ -x "$python_venv/bin/python" ]]; }
+python::clean() { "$@"; }
+STUB
+}

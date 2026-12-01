@@ -19,4 +19,4 @@ pkg::load_requested "$PACKAGES_FILE" requested
   exit 1
 }
 
-pkg::plan_and_build "$PACKAGES_DIR" "${usage_force:-false}" "${requested[@]}"
+pkg::plan_and_build "${usage_force:-false}" "${requested[@]}"

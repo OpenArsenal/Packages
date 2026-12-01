@@ -1,18 +1,5 @@
 # shellcheck shell=bash
 
-pkg::plan_and_build() {
-  # Selection and a complete plan must precede any privileged setup.
-  pkg::plan_selected "$@"
-  if (( ${#PKG_PLAN[@]} == 0 )); then
-    echo "No packages need building."
-    return 0
-  fi
-
-  mise run repo:create
-  mise run chroot:create
-  pkg::build_plan
-}
-
 pkg::pacman_can_resolve() {
   local spec="$1"
 
@@ -160,5 +147,45 @@ pkg::publish_outputs() {
   if ! repo::add_archives "$REPO_DB" false false false "${archives[@]}"; then
     echo "error: failed to publish package outputs for: ${pkg_dir##*/}" >&2
     return 1
+  fi
+}
+
+pkg::build_plan() {
+  local pkg_dir marker
+  local published=false
+
+  if declare -F chroot::enable_repo >/dev/null 2>&1; then
+    chroot::enable_repo || {
+      echo "error: unable to configure the build chroot repository" >&2
+      return 1
+    }
+  fi
+
+  for pkg_dir in "${PKG_PLAN[@]}"; do
+    # The mise task lock excludes cooperating writers. Direct or external writers
+    # must stay idle while a build identifies its outputs by this timestamp.
+    marker="$(mktemp)" || return 1
+    if ! pkg::build_dir "$pkg_dir" || ! pkg::publish_outputs "$pkg_dir" "$marker"; then
+      rm -f -- "$marker"
+      return 1
+    fi
+    rm -f -- "$marker" || return 1
+    published=true
+
+    if declare -F chroot::enable_repo >/dev/null 2>&1; then
+      chroot::enable_repo || {
+        echo "error: unable to refresh the build chroot repository" >&2
+        return 1
+      }
+    fi
+  done
+
+  if [[ "$published" == "true" ]] && declare -F repo::refresh_sync_db >/dev/null 2>&1; then
+    : "${REPO_NAME:?REPO_NAME not set}"
+
+    if ! repo::refresh_sync_db "$REPO_NAME"; then
+      echo "error: packages were published, but the host sync database refresh failed" >&2
+      return 1
+    fi
   fi
 }
