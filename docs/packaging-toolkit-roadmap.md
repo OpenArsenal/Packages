@@ -817,6 +817,28 @@ boundaries and qualify each workflow before removing its Bash implementation.
 
 ## Phase 6 qualification
 
+Independent reference fixtures identify baseline `70bfa5bf`. The original
+task files and helpers under `tests/fixtures/phase6-maintenance/` reproduce
+15 captured observations with controlled native programs. Candidate replays
+check the same streams, statuses, native argument lists, working directories,
+file bytes, modes and symbolic links. Fault tests additionally exercise
+returns after actual renames and a competing importer.
+
+| Workflow | Production path and native boundary | Qualified behavior |
+| --- | --- | --- |
+| Recipe updates | `.mise/tasks/pkg/update` loads the isolated environment worker, then `.mise/lib/pkg/update.py`. The planner and updater use `.mise/lib/pkg/catalog.py` for recipe facts and provider ordering. | Explicit names and selection files, check, list, JSON, apply, release/VCS classification, exact dependencies, and codec-specific manual advice. Native pkgctl owns release checks and upgrades, makepkg emits candidate metadata, and pyalpm compares versions. The explicit toolkit environment and shared checkout lease apply even to release-only checks. |
+| Codec updates | Both package-local `update-ffmpeg-ref.sh` files forward to `.mise/lib/pkg/codec.py` under isolated distro Python. | Explicit versions edit the caller-relative PKGBUILD, replace a symlink entry with a regular file and publish mode 0600, matching the manual reference. Latest mode validates upstream versions, ABI, checksums and generated metadata in the staged recipe. The shared resolver checks Chromium tags in descending patch order. |
+| AUR imports | `.mise/tasks/aur/import` uses isolated distro Python and `.mise/lib/aur/import_recipe.py`. | Shallow native Git clones, source selection and fallback, completed imports in input order, adjacent staging and forced replacement with GNU exact-target moves. Validation requires a regular PKGBUILD. Imported files remain data until the maintainer reviews them. |
+
+**Approved deviations from the Bash reference.** Codec resolution falls back
+only after curl completes with HTTP 404. A transport failure, including curl
+status 44, stops the resolver. A SIGTERM during codec publication reports
+each retained original and preserves exit status 143. A forced import
+refuses a destination entry that appeared, disappeared or changed identity
+during cloning. An entry arriving after backup remains in place, and the
+original remains at the reported recovery path if restoration collides.
+The fourth approved correction governs native dependency inspection below.
+
 ### Native exact-dependency inspection
 
 The frozen Bash preflight let pacman create `local/ALPM_DB_VERSION` in an
@@ -845,6 +867,138 @@ traditional and keyboxd stores, and a write-denied native process that
 exited successfully. The before/after checks cover bytes, modes, links and
 a denied timestamp change. The multi-recipe regression verifies that the
 next recipe is never started after a failed inspection.
+
+### Publication and recovery
+
+`.mise/lib/pkg/staging.py` copies tracked and permitted untracked working
+files from Git recipes, including ignored selected metadata. Non-Git recipes
+use `cp -a`. Both workflows validate candidates before publication and
+prepare temporary replacements in the destination directory. The file
+renames are sequential. Stop other maintenance before inspecting a partial
+publication or restoring files.
+
+- A release update saves the original PKGBUILD in `.PKGBUILD.backup.*` and
+  checks the candidate bytes before restoring it after a metadata rename
+  failure. Check the current .SRCINFO against the matching recipe revision
+  before resuming. A retained backup path appears in the diagnostic.
+- Codec latest saves the original files, with their modes, in the reported
+  `.PKGBUILD.codec-*` and `..SRCINFO.codec-*` files where originals existed.
+  Compare both live files with the matching backups before restoring the
+  pair. An originally absent .SRCINFO has no backup. Successful publication
+  removes its temporary files.
+- A forced import preserves the original entry in
+  `.import-backup.*/original`. Inspect the current target and retain a
+  competing entry separately before deciding where to restore the original.
+  The task uses a no-clobber restore and prints the retained path.
+
+The update and import tasks keep the consumer's mise state lock. Standalone
+codec wrappers retain their direct-call contract. Serialize direct calls with
+other maintenance yourself. Toolkit-relative imports exclude consumer Python
+modules. Missing or stale updater environments fail before pkgctl. Codec and
+AUR entrypoints run before the toolkit environment has been provisioned.
+
+### Bash retirement and measured cost
+
+Removed the production codec resolver and synchronization scripts, the
+pkg-version script, and the Bash update, catalog and spec helpers. The Phase 6
+workflows have no Python-to-Bash resolution or staging subprocess. Release
+updates keep native pkgctl and makepkg. The updater's published-repository
+lookup uses bsdtar. The Phase 3 planner still calls `repo::db_records` in
+`.mise/lib/repo/inspect.sh`. Repository clean and prune also use that reader.
+Build publication and repository clean still use the Bash metadata outputs
+reader. Repository mutation, chroot, build, task dispatch and the Bats
+installation helpers retain their current callers.
+
+Against the Phase 5B baseline, 1,172 production Bash lines were retired and
+six were added in the forwarding wrappers. Bash fell from 2,785 to 1,619
+lines. Python grew from 2,730 to 4,133 lines. The production diff added 2,076
+lines and deleted 1,839, for a net increase of 237. Counts include comments
+and blanks under `.mise/lib`, `.mise/scripts`, `.mise/tasks` and the two
+package-local wrappers. Frozen references, tests and documentation are
+excluded. The Bash retirement count includes the entire old Bash file when
+a task changes language.
+
+Nine fresh pairs per fixture alternated reference and candidate execution
+order on one CPU in an offline CachyOS environment. Timing covers process
+launch through exit. A separate trace counted successful program executions
+and their binaries. The native invocation counts at the original tool
+boundaries matched in every pair. Both deferral cases ran the actual pacman
+on identical initialized fixture databases. The candidate also made four pacman-conf queries inside its
+read-only view.
+All twelve cases used fewer executions. Ten had higher median runtimes,
+including all updater cases with the environment readiness check. The codec
+latest and already-synchronized fixtures had lower medians. These timings
+include controlled native tools and fixture-sized databases.
+[Raw paired timings, native calls and executable counts](phase-6-maintenance-benchmarks.json).
+
+| Fixture | Bash median [min–max], ms | Python median [min–max], ms | Executions, Bash → Python |
+| --- | ---: | ---: | ---: |
+| recipe / release | 70 [63–78] | 299 [284–314] | 10 → 5 |
+| recipe / list | 87 [85–95] | 293 [283–311] | 14 → 6 |
+| recipe / mixed | 105 [97–111] | 300 [293–314] | 11 → 5 |
+| recipe / apply | 147 [142–160] | 347 [339–362] | 46 → 8 |
+| recipe / defer | 215 [200–248] | 598 [555–646] | 47 → 27 |
+| codec / exact | 37 [37–40] | 63 [62–67] | 17 → 6 |
+| codec / fallback | 61 [61–84] | 85 [84–108] | 20 → 7 |
+| codec / latest | 210 [209–272] | 197 [196–199] | 29 → 13 |
+| codec / noop | 209 [208–226] | 197 [196–244] | 29 → 13 |
+| aur / import | 41 [41–63] | 56 [56–72] | 10 → 4 |
+| aur / auto | 64 [63–65] | 78 [78–80] | 12 → 5 |
+| aur / forced | 43 [42–44] | 57 [57–59] | 13 → 6 |
+
+### Integration and rollback
+
+The full offline suites passed 315 pytest cases on Arch (141.18 s) and
+CachyOS (140.78 s), including Hypothesis, cold and warm signature checks, interruption after
+publication, independent consumer imports and shared resource locking.
+Ruff lint and format, Python readiness and the uv.lock digest passed on each.
+Both native environments ran offline as an unprivileged user, with separate
+distro libalpm builds. The Arch fixture supplied Git and its compression
+library from cached Arch packages. The guarded fixture checkout ran without
+a toolkit venv. Its suite covers 72 shared Bats tests, eight contract unit
+tests and 16 package Bats tests, with 153 recipes, 166 local source
+checksums, 22 install hook references and 33 launchers. ShellCheck, Bash
+syntax, actionlint and mise task validation passed (30 root and 32 package
+tasks). The final recovery review added regressions for an OS error starting
+the AUR install move and interruption during codec backup cleanup.
+The scoped GPL-3.0-or-later coverage includes the maintenance entrypoints,
+libraries and tests. The native trust helper retains its Phase 3 notice,
+and frozen source retains its existing attribution. Confirm contributor
+distribution rights before publication. See the
+[toolkit licensing scope](packaging-toolkit-license.md).
+
+**Native CI.** Docker provisions the pinned Arch userspace on the disposable
+GitHub-hosted VM. Root installs distro tools and creates the toolkit account.
+That account provisions the locked Python environment. The runner stops the
+container and extracts its filesystem as the runner user. The offline step
+runs as the matching non-root UID with zero effective capabilities in
+Bubblewrap, with private process and network namespaces, a read-only system
+tree, writable guest workspace and home, and fresh temporary directories.
+Only the Arch userspace is mounted. The step clears inherited environment
+variables and compares uv.lock with the Git commit before and after testing.
+
+The native job pins the Ubuntu 22.04 runner for nested unprivileged namespace
+support. Requalify the launcher on a successor image before the scheduled March
+2027 brownouts. GitHub will retire this runner on April 17, 2027.
+[GitHub runner retirement schedule](https://github.com/actions/runner-images/issues/14254).
+Bubblewrap is a CI fixture dependency. Restricted consumer environments
+still fail closed when they cannot create the probe's read-only view.
+The offline workflow step passed all 315 tests in the local Arch rehearsal
+(226.84 s for pytest). An independent CachyOS run with a disposable package
+database passed all 315 (185.88 s). Both runs passed lint and format checks
+and preserved the lockfile bytes. The first hosted execution occurs when the
+branch is published.
+
+Use signed reverts in reverse dependency order to roll back a cutover.
+Coordinate the updater and its safety correction together. Restoring the
+unprotected native probe would reintroduce database initialization during
+preflight. Recover changed recipe data from the reported files or a known
+backup. A code revert does not restore a working recipe.
+
+Phase 7 requires a reviewed, merged Phase 6 baseline, a fresh branch and
+separate authorization. Repository read and mutation orchestration, build
+and chroot policy, alternative GnuPG trust layouts, production builds and
+publication remain deferred.
 
 ## Architectural decisions
 

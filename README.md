@@ -36,8 +36,8 @@ mise run doctor
 
 The doctor checks for `makepkg`, `pkgctl`, `mkarchroot`, `makechrootpkg`, `repo-add`, `repo-remove`, `nvchecker`, and other tools used by the workflows. See [`.mise/tasks/doctor`](.mise/tasks/doctor) for the full list.
 
-The planner and installed-version checker require the toolkit's native Python
-environment. From the toolkit checkout, run `mise run py:sync` and check it
+The planner, installed-version checker, and `pkg:update` (including release-only
+checks) require the toolkit's native Python environment. From the toolkit checkout, run `mise run py:sync` and check it
 with `mise run doctor --python`. Add `--dev` for linting and tests. A healthy
 setup is left alone. To replace an existing environment explicitly, use
 `mise run py:sync --rebuild` (add `--dev` to keep the development tools).
@@ -200,10 +200,10 @@ The Arch Chromium patch stays pinned to its original packaging tag
 across FFmpeg point releases; the build must successfully apply that patch.
 Both Chromium and Vivaldi codec recipes use the same maintenance policy.
 Run their existing updater entrypoints in the checkout. Both use the shared
-resolver at `.mise/scripts/codec-ref.sh`.
+resolver at `.mise/lib/pkg/codec.py` through isolated distro Python.
 The updater refuses mismatched browser/codec series, component downgrades,
-and FFmpeg major/minor series changes pending an ABI and patch review. A failed update leaves
-the original PKGBUILD and .SRCINFO unchanged. Test playback after installing
+and FFmpeg major/minor series changes pending an ABI and patch review. If
+publication is interrupted, inspect the reported recovery copies before retrying. Test playback after installing
 the built package and restarting Vivaldi. The original source pins are not
 changed merely by switching to the new package-version format.
 
@@ -233,8 +233,9 @@ Run `mise tasks` to see the full command list, including `aur:import` and `check
 `check-installed` is read-only and uses the toolkit's explicitly provisioned
 [Python environment](docs/packaging-toolkit-roadmap.md#phase-2-handoff--native-python-environment).
 It does not provision Python or fall back to Bash. Use `--strict` to fail on
-skipped or unknown checks. `pkg:select-installed`, `pkg:clean`, and
-`repo:config` use the system Python standard library and work before `py:sync`.
+skipped or unknown checks. `pkg:select-installed`, `pkg:clean`,
+`repo:config`, and `aur:import` use the system Python standard library
+and work before `py:sync`.
 Selection first takes recipes with a unique qualifying output. It then checks
 shared outputs in filesystem-byte order, preferring an exact directory name
 among actual providers. The saved list follows recipe traversal order.
