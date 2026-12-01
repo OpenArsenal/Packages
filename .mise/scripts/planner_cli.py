@@ -33,29 +33,19 @@ from planner_core import (
 sys.path.insert(0, str(LIB / "pkg"))
 from native_trust import command, copy_trust
 
+sys.path.insert(0, str(LIB / "repo"))
+from records import read_packages
+
 REPO_NAME = re.compile(r"[a-zA-Z0-9_@.+-]+")
 # pacman's --ask inverts the default affirmative answer for this libalpm question.
 DECLINE_KEY_IMPORT = str(1 << 6)
 
 
 def read_records(database: Path) -> Published:
-    # Keep the checked read and completeness rules also used by the Bash planner.
-    output = command(
-        [
-            "bash",
-            "-c",
-            'set -euo pipefail; source "$1/repo/inspect.sh"; repo::db_records "$2"',
-            "bash",
-            str(LIB),
-            str(database),
-        ]
-    )
-    rows = [
-        line.split("\t") for line in output.split("\n") if line[:2] in ("P\t", "R\t")
-    ]
+    packages = read_packages(database)
     return Published(
-        tuple((name, version) for kind, name, version in rows if kind == "P"),
-        tuple((parse_spec(raw), owner) for kind, raw, owner in rows if kind == "R"),
+        tuple((pkg.name, pkg.version) for pkg in packages),
+        tuple((parse_spec(raw), pkg.name) for pkg in packages for raw in pkg.provides),
     )
 
 
@@ -297,7 +287,7 @@ def run(mode: str, force: str, entries: list[str]) -> int:
 
     published = Published()
     database = os.environ.get("REPO_DB")
-    if database and Path(database).exists():
+    if database:
         try:
             published = read_records(Path(database))
         except OSError, subprocess.CalledProcessError, ValueError:

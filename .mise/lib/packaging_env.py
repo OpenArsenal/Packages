@@ -432,7 +432,7 @@ def dev_task(root: Path, operation: str, fd: int) -> int:
             ".mise/tasks/aur/import",
             ".mise/lib/pkg/clean.py",
             ".mise/lib/pkg/installed_selection.py",
-            ".mise/lib/repo/config.py",
+            *sorted((root / ".mise/lib/repo").glob("*.py")),
             ".mise/tasks/check-installed",
             ".mise/tasks/pkg/clean",
             ".mise/tasks/pkg/select-installed",
