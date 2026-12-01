@@ -10,3 +10,7 @@ repomix-instruction.md
 # Mise-managed, locally fetched Bats helper libraries
 .mise/vendor/
 tests/contracts/__pycache__/
+
+# Toolkit Python environment and explicit provisioning lock
+/.venv/
+/.venv.setup/
