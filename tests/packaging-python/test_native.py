@@ -4,6 +4,7 @@
 
 import io
 import os
+import shutil
 import subprocess
 import tarfile
 from pathlib import Path
@@ -147,16 +148,14 @@ def test_independent_consumer_uses_toolkit_venv(tmp_path: Path) -> None:
 def test_sync_rejects_an_unqualified_python_minor(tmp_path: Path) -> None:
     # Model a new system minor by moving the checkout's supported window.
     files = (
-        ".mise/lib/task.sh",
-        ".mise/lib/python-env.sh",
-        ".mise/scripts/python-ready.py",
+        ".mise/lib/packaging_env.py",
         ".mise/tasks/py/sync",
         "uv.lock",
     )
     for relative in files:
         target = tmp_path / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes((ROOT / relative).read_bytes())
+        shutil.copy2(ROOT / relative, target)
     project = tmp_path / "pyproject.toml"
     project.write_text(
         (ROOT / project.name).read_text().replace('"==3.14.*"', '"==3.15.*"')
@@ -164,7 +163,7 @@ def test_sync_rejects_an_unqualified_python_minor(tmp_path: Path) -> None:
 
     before = snapshot(tmp_path)
     result = subprocess.run(
-        ["/usr/bin/bash", tmp_path / ".mise/tasks/py/sync"],
+        [tmp_path / ".mise/tasks/py/sync"],
         cwd=tmp_path,
         capture_output=True,
         text=True,

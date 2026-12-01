@@ -244,7 +244,6 @@ def test_production_build_refuses_unready_toolkit(tmp_path, missing):
     for relative in (
         "pyproject.toml",
         "uv.lock",
-        ".mise/scripts/python-ready.py",
         ".mise/tasks/pkg/build",
     ):
         destination = toolkit / relative
@@ -254,7 +253,7 @@ def test_production_build_refuses_unready_toolkit(tmp_path, missing):
         venv = toolkit / ".venv"
         (venv / "bin").mkdir(parents=True)
         (venv / "bin/python").symlink_to("/usr/bin/python")
-        (venv / ".toolkit-ready").write_text("stale fixture stamp\n")
+        (venv / ".toolkit-ready").write_text('{"project_sha256": "stale fixture"}\n')
     result = subprocess.run(
         ["bash", toolkit / ".mise/tasks/pkg/build"],
         cwd=tmp_path,

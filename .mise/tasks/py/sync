@@ -1,38 +1,14 @@
-#!/usr/bin/env bash
-#MISE description="Explicitly build a fresh toolkit Python environment from uv.lock"
-#USAGE flag "--dev" help="Include the locked lint, format, and test tools"
+#!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5A contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+# MISE description="Explicitly build a fresh toolkit Python environment from uv.lock"
+# USAGE flag "--dev" help="Include the locked lint, format, and test tools"
+# USAGE flag "--rebuild" help="Back up and replace the toolkit environment explicitly"
 
-source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
-source "$task_lib_dir/python-env.sh"
-task::bootstrap
+import sys
+from pathlib import Path
 
-cd -- "$python_root"
-if [[ -e .venv || -L .venv ]]; then
-  echo 'Move the existing toolkit .venv aside before provisioning a fresh environment.' >&2
-  exit 1
-fi
-mkdir -- .venv.setup || { echo 'Python setup is already running, or left .venv.setup after interruption.' >&2; exit 1; }
-trap 'rmdir -- .venv.setup' EXIT
-if [[ -e .venv || -L .venv ]]; then
-  echo 'The toolkit .venv appeared during setup. Stop and inspect it before retrying.' >&2
-  exit 1
-fi
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+from packaging_env import main
 
-before="$(python::fingerprint)"
-uv="$(mise -C "$python_root" which uv --tool aqua:astral-sh/uv)" || {
-  echo 'Install the pinned uv from the toolkit checkout with mise install aqua:astral-sh/uv.' >&2
-  exit 1
-}
-"$uv" --version
-[[ -x /usr/bin/ninja ]] || { echo 'Missing native prerequisite: distro ninja.' >&2; exit 1; }
-
-groups=()
-[[ "${usage_dev:-false}" != true ]] || groups=(--group dev)
-# Never reuse a wheel compiled against another native stack, or discover an
-# active environment, user uv settings, compiler, or pkg-config from a consumer.
-env -i PATH=/usr/bin:/bin HOME="$HOME" XDG_CONFIG_HOME="$python_root/.venv.setup" \
-  UV_PROJECT_ENVIRONMENT="$python_venv" "$uv" sync --locked --no-cache \
-  --python /usr/bin/python --no-managed-python --no-python-downloads "${groups[@]}"
-python::binding
-[[ "$before" == "$(python::fingerprint)" ]] || { echo 'Python or native inputs changed during setup.' >&2; exit 1; }
-printf '%s\n' "$before" > "$python_venv/.toolkit-ready"
+raise SystemExit(main("sync"))

@@ -50,7 +50,3 @@ task::run_root() {
     return 127
   fi
 }
-
-task::has_root_runner() {
-  (( EUID == 0 )) || command -v sudo >/dev/null 2>&1
-}

@@ -11,6 +11,7 @@ repomix-instruction.md
 .mise/vendor/
 tests/contracts/__pycache__/
 
-# Toolkit Python environment and explicit provisioning lock
+# Toolkit Python environment, backups, and legacy setup guard
 /.venv/
 /.venv.setup/
+/.venv-backup.*/
