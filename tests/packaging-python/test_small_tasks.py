@@ -78,8 +78,8 @@ def test_clean_refuses_parent_swap(tmp_path, monkeypatch, capsys):
     (outside / "logs").mkdir(parents=True)
     scan = clean.discover
 
-    def swap(root):
-        targets = scan(root)
+    def swap(root, path):
+        targets = scan(root, path)
         package.rename(tmp_path / "moved")
         package.symlink_to(outside)
         return targets
@@ -112,3 +112,32 @@ def test_clean_refuses_partial_scan(tmp_path, monkeypatch, capsys):
     assert clean.main() == 1
     assert capsys.readouterr().out == ""
     assert all((tmp_path / name / "logs").is_dir() for name in ("a", "b"))
+
+
+def test_native_cleaner_failure_paths(tmp_path):
+    statuses = []
+    for scripts in (ORACLE, ROOT / ".mise/tasks"):
+        packages = tmp_path / "packages"
+        env = {"PACKAGES_DIR": str(packages), "LC_ALL": "C", "usage_force": "true"}
+        missing = invoke(scripts / "pkg/clean", **env)
+        logs = packages / "package with spaces/logs"
+        logs.mkdir(parents=True)
+        entry = logs / "entry"
+        entry.touch()
+        try:
+            logs.parent.chmod(0o400)
+            discovery = invoke(scripts / "pkg/clean", **env)
+            logs.parent.chmod(0o700)
+            logs.chmod(0o500)
+            deletion = invoke(scripts / "pkg/clean", **env)
+            assert entry.exists()
+        finally:
+            logs.parent.chmod(0o700)
+            logs.chmod(0o700)
+        entry.unlink()
+        logs.rmdir()
+        logs.parent.rmdir()
+        packages.rmdir()
+        statuses.append((missing, discovery, deletion))
+    assert statuses[0] == statuses[1]
+    assert all(result[0] == 1 for result in statuses[1])

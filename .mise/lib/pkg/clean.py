@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5B contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
+import errno
+import locale
 import os
 import shutil
 import stat
@@ -24,30 +26,57 @@ class Target:
     logs: os.stat_result
 
 
-def discover(root):
+def discover(root, path):
     targets = []
     with os.scandir(root) as recipes:
         for recipe in recipes:
-            if not recipe.is_dir(follow_symlinks=False):
-                continue
-            with directory(recipe.name, root) as parent, os.scandir(parent) as entries:
-                for entry in entries:
-                    if entry.name == "logs" and entry.is_dir(follow_symlinks=False):
-                        targets.append(
-                            Target(
-                                recipe.name,
-                                os.fstat(parent),
-                                entry.stat(follow_symlinks=False),
-                            )
-                        )
+            location = os.path.join(path, recipe.name)
+            try:
+                if not recipe.is_dir(follow_symlinks=False):
+                    continue
+                with (
+                    directory(recipe.name, root) as parent,
+                    os.scandir(parent) as entries,
+                ):
+                    for entry in entries:
+                        if entry.name != "logs":
+                            continue
+                        location = os.path.join(location, entry.name)
+                        logs = entry.stat(follow_symlinks=False)
+                        if stat.S_ISDIR(logs.st_mode):
+                            targets.append(Target(recipe.name, os.fstat(parent), logs))
+            except OSError as error:
+                error.filename = location
+                raise
     return targets
+
+
+def remove(parent, name):
+    failed = False
+
+    def report_error(operation, path, error):
+        nonlocal failed
+        if isinstance(error, FileNotFoundError) or (
+            failed and error.errno == errno.ENOTEMPTY
+        ):
+            return
+        failed = True
+        display = os.path.join(os.path.dirname(name), path)
+        quote = '"' if "'" in display else "'"
+        print(
+            f"rm: cannot remove {quote}{display}{quote}: {error.strerror}",
+            file=sys.stderr,
+        )
+
+    shutil.rmtree("logs", dir_fd=parent, onexc=report_error)
+    return failed
 
 
 def clean(path, force):
     metadata = os.lstat(path)
     if stat.S_ISDIR(metadata.st_mode):
         with directory(path) as root:
-            targets = discover(root)
+            targets = discover(root, path)
             if targets:
                 paths = [os.path.join(path, t.recipe, "logs") for t in targets]
                 for name in paths:
@@ -68,7 +97,7 @@ def clean(path, force):
                                 os.stat("logs", dir_fd=parent, follow_symlinks=False),
                             ):
                                 raise OSError("directory replaced during cleanup")
-                            shutil.rmtree("logs", dir_fd=parent)
+                            failed |= remove(parent, name)
                     except FileNotFoundError:
                         continue
                     except OSError as error:
@@ -89,7 +118,12 @@ def main():
     try:
         return clean(path, os.environ.get("usage_force") == "true")
     except OSError as error:
-        print(f"find: ‘{error.filename or path}’: {error.strerror}", file=sys.stderr)
+        display = error.filename or path
+        if locale.setlocale(locale.LC_MESSAGES, "") in ("C", "POSIX"):
+            display = "'" + display.replace("'", "\\'") + "'"
+        else:
+            display = f"‘{display}’"
+        print(f"find: {display}: {error.strerror}", file=sys.stderr)
         print(
             f"error: unable to enumerate package build logs in: {path}", file=sys.stderr
         )
