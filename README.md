@@ -36,11 +36,13 @@ mise run doctor
 
 The doctor checks for `makepkg`, `pkgctl`, `mkarchroot`, `makechrootpkg`, `repo-add`, `repo-remove`, `nvchecker`, and other tools used by the workflows. See [`.mise/tasks/doctor`](.mise/tasks/doctor) for the full list.
 
-The three planning tasks require the toolkit's native Python environment.
-From the toolkit checkout, provision it explicitly with `mise run py:sync`
-and check it with `mise run doctor --python`. Planning tasks do not install
-or repair the environment. Other Bash workflows do not require it.
-See the [setup and recovery instructions](docs/packaging-toolkit-roadmap.md#phase-2-handoff--native-python-environment).
+The planner and installed-version checker require the toolkit's native Python
+environment. From the toolkit checkout, run `mise run py:sync` and check it
+with `mise run doctor --python`. Add `--dev` for linting and tests. A healthy
+setup is left alone. To replace an existing environment explicitly, use
+`mise run py:sync --rebuild` (add `--dev` to keep the development tools).
+Operational tasks never install or repair the environment.
+See the [setup and recovery instructions](docs/packaging-toolkit-roadmap.md#phase-5a-handoff--python-entrypoints-and-setup).
 
 ## Build a package
 

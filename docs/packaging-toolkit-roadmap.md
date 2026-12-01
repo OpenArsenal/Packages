@@ -167,16 +167,10 @@ and ordered repositories through `pacman-conf`. It does not open the
 host databases. Host sync data remains under effective `DBPath/sync`.
 It is not the published `REPO_DB` or the config used by chroot setup.
 
-For recovery **within CPython 3.14**, stop other Python tasks, inspect
-and move the old toolkit `.venv` aside, and rerun the same `py:sync`
-command and diagnostics. Sync refuses to overwrite an existing `.venv`,
-uses the committed lock and a temporary uv cache, and stamps readiness
-only after validation. If an interruption leaves an empty `.venv.setup`
-directory, remove it only after verifying no setup is running. Inspect
-and move aside any incomplete `.venv` before retrying. If Python leaves
-the supported minor, or the pin cannot build against the new libalpm,
-stop and request a reviewed compatibility change. Do not edit the lock
-or try a different interpreter during recovery.
+The original Phase 2 setup required manually moving an old environment
+aside. Follow the [Phase 5A setup and recovery procedure](#phase-5a-handoff--python-entrypoints-and-setup)
+for the current workflow. An unsupported Python minor or libalpm ABI
+still requires a reviewed compatibility change.
 
 ### Validation and licensing
 
@@ -599,16 +593,128 @@ selection on incomplete inspection. Revert that correction only as an
 explicit decision, and use a known-good copy to recover any previously
 replaced file. Git does not restore mutable selection bytes.
 
-#### Phase 5 prerequisites
+#### Prerequisites carried forward from Phase 4
 
-Phase 5 has not started. Obtain approval before changing recipe update,
-codec, or import paths. Retain their native tools and independent
+Obtain Phase 6 approval before changing recipe update, codec, or import
+paths. Retain their native tools and independent
 behavioral references, including exact-dependency deferrals, VCS rebuild
 advice, file modes, and paired-file recovery. Do not carry the installed
 comparison policy into release or VCS updates. Any future installed
 selection cutover needs independent evidence of complete, read-only
 native facts against the already approved corrected contract.
 Confirm contributor rights before publication.
+
+## Phase 5A handoff — Python entrypoints and setup
+
+Phase 5A moves `doctor` and `py:sync`, `py:lint`, `py:fmt`, and `py:test`
+to direct Python mise file tasks, qualified on the minimum mise 2026.11.14.
+They keep the existing descriptions and usage metadata and load stdlib code
+from their defining toolkit checkout, not the consumer's working directory.
+The bootstrap uses the distro interpreter in isolated mode without loader
+overrides, and it does not need Toolz or pyalpm to start. Only the native
+probe inside the toolkit venv imports the binding and Toolz. Plain `doctor`
+checks the same host tools in the same order. The Python diagnostic checks
+the actual interpreter and libalpm mapping and calls `pacman-conf` for effective
+host configuration, without opening a package database.
+
+### Setup and recovery
+
+From the toolkit checkout, install the pinned uv with
+`mise install aqua:astral-sh/uv` and run `mise run py:sync`. Add `--dev`
+when you want Ruff, pytest, and Hypothesis. The default on a fresh setup is
+still runtime-only. Both valid profiles are left untouched by a plain
+`py:sync`, without calling uv. Requesting development tools from a
+runtime-only environment reports the missing group. A stale project or lock,
+an incomplete setup, and a changed or unsupported native ABI have distinct
+diagnostics. Plain `doctor` does not depend on any venv.
+
+- Run `mise run py:sync --rebuild` (add `--dev` for development) to
+  replace an environment. The old real directory is kept at the printed
+  `.venv-backup.*/.venv` path. An environment is built at the final
+  `.venv` path so absolute script paths remain valid. The backup is not
+  meant to run at its backup path. Symlinks and non-directories are refused.
+- uv uses the committed lock, a sanitized environment, and no wheel
+  cache. Readiness is published by atomic rename only after the binding,
+  Python ABI, libalpm path and hash, and requested group have been checked.
+  A failed setup leaves its backup and any partial destination for inspection.
+  It never automatically restores a backup or marks partial state ready.
+- For recovery, stop toolkit Python tasks, retain or move aside the incomplete
+  destination, and retry explicitly. If manually returning a known-good
+  backup to the original path, run `mise run doctor --python` before using it.
+  Returning a backup does not bypass the fingerprint check. Remove a legacy
+  `.venv.setup` guard only after verifying that no Phase 4 setup is running.
+  When the native stack is unsupported, request a reviewed compatibility
+  change instead of repeatedly rebuilding.
+
+The environment lease is separate from mise's existing package resource
+locks. A checkout-directory flock is exclusive during setup and shared by
+the dev tasks, the Python doctor, and the remaining planner and checker
+launchers. A child using the environment keeps the same open description,
+even if a setup process is interrupted. Two consumers sharing one toolkit
+cannot race its environment replacement even if their mise state directories
+differ. This is a cooperating, same-checkout lock. Manually editing `.venv`
+or running older toolkit code or ad hoc interpreters is outside that guard.
+
+### Verification and scope
+
+The frozen Bash copies came directly from Phase 4 main
+`862ddcc658b5124190653f713a8fa615725ad74d`. Independent fixtures replay
+plain doctor with missing tools and with a complete toolchain, and record the
+prior refusal to reuse an existing environment. The Python suite exercises
+isolated imports, task inclusion, aliases, local overrides, nested execution,
+runtime and development profiles, stale inputs, damaged readiness stamps,
+interrupted replacement, and provisioner/consumer exclusion. Setup and
+readiness diagnostics deliberately changed to distinguish recovery cases.
+The old Bash-only `DEBUG=1` tracing is not carried into the Python tasks.
+
+The guarded clean-checkout run passed 72 shared Bats cases, 16 package Bats
+cases, and 8 Python package-contract tests covering 153 recipes, 166 local
+checksums, 22 install-hook references, and 33 launchers. Native Arch and
+CachyOS fixtures each passed all 195 Python tests offline. The pinned uv also ran
+real Arch runtime setup and development rebuild, and CachyOS development
+recovery from an incomplete setup, in disposable namespaces. Ruff lint and
+format, ShellCheck, Bash syntax, actionlint, `git diff --check`, and mise
+validation at both scopes passed. `uv.lock` and `pyproject.toml` are
+unchanged. No production database, trust store, repository, or chroot
+was changed.
+
+Under `.mise/` the production diff is 527 added and 249 removed lines
+(net +278). The increase covers explicit recovery, locking, native and
+group validation, and differentiated diagnostics. Five Bash entrypoints
+and the old standalone readiness implementation are retired. The frozen
+oracles, new tests, CI changes, and documentation are outside that count.
+
+The old readiness script is gone from production. `.mise/lib/python-env.sh`
+is a compatibility bridge for `check-installed` and the planner helper used
+by `pkg:plan`, `pkg:build`, and `pkg:build-selected`. `.mise/lib/task.sh`
+still supplies Bash initialization, argument decoding, and root dispatch to
+the remaining Bash task families. Frozen test fixtures retain the old
+entrypoints for independent replay. Existing Bats cases and package sources
+were not edited. No package acquires a Python runtime dependency.
+
+The substantive toolkit lives under `.mise/lib/`. `.mise/tasks/` is for
+thin dispatch, executable shebangs, and mise metadata. `.mise/config.toml`
+owns orchestration, tool versions, and package resource locking.
+`.mise/vendor/` is for vendored development dependencies, while
+`pyproject.toml` and `uv.lock` remain canonical at the toolkit root.
+Phase 5A establishes the import convention without moving the existing
+planner, checker implementation, or codec script out of `.mise/scripts/`
+ahead of their domain cutovers.
+
+The remaining Bash task families are installed selection and checker
+orchestration, recipe updates and AUR imports, codec logic, repository
+inspection/mutation and cache tasks, and chroot/build orchestration.
+Declarative mise tasks such as `repo:maintain` are not Bash replacements
+to translate needlessly. Test helpers, upstream packaging code and package
+hooks, runtime/launcher scripts, and Bats are not toolkit retirement targets.
+
+Roll back the Phase 5A implementation with signed reverts, keeping the
+independent oracle if helpful. The Phase 4 probe reads an exact legacy
+fingerprint, so it may reject a Phase 5A stamp. Retain any backups and use
+Phase 4's explicit fresh provisioning before using rolled-back tasks;
+do not edit a readiness stamp to bypass the check. Git does not reverse
+ignored environment or external filesystem changes. Verify contributor
+rights before publication. See the [licensing scope](packaging-toolkit-license.md).
 
 ## Architectural decisions
 
@@ -621,7 +727,7 @@ Confirm contributor rights before publication.
 
 ### Proposed boundaries
 
-Keep `.mise/config.toml`, file tasks under `.mise/tasks/`, and `packages/mise.toml` for orchestration, scopes, dependencies, locks, confirmation, and argument declarations. Use one small Python module for the planner and one Arch read adapter when the Phase 3 migration earns them. Keep the task CLI at the existing script boundary (see `.mise/scripts/`), and keep the uv project and lockfile at the project root unless real tooling constraints require another layout. Add modules for installed selection, recipe changes, or repo planning only when their own migration is approved. No shared utility package until call sites demonstrate the same contract.
+Keep `.mise/config.toml`, the thin file tasks, and `packages/mise.toml` for orchestration, scopes, locks, confirmation, and arguments. Put implementations under `.mise/lib/` by domain. Import relative to trusted toolkit code and do not set global `PYTHONPATH`. Move existing `.mise/scripts/` implementations only as their owning phases are approved, then remove that directory once remaining callers are gone or exceptions documented. Don't create empty modules or a general utility package. Use equivalence tests before extracting shared behavior.
 
 ## Audit findings and Phase 0 fixes
 
@@ -646,8 +752,12 @@ Keep `.mise/config.toml`, file tasks under `.mise/tasks/`, and `packages/mise.to
 | **2 — Native Python environment** | **KEEP** Bash entrypoints. Pin mise-managed uv, build locked pyalpm with distro CPython and libalpm, and add read-only diagnostics and native fixture checks. | The same lock provisions on Arch and CachyOS, cold native recovery works, and the Bash regression suite stays green. No planner change. |
 | **3 — Dependency planner** | **MIGRATE** planning behind `pkg:plan`, `pkg:build`, and `pkg:build-selected`. **KEEP** native build, chroot, and publication steps. Index candidates and explicit provider tiers with `groupby` and stable `unique`; use `pipe` for staged input normalization and native comparison/satisfaction at the Arch boundary. | Verify runtime, locking, and GPL gates. For identical snapshots, compare Bash and Python plans, status, and observable diagnostics. Cover epoch/pkgver/pkgrel, architecture-qualified and split metadata, versioned/unversioned aliases, force-selected providers, old and planned replacements, missing dependencies, cycles, and deterministic tie order. Preview or comparison runs must not build or publish. |
 | **4 — Installed and metadata consumers** | **EVALUATE MIGRATE** `pkg:select-installed`, `check-installed`, and shared metadata reads. Query local and sync metadata via pyalpm instead of parsing pacman stdout. Use `groupby` for output-to-recipe mapping and `pipe`/`valmap` for filtering and comparison. **KEEP** existing upstream check tools. | Preserve exact repository and packager matching, ambiguous and missing output policy, Git commit versus version handling, strict status and redaction, and atomic selection writes. Test custom repositories, config Includes, RootDir, and DBPath. |
-| **5 — Recipe changes** | **EVALUATE MIGRATE** planning for `pkg:update --apply`, shared codec logic, and recoverable filesystem steps in `aur:import`. Use a pure plan for metadata/version changes, and `tempfile`/explicit file operations at the boundary. **KEEP** `nvchecker`, `pkgctl`, `makepkg`, checksums, and Git recipe policies. | Diff expected `PKGBUILD` and `.SRCINFO` outputs. Inject stage, validation, rename, and rollback failures. Preserve both originals or retain both recovery paths; preserve versions and modes on failures. No import or evaluation of untrusted code outside its approved execution boundary. |
-| **6 — Repository inspection** | **EVALUATE MIGRATE** inspection/plans for `repo:update`, `repo:clean`, and `repo:prune`. Benchmark read-only pyalpm for archive/DB facts; group by package and compare versions natively. **KEEP** native repository writes, cache pruning, sync refresh, and the `repo:maintain` chain. **KEEP** `repo:config`, `repo:create`, chroot tasks, `pkg:clean`, and testing tasks in mise/Bash unless a separate concrete problem merits change. | Compare planned mutations, previews, native argv, exit status, and ordering. Reject corrupt DBs, partial scans, mismatched paths, and unsafe symlinks before any write. Test index/link reachability, retention, signing, and lock behavior in fixtures; no production mutations. |
+| **5A — Python entrypoints and setup** | Direct file tasks for `doctor` and `py:*`. Move the readiness probe into `.mise/lib/`. Check existing environments, and rebuild only on explicit request with backup and checkout-scoped exclusion. | Run at mise 2026.11.14. Verify direct and included entrypoints, nested tasks and local overrides, foreign environments, native readiness, interrupted rebuild recovery, and concurrent exclusion. |
+| **5B — Installed workflows and small tasks** | Finish the installed checker orchestration and move qualified selection and small toolkit tasks. Move the checker Python implementation to `.mise/lib/` when its task cuts over. Keep native boundaries where they still provide needed completeness or behavior. | Preserve corrected descriptor safety, valid ordering and selection publication, nvchecker subprocess/signal contracts, and flags. Remove each obsolete production shell implementation after independent parity. |
+| **6 — Recipes, codecs and AUR imports** | Move `pkg:update`, shared codec logic, and `aur:import` policy and recovery to Python. Let `nvchecker`, `pkgctl`, `makepkg`, checksum tools, and Git do their jobs. | Diff expected `PKGBUILD` and `.SRCINFO` outputs. Inject stage, validation, rename, and rollback failures. Preserve originals or recovery paths and preserve modes. |
+| **7 — Repository reads and maintenance** | Python inspection and plans for `repo:update`, `repo:clean`, `repo:prune`, and small repo tasks. Use read-only native facts where qualified. Keep native write utilities and declarative `repo:maintain`. | Compare previews, planned mutations, native arguments and order, and exit status. Reject corrupt databases, partial scans, and unsafe paths before writes. Verify signing, reachability, retention, and locks in fixtures. |
+| **8 — Chroots and builds** | Move chroot/configuration and build orchestration to Python. Move planner internals under `.mise/lib/` when build callers cut over. Leave distro chroot, package manager, build and signing responsibilities with native commands. | Test no-work and read-only previews, after-plan setup, cancellation, failure propagation, path confinement, publication ordering, native invocation, and resource locking. |
+| **9 — Bash retirement and shared distribution** | Retire the last substantive toolkit-owned Bash and obsolete bridges. Keep verified package and test exceptions. Qualify versioned toolkit inclusion against a second independent consumer before proposing a separate distribution. Do not publish venvs. | Clean consumer checkouts load a pinned toolkit without forks or global environment changes. Verify deployment and rollback, trust and locking, interpreter compatibility, and distribution rights. |
 
 Do not replace repository-specific precedence with libalpm's defaults. The Bash comparison baseline in [resolver.sh](../.mise/lib/pkg/resolver.sh) distinguishes real recipe/output identities from `provides` aliases, honors compatible forced providers, and recomputes constraints against planned replacements. Preserve compatible dependency edges and deterministic order even when several providers are available. Keep range comparisons and native Arch semantics instead of treating package versions like SemVer.
 
