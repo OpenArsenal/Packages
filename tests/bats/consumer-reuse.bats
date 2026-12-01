@@ -179,12 +179,12 @@ EOF
   cd "$checkout"
   cp mise.toml original.toml
   sed -i '/^REPO_SIG_LEVEL = /d' mise.toml
-  run mise run repo:config
-  [[ "$status" != 0 && "$output" == *'REPO_SIG_LEVEL not set'* && "$output" != *TrustAll* ]] || fail "$output"
+  run --separate-stderr mise run repo:config
+  [[ "$status" != 0 && -z "$output" && "$stderr" == *'REPO_SIG_LEVEL not set'* ]] || fail "$output $stderr"
   cp original.toml mise.toml
   sed -i '/^REPO_DIR = /d' mise.toml
-  run mise run repo:config
-  [[ "$status" != 0 && "$output" == *'REPO_DIR not set'* && "$output" != *openarsenal* ]] || fail "$output"
+  run --separate-stderr mise run repo:config
+  [[ "$status" != 0 && -z "$output" && "$stderr" == *'REPO_DIR not set'* ]] || fail "$output $stderr"
   mv original.toml mise.toml
 
   sed -i '/^packaging_state_lock = /d' mise.toml
