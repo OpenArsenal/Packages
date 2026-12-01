@@ -66,73 +66,8 @@ pkg::build_dir() {
 }
 
 pkg::publish_outputs() {
-  local pkg_dir="$1"
-  local marker="${2:-}"
-  local output matched archive outputs
-  local -a archives=()
-  local -a matches=()
-  local found=false
-
-  [[ -f "$marker" ]] || {
-    echo "error: missing build marker for: ${pkg_dir##*/}" >&2
-    return 1
-  }
-
-  # A process substitution hides the producer's exit status. Abort before
-  # publication if output metadata generation or parsing fails.
-  outputs="$(pkg::metadata_outputs "$pkg_dir")" || {
-    echo "error: unable to read package outputs for: ${pkg_dir##*/}" >&2
-    return 1
-  }
-
-  while IFS= read -r output; do
-    [[ -n "$output" ]] || continue
-    found=true
-
-    if ! matched="$(repo::match_package_archives "$REPO_DIR" "$output")"; then
-      echo "error: unable to inspect built package archives for: $output" >&2
-      return 1
-    fi
-
-    matches=()
-    while IFS= read -r archive; do
-      if [[ -n "$archive" && "$archive" -nt "$marker" ]]; then
-        matches+=("$archive")
-      fi
-    done <<<"$matched"
-
-    if (( ${#matches[@]} == 0 )); then
-      echo "error: build completed but no new archive found for: $output" >&2
-      return 1
-    fi
-
-    if (( ${#matches[@]} > 1 )); then
-      echo "error: multiple newly built archives found for: $output" >&2
-      printf '  %s\n' "${matches[@]}" >&2
-      return 1
-    fi
-
-    echo "==> Publishing: $output" >&2
-    archives+=("${matches[0]}")
-  done <<<"$outputs"
-
-  [[ "$found" == "true" ]] || {
-    echo "error: no package outputs declared for: ${pkg_dir##*/}" >&2
-    return 1
-  }
-
-  # Builds publish through repo::add_archives directly, bypassing
-  # repo::update_db. Apply the same location/symlink guard before publication
-  # so a freshly changed outside symlink cannot be indexed as a build output.
-  repo::validate_publishable_archives "$REPO_DIR" "${archives[@]}" || {
-    echo "error: unsafe build archives for: ${pkg_dir##*/}" >&2
-    return 1
-  }
-
-  if ! repo::add_archives "$REPO_DB" false false false "${archives[@]}"; then
-    echo "error: failed to publish package outputs for: ${pkg_dir##*/}" >&2
-    return 1
-  fi
+  env -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB \
+    "$task_lib_dir/packaging_env.py" publish-build "$1" "$2"
 }
 
 pkg::build_plan() {

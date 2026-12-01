@@ -460,7 +460,7 @@ def installed_checker() -> int:
             file=sys.stderr,
         )
         return 1
-    return package_worker("installed_check.py", source.resolve(), sys.argv[0])
+    return package_worker("pkg/installed_check.py", source.resolve(), sys.argv[0])
 
 
 def package_worker(script: str, *args: str | Path) -> int:
@@ -474,7 +474,7 @@ def package_worker(script: str, *args: str | Path) -> int:
                 [
                     python,
                     "-IB",
-                    ROOT / ".mise/lib/pkg" / script,
+                    ROOT / ".mise/lib" / script,
                     *args,
                 ],
                 clean_env(),
@@ -486,6 +486,8 @@ def package_worker(script: str, *args: str | Path) -> int:
 
 def main(operation: str) -> int:
     try:
+        if operation == "publish-build" and len(sys.argv) == 4:
+            return package_worker("repo/publication.py", *sys.argv[2:])
         if operation == "binding":
             print(json.dumps(binding(ROOT)))
             return 0

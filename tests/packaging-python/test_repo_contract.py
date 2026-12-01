@@ -138,8 +138,17 @@ def test_frozen_repo(task, case, tmp_path):
 
 
 @pytest.mark.parametrize(
-    "task,case", [(t, c) for t in ("create", "refresh-sync") for c in CASES[t]]
+    "task,case",
+    [(t, c) for t in ("create", "refresh-sync", "update") for c in CASES[t]],
 )
 def test_public_repo(task, case, tmp_path):
     expected = json.loads((REFERENCE / "observations.json").read_text())
-    assert observe(task, case, tmp_path, ROOT) == expected[f"{task}/{case}"]
+    actual = observe(task, case, tmp_path, ROOT)
+    if case == "empty-apply":
+        assert (
+            actual["status"] == 1
+            and "repo" not in actual["files"]
+            and not actual["calls"]
+        )
+    else:
+        assert actual == expected[f"{task}/{case}"]

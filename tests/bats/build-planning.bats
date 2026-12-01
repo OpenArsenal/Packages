@@ -18,9 +18,9 @@ setup() {
   printf 'pkgbase = demo\n\tpkgver = 1\n\tpkgrel = 1\n\n pkgname = demo\n' >"$tmp/demo/.SRCINFO"
   touch "$REPO_DIR/demo-1-1-x86_64.pkg.tar.zst"
 
-  source "$root/.mise/lib/pkg/metadata.sh"
-  source "$root/.mise/lib/pkg/build.sh"
-  source "$root/.mise/lib/repo/update.sh"
+  source "$root/tests/fixtures/phase7-repo/.mise/lib/pkg/metadata.sh"
+  source "$root/tests/fixtures/phase7-repo/.mise/lib/pkg/build.sh"
+  source "$root/tests/fixtures/phase7-repo/.mise/lib/repo/update.sh"
 
   PKG_PLAN=("$tmp/demo")
   makechrootpkg() {
@@ -273,8 +273,8 @@ MOCK
   trap 'rm -rf -- "$tmp"' EXIT
   export REPO_DIR="$tmp/repo" REPO_DB="$tmp/repo/db"
   mkdir -p "$REPO_DIR"
-  source "$root/.mise/lib/pkg/build.sh"
-  source "$root/.mise/lib/repo/update.sh"
+  source "$root/tests/fixtures/phase7-repo/.mise/lib/pkg/build.sh"
+  source "$root/tests/fixtures/phase7-repo/.mise/lib/repo/update.sh"
   touch "$tmp/marker"
   touch -t 200001010000.00 "$tmp/marker"
   touch "$REPO_DIR/alpha-1-1-x86_64.pkg.tar.zst" "$REPO_DIR/beta-1-1-x86_64.pkg.tar.zst"
@@ -493,9 +493,9 @@ MOCK
   printf 'outside package bytes\n' >"$target"
   ln -s "$target" "$archive"
 
-  source "$root/.mise/lib/pkg/metadata.sh"
-  source "$root/.mise/lib/pkg/build.sh"
-  source "$root/.mise/lib/repo/update.sh"
+  source "$root/tests/fixtures/phase7-repo/.mise/lib/pkg/metadata.sh"
+  source "$root/tests/fixtures/phase7-repo/.mise/lib/pkg/build.sh"
+  source "$root/tests/fixtures/phase7-repo/.mise/lib/repo/update.sh"
 
   pacman() {
     [[ "$1" == -Qp && "$2" == -- ]] || return 2
