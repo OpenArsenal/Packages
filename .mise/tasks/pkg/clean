@@ -9,7 +9,7 @@
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
-from pkg.clean import main
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib/pkg"))
+from clean import main
 
 raise SystemExit(main())

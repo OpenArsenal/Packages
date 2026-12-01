@@ -88,3 +88,27 @@ def test_clean_refuses_parent_swap(tmp_path, monkeypatch, capsys):
     assert clean.clean(str(package.parent), True) == 1
     assert (outside / "logs").is_dir() and (tmp_path / "moved/logs").is_dir()
     assert "unable to remove" in capsys.readouterr().err
+
+
+def test_clean_refuses_partial_scan(tmp_path, monkeypatch, capsys):
+    monkeypatch.syspath_prepend(str(ROOT / ".mise/lib/pkg"))
+    import clean
+
+    for name in ("a", "b"):
+        (tmp_path / name / "logs").mkdir(parents=True)
+    original = os.scandir
+    calls = 0
+
+    def interrupted(fd):
+        nonlocal calls
+        calls += 1
+        if calls == 3:
+            raise PermissionError(13, "Permission denied", str(tmp_path))
+        return original(fd)
+
+    monkeypatch.setenv("usage_force", "true")
+    monkeypatch.setenv("PACKAGES_DIR", str(tmp_path))
+    monkeypatch.setattr(os, "scandir", interrupted)
+    assert clean.main() == 1
+    assert capsys.readouterr().out == ""
+    assert all((tmp_path / name / "logs").is_dir() for name in ("a", "b"))

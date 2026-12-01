@@ -719,3 +719,65 @@ def test_phase5b_byte_order_replaces_associative_iteration(consumer):
         assert [
             args[-1] for cmd, args, _ in calls if cmd == "pacman" and args[0] == "-Qi"
         ] == list(ordered)
+
+
+def test_consumer_lock_serializes_both_installed_mutations(consumer, monkeypatch):
+    directory = recipe(consumer, "demo", "demo", ("demo",))
+    logs = directory / "logs"
+    logs.mkdir()
+    saved = consumer / "saved selection"
+    saved.write_bytes(b"old\n")
+    local_descriptor(consumer / "fixture db", "demo", "1-1")
+    (consumer / "installed").write_text("demo 1-1\n")
+    (consumer / "sync").write_text("fixture demo 1-1\n")
+    monkeypatch.setenv("MISE_OFFLINE", "true")
+    monkeypatch.setenv("PYTHONPATH", str(consumer))
+    monkeypatch.setenv("VIRTUAL_ENV", str(consumer / "foreign"))
+    for module in ("installed_selection", "clean"):
+        (consumer / f"{module}.py").write_text("raise RuntimeError('consumer module')")
+    for scope in ("CONFIG", "CACHE", "DATA", "STATE"):
+        monkeypatch.setenv(f"MISE_{scope}_DIR", str(consumer / scope))
+    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(consumer))
+    (consumer / "mise.toml").write_text(
+        f'[task_config]\nincludes = ["{ROOT}/.mise/tasks"]\n'
+        '[vars]\npackaging_state_lock = "consumer-resources"\n'
+        '[tasks.hold]\nlock = "{{ vars.packaging_state_lock }}"\n'
+        'run = "touch ready && while [ ! -f release ]; do sleep 0.05; done"\n'
+    )
+    cli = ["mise", "run", "--skip-tools"]
+    jobs = []
+    try:
+        holder = subprocess.Popen([*cli, "hold"], cwd=consumer)
+        jobs.append(holder)
+        deadline = time.monotonic() + 10
+        while not (consumer / "ready").exists():
+            assert holder.poll() is None and time.monotonic() < deadline
+            time.sleep(0.02)
+        for args in (["pkg:select-installed"], ["clean", "--force"]):
+            jobs.append(subprocess.Popen([*cli, *args], cwd=directory))
+        time.sleep(0.3)
+        assert all(job.poll() is None for job in jobs)
+        assert not (consumer / "trace").exists()
+        assert logs.is_dir() and saved.read_bytes() == b"old\n"
+    finally:
+        (consumer / "release").touch()
+        for job in jobs:
+            try:
+                job.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                job.kill()
+                job.wait()
+    assert all(job.returncode == 0 for job in jobs)
+    assert saved.read_bytes() == b"demo\n" and not logs.exists()
+
+
+def test_checker_empty_output_name_diagnostic(consumer):
+    (consumer / "installed").write_text("")
+    recipe(consumer, "demo", "base", ("",))
+    task = ROOT / ".mise/tasks/check-installed"
+    result, _ = run("check-installed", consumer, ROOT)
+    assert result == (
+        0,
+        b"Checked 0 installed local package(s).\n\nCurrent: 0\n",
+        os.fsencode(task) + b": line 57: versions: bad array subscript\n",
+    )

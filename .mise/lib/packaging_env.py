@@ -421,9 +421,11 @@ def dev_task(root: Path, operation: str, fd: int) -> int:
             *sorted((root / ".mise/scripts").glob("planner_*.py")),
             ".mise/lib/pkg/installed_check.py",
             ".mise/lib/pkg/clean.py",
+            ".mise/lib/pkg/installed_selection.py",
             ".mise/lib/repo/config.py",
             ".mise/tasks/check-installed",
             ".mise/tasks/pkg/clean",
+            ".mise/tasks/pkg/select-installed",
             ".mise/tasks/repo/config",
             "tests/packaging-python",
         ]
@@ -440,10 +442,11 @@ def installed_checker() -> int:
     repository = (
         os.environ.get("PKGBUILDS_ROOT") or os.environ.get("MISE_CONFIG_ROOT") or ROOT
     )
-    source = Path(os.environ.get("PACKAGES_DIR") or Path(repository) / "packages")
+    source_name = os.environ.get("PACKAGES_DIR") or f"{repository}/packages"
+    source = Path(source_name)
     if not source.is_dir() or not os.access(source, os.R_OK | os.X_OK):
         print(
-            f"error: package source directory does not exist or is inaccessible: {source}",
+            f"error: package source directory does not exist or is inaccessible: {source_name}",
             file=sys.stderr,
         )
         return 1

@@ -263,7 +263,12 @@ def run(source: Path, task: str) -> int:
                 for k, _, v in fields(metadata.read_bytes(), 3):
                     if k == "pkgbase":
                         base = v
-                    elif k == "pkgname" and v in installed:
+                    elif k == "pkgname" and not v:
+                        print(
+                            f"{task}: line 57: versions: bad array subscript",
+                            file=sys.stderr,
+                        )
+                    elif k == "pkgname" and installed.get(v):
                         packages.append((v, installed[v]))
                 if not packages:
                     continue
@@ -324,7 +329,7 @@ def run(source: Path, task: str) -> int:
                     raise SystemExit(128 + pending)
                 if status == -signal.SIGKILL:
                     print(
-                        f'{task}: line 1: {child.pid} Killed                     ( cd -- "$directory" && timeout --kill-after=1s 30s nvchecker --logger json --failures --tries 1 "${{auth[@]}}" -c "$work/config.toml" ) > "$work/log" 2>&1',
+                        f'{task}: line 50: {child.pid:5d} Killed                     ( cd -- "$directory" && timeout --kill-after=1s 30s nvchecker --logger json --failures --tries 1 "${{auth[@]}}" -c "$work/config.toml" ) > "$work/log" 2>&1',
                         file=sys.stderr,
                     )
                 print(clear, end="", file=sys.stderr, flush=True)
@@ -339,7 +344,7 @@ def run(source: Path, task: str) -> int:
                 rows.extend(result)
                 for _ in range(ignored):
                     print(
-                        f"{task}: line 1: warning: command substitution: ignored null byte in input",
+                        f"{task}: line 82: warning: command substitution: ignored null byte in input",
                         file=sys.stderr,
                     )
             output, code = report(rows, os.environ.get("usage_strict") == "true", token)
