@@ -5,6 +5,8 @@
 import json
 import os
 import sys
+import signal
+import time
 from pathlib import Path
 
 tool = Path(sys.argv[0]).name
@@ -17,6 +19,8 @@ if tool in ("jq", "vercmp"):
     os.execv(f"/usr/bin/{tool}", [tool, *args])
 if tool == "timeout":
     assert args[:2] == ["--kill-after=1s", "30s"]
+    if os.environ.get("REAL_TIMEOUT"):
+        os.execv("/usr/bin/timeout", ["timeout", *args])
     os.execvp(args[2], args[2:])
 if tool == "nvchecker":
     assert args[:5] == ["--logger", "json", "--failures", "--tries", "1"]
@@ -27,6 +31,11 @@ if tool == "nvchecker":
     config = Path(args[-1])
     assert config.stat().st_mode & 0o777 == 0o600
     assert "newver" not in config.read_text()
+    if os.environ.get("BLOCK_UPSTREAM"):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        (root / "ready").touch()
+        while not (root / "release").exists():
+            time.sleep(0.02)
     sys.stdout.write(Path("log").read_text())
     exit(int(Path("status").read_text()) if Path("status").exists() else 0)
 if tool == "pacman":
