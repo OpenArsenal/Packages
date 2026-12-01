@@ -135,3 +135,11 @@ def observe(task, case, root, toolkit):
 def test_frozen_repo(task, case, tmp_path):
     expected = json.loads((REFERENCE / "observations.json").read_text())
     assert observe(task, case, tmp_path, REFERENCE) == expected[f"{task}/{case}"]
+
+
+@pytest.mark.parametrize(
+    "task,case", [(t, c) for t in ("create", "refresh-sync") for c in CASES[t]]
+)
+def test_public_repo(task, case, tmp_path):
+    expected = json.loads((REFERENCE / "observations.json").read_text())
+    assert observe(task, case, tmp_path, ROOT) == expected[f"{task}/{case}"]

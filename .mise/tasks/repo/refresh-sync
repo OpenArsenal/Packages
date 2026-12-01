@@ -1,11 +1,13 @@
-#!/usr/bin/env bash
+#!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 7 contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
 #MISE lock="{{ vars.packaging_state_lock }}"
 #MISE description="Refresh the host pacman sync database for the published repository"
 
-source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
-source "$task_lib_dir/repo.sh"
+import sys
+from pathlib import Path
 
-task::bootstrap
-task::require_env REPO_NAME
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib/repo"))
+from host import main
 
-repo::refresh_sync_db "$REPO_NAME"
+raise SystemExit(main("refresh-sync"))

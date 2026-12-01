@@ -273,60 +273,9 @@ repo::update_db() {
 }
 
 repo::create_dir() {
-  local dir="$1" owner group
-  if [[ ! -d "$dir" ]]; then
-    owner="$(id -un)" || return 1
-    group="$(id -gn)" || return 1
-    echo "Creating repository directory: $dir"
-    task::run_root install -d -m 0775 -o "$owner" -g "$group" -- "$dir" || return
-  fi
-  [[ -w "$dir" ]] || {
-    echo "error: repository directory is not writable: $dir" >&2
-    echo "       fix its ownership/group permissions before building packages" >&2
-    return 1
-  }
+  REPO_DIR="$1" "$task_lib_dir/../tasks/repo/create"
 }
 
 repo::refresh_sync_db() {
-  local repo_name="$1"
-  local db_path sync_dir resolved
-
-  [[ "$repo_name" =~ ^[a-zA-Z0-9_@.+-]+$ ]] || {
-    echo "error: invalid pacman repository name: $repo_name" >&2
-    return 1
-  }
-
-  db_path="$(pacman-conf DBPath)" || {
-    echo "error: unable to read pacman DBPath" >&2
-    return 1
-  }
-  # Never invalidate an unexpected /sync directory if pacman-conf returns
-  # empty, relative, or root-level paths.
-  [[ "$db_path" == /* && "$db_path" != *$'\n'* ]] || {
-    echo "error: invalid pacman DBPath: $db_path" >&2
-    return 1
-  }
-  db_path="$(realpath -m -- "$db_path")" || return 1
-  [[ "$db_path" != "/" ]] || {
-    echo "error: refusing root-level pacman DBPath" >&2
-    return 1
-  }
-  sync_dir="$db_path/sync"
-  resolved="$(realpath -m -- "$sync_dir")" || return 1
-  [[ "$resolved" == "$sync_dir" && ( ! -e "$sync_dir" || -d "$sync_dir" ) && ! -L "$sync_dir" ]] || {
-    echo "error: refusing unexpected pacman sync directory: $sync_dir" >&2
-    return 1
-  }
-
-  task::run_root rm -f -- \
-    "$sync_dir/$repo_name.db" "$sync_dir/$repo_name.db.sig" \
-    "$sync_dir/$repo_name.files" "$sync_dir/$repo_name.files.sig" || {
-      echo "error: failed to invalidate pacman sync database for: $repo_name" >&2
-      return 1
-    }
-
-  task::run_root pacman -Sy --noconfirm || {
-    echo "error: failed to refresh pacman sync database for: $repo_name" >&2
-    return 1
-  }
+  REPO_NAME="$1" "$task_lib_dir/../tasks/repo/refresh-sync"
 }

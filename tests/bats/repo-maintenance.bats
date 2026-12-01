@@ -453,7 +453,7 @@ MOCK
   local tmp mode calls
   tmp="$(mktemp -d)"
   trap 'rm -rf -- "$tmp"' EXIT
-  source "$root/.mise/lib/repo/update.sh"
+  source "$root/tests/fixtures/phase7-repo/.mise/lib/repo/update.sh"
 
   pacman-conf() {
     [[ "$1" == DBPath ]] || return 2
