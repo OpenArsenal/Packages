@@ -411,6 +411,27 @@ layout. It is not an equivalent cutover for those consumers and requires
 explicit approval. No dependency, verifier, new trust service, or
 live-source fallback was introduced.
 
+#### Dormant TOFU compatibility
+
+The prior presence-only check rejected OpenArsenal's valid standard
+traditional layout. GnuPG 2.4.9 saves PGP rather than TOFU in trust
+databases it writes, but `auto` still reads the stored model identifier.
+For a home with a dormant `tofu.db`, qualified home options must select
+one non-TOFU model and system GnuPG overrides must be absent. For implicit
+or explicit `auto`, GnuPG must report an unambiguous Classic or PGP `tru`
+record from the exact copied `trustdb.gpg`. The probe has no keyring and
+must leave that trust record unchanged. It is advisory only and never
+sets the trust model used by native pacman. Active, conflicting, and
+unqualified stored TOFU still fail closed. No TOFU state is copied.
+
+On Arch and CachyOS, 126 tests passed, including native parity for
+traditional and keyboxd fixtures with cold and warm trust caches,
+inactive TOFU under PGP, explicit auto and the default model, and trusted,
+invalid, untrusted, expired, and revoked signatures. The read-only host
+preflight checked `/etc/pacman.d/gnupg` using a private copy of the public
+trust inputs. Its native record was `tru::1` (PGP), no `tofu.db` was copied,
+and source metadata and effective pacman policies stayed unchanged.
+
 Both ty 0.0.115 and Pyright 1.1.414 accepted the actual core and identified
 a wrong comparator return type in a disposable probe. Neither demonstrated
 enough additional value to require it. ty is the simpler candidate to

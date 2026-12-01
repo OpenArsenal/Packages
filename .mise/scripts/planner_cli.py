@@ -144,12 +144,63 @@ def trust_stamp(source: Path) -> tuple[int, ...] | None:
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
+def check_dormant_tofu(keyring: Path, model: str) -> None:
+    # The copied home configuration was checked, but GnuPG also loads system
+    # options. Do not infer precedence or relocate system configuration.
+    system = Path(command(["gpgconf", "--list-dirs", "sysconfdir"]).strip())
+    if (
+        not system.is_absolute()
+        or (system.exists() and not os.access(system, os.R_OK | os.X_OK))
+        or os.path.lexists(system / "gpg.conf")
+        or any(system.glob("gpg.conf-*"))
+    ):
+        raise ValueError(
+            "cannot prove TOFU is inactive with system GnuPG configuration"
+        )
+    if model != "auto":
+        return  # Explicit non-TOFU model in the checked configuration.
+
+    # Ask GnuPG for the documented 'tru' record of this exact private copy.
+    # The probe has no keyring or configuration and must not warm the trustdb.
+    probe = keyring / "trust-model-probe"
+    probe.mkdir(mode=0o700)
+    trustdb = keyring / "trustdb.gpg"
+    before = trust_stamp(trustdb)
+    output = command(
+        [
+            "gpg",
+            "--no-options",
+            "--no-keyring",
+            "--homedir",
+            str(probe),
+            "--trustdb-name",
+            str(trustdb),
+            "--batch",
+            "--no-auto-check-trustdb",
+            "--with-colons",
+            "--list-keys",
+        ],
+        timeout=15,
+    )
+    records = [
+        line.split(":") for line in output.splitlines() if line.startswith("tru:")
+    ]
+    if (
+        len(records) != 1
+        or len(records[0]) < 3
+        or "t" in records[0][1]
+        or records[0][2] not in {"0", "1"}
+        or trust_stamp(trustdb) != before
+    ):
+        raise ValueError(
+            "cannot prove TOFU is inactive with the stored GnuPG trust model"
+        )
+
+
 def copy_trust(original: Path, keyring: Path) -> None:
     sources = {name: original / name for name in PUBLIC_TRUST}
-    if any(original.glob("gpg.conf-*")) or os.path.lexists(original / "tofu.db"):
-        raise ValueError(
-            "unsupported versioned GnuPG configuration or TOFU trust store"
-        )
+    if any(original.glob("gpg.conf-*")):
+        raise ValueError("unsupported versioned GnuPG configuration")
     before = {name: trust_stamp(source) for name, source in sources.items()}
     for name, identity in before.items():
         if identity is None:
@@ -167,6 +218,7 @@ def copy_trust(original: Path, keyring: Path) -> None:
                 raise ValueError(f"trust file changed during snapshot: {source}")
             (keyring / source.name).write_bytes(reader.read())
 
+    models = set()
     for name, allowed in HOME_CONFIG.items():
         configuration = keyring / name
         if not configuration.exists():
@@ -180,10 +232,18 @@ def copy_trust(original: Path, keyring: Path) -> None:
             if option not in allowed or (
                 option == "trust-model" and value.strip() not in TRUST_MODELS
             ):
+                if option == "trust-model" and value in {"tofu", "tofu+pgp"}:
+                    raise ValueError(f"unsupported active GnuPG trust model: {value}")
                 raise ValueError(f"unsupported GnuPG trust option in {name}: {option}")
+            if option == "trust-model":
+                models.add(value)
 
     if before["trustdb.gpg"] is None:
         raise ValueError("missing GnuPG ownertrust database")
+    if len(models) > 1:
+        raise ValueError("conflicting GnuPG trust-model directives")
+    if trust_stamp(original / "tofu.db") is not None:
+        check_dormant_tofu(keyring, next(iter(models), "auto"))
     source_db = original / "public-keys.d" / "pubring.db"
     if (db_identity := trust_stamp(source_db)) is not None:
         if source_db.parent.is_symlink():

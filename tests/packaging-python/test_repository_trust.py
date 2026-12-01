@@ -134,7 +134,10 @@ def configure_keyring(home, keyboxd):
 
 @pytest.mark.parametrize("keyboxd", [False, True], ids=["traditional", "keyboxd"])
 @pytest.mark.parametrize("case", VALIDITY)
-def test_native_trust_matrix(tmp_path, monkeypatch, signers, keyboxd, case):
+@pytest.mark.parametrize("dormant_model", [None, "pgp", "auto", "default"])
+def test_native_trust_matrix(
+    tmp_path, monkeypatch, signers, keyboxd, case, dormant_model
+):
     policy = "Optional" if case == "optional-missing" else "Required"
     sync, conf = fixture(tmp_path, f"SigLevel = PackageNever Database{policy}")
     keyring = tmp_path / "keyring"
@@ -152,6 +155,12 @@ def test_native_trust_matrix(tmp_path, monkeypatch, signers, keyboxd, case):
             trust(custom, gpg(signers["other"][0], "--export"))
         else:
             trust(custom, public, None if case == "untrusted" else fingerprint)
+        if dormant_model is not None:
+            known = signers["other"][1] if case == "unknown" else fingerprint
+            gpg(custom, "--trust-model", "tofu", "--tofu-policy", "good", known)
+            assert (custom / "tofu.db").is_file()
+            if dormant_model != "default":
+                (custom / "gpg.conf").write_text(f"trust-model {dormant_model}\n")
         archive(sync / "info.db")  # An empty signed repo still has to verify.
         for db in sync.glob("*.db"):
             if db.name == "info.db" and case.endswith("-missing"):
@@ -163,10 +172,6 @@ def test_native_trust_matrix(tmp_path, monkeypatch, signers, keyboxd, case):
         if case == "invalid":
             archive(sync / "info.db", **{"replacement-1-1": desc("replacement")})
         expected = VALIDITY[case]
-        oracle = pacman_list(conf)
-        assert (oracle.returncode == 0) is expected, oracle.stderr
-        if expected:
-            assert "other real 3-1" in oracle.stdout
         temp = tmp_path / "snapshots"
         temp.mkdir()
         monkeypatch.setattr(tempfile, "tempdir", str(temp))
@@ -182,6 +187,18 @@ def test_native_trust_matrix(tmp_path, monkeypatch, signers, keyboxd, case):
         assert_result(conf, expected)
         assert snapshot(tmp_path) == before
         assert len(created) == 2 and not any(path.exists() for path in created)
+        oracle = pacman_list(conf)
+        assert (oracle.returncode == 0) is expected, oracle.stderr
+        if expected:
+            assert "other real 3-1" in oracle.stdout
+        if dormant_model is not None:
+            assert (custom / "tofu.db").read_bytes() == before[
+                Path("custom trust/tofu.db")
+            ]
+            before = snapshot(tmp_path)
+            assert_result(conf, expected)
+            assert snapshot(tmp_path) == before
+            assert len(created) == 4 and not any(path.exists() for path in created)
     finally:
         stop(custom)
 
@@ -204,6 +221,55 @@ def test_preserves_nondefault_configuration_policy(tmp_path, signers):
         before = snapshot(tmp_path)
         assert_result(conf, True)
         assert snapshot(tmp_path) == before
+    finally:
+        stop(keyring)
+
+
+@pytest.mark.parametrize("keyboxd", [False, True])
+@pytest.mark.parametrize("model", ["tofu", "tofu+pgp", "conflicting", "stored-tofu"])
+def test_unqualified_tofu_never_falls_back_to_inactive(
+    tmp_path, signers, keyboxd, model
+):
+    sync, conf = fixture(tmp_path, "SigLevel = PackageNever DatabaseRequired")
+    keyring = tmp_path / "keyring"
+    configure_keyring(keyring, keyboxd)
+    signer, fingerprint = signers["normal"]
+    try:
+        trust(keyring, gpg(signer, "--export"), fingerprint)
+        gpg(keyring, "--trust-model", "tofu", "--tofu-policy", "good", fingerprint)
+        assert (keyring / "tofu.db").is_file()
+        options = {
+            "conflicting": "trust-model pgp\ntrust-model auto\n",
+            "stored-tofu": "trust-model auto\n",
+        }
+        (keyring / "gpg.conf").write_text(options.get(model, f"trust-model {model}\n"))
+        if model == "stored-tofu":
+            # Exercise a version record not produced by modern GnuPG writers.
+            # GnuPG 2.4's AUTO reader can still select a recorded model 6.
+            trustdb = keyring / "trustdb.gpg"
+            data = bytearray(trustdb.read_bytes())
+            assert data[:5] == b"\x01gpg\x03"
+            data[8] = 6
+            trustdb.write_bytes(data)
+        for db in sync.glob("*.db"):
+            gpg(signer, "--detach-sign", str(db))
+        # Check the candidate first. Native verification may update fixture trust.
+        before = snapshot(tmp_path)
+        result = native_availability((REQUEST,), config=conf)[REQUEST]
+        assert isinstance(result, Diagnostic) and result.kind == Failure.NATIVE
+        assert any(
+            phrase in result.message
+            for phrase in (
+                "unsupported active GnuPG trust model",
+                "conflicting GnuPG",
+                "stored GnuPG trust model",
+            )
+        )
+        assert snapshot(tmp_path) == before
+        native = pacman_list(conf)
+        assert native.returncode == 0 and "other real 3-1" in native.stdout, (
+            native.stderr
+        )
     finally:
         stop(keyring)
 
