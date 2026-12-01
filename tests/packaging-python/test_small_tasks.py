@@ -11,15 +11,19 @@ ORACLE = ROOT / "tests/fixtures/phase5a-installed/.mise/tasks"
 
 
 def invoke(script, **env):
-    result = subprocess.run([script], env={**os.environ, **env}, capture_output=True)
+    result = subprocess.run(
+        [script], check=False, env={**os.environ, **env}, capture_output=True
+    )
     return result.returncode, result.stdout, result.stderr
 
 
 @pytest.mark.parametrize("missing", ["", "REPO_NAME", "REPO_DIR", "REPO_SIG_LEVEL"])
 def test_config_contract(missing):
-    env = dict(
-        REPO_NAME="test", REPO_DIR="/some path", REPO_SIG_LEVEL="Required TrustedOnly"
-    )
+    env = {
+        "REPO_NAME": "test",
+        "REPO_DIR": "/some path",
+        "REPO_SIG_LEVEL": "Required TrustedOnly",
+    }
     if missing:
         env[missing] = ""
     expected = (
@@ -39,7 +43,7 @@ def test_clean_contract(tmp_path):
     for scripts in (ORACLE, ROOT / ".mise/tasks"):
         base = tmp_path / "pkg"
         base.mkdir(exist_ok=True)
-        env = dict(PACKAGES_DIR=str(base))
+        env = {"PACKAGES_DIR": str(base)}
         logs = base / ".hidden/logs"
         logs.mkdir(parents=True)
         line = os.fsencode(logs) + b"\n"
@@ -61,3 +65,26 @@ def test_clean_contract(tmp_path):
             b"",
         )
         logs.parent.rmdir()
+
+
+def test_clean_refuses_parent_swap(tmp_path, monkeypatch, capsys):
+
+    monkeypatch.syspath_prepend(str(ROOT / ".mise/lib/pkg"))
+    import clean
+
+    package = tmp_path / "packages/demo"
+    (package / "logs").mkdir(parents=True)
+    outside = tmp_path / "other"
+    (outside / "logs").mkdir(parents=True)
+    scan = clean.discover
+
+    def swap(root):
+        targets = scan(root)
+        package.rename(tmp_path / "moved")
+        package.symlink_to(outside)
+        return targets
+
+    monkeypatch.setattr(clean, "discover", swap)
+    assert clean.clean(str(package.parent), True) == 1
+    assert (outside / "logs").is_dir() and (tmp_path / "moved/logs").is_dir()
+    assert "unable to remove" in capsys.readouterr().err
