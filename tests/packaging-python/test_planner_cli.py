@@ -164,58 +164,6 @@ def test_required_signatures_on_empty_cache(tmp_path):
     assert snapshot(tmp_path) == before
 
 
-def test_keyboxd_valid_cache_blocks_cutover(tmp_path):
-    sync, conf = fixture(tmp_path, "SigLevel = PackageNever DatabaseRequired")
-    keyring = tmp_path / "keyring"
-    (keyring / "common.conf").write_text("use-keyboxd\n")
-    (keyring / "pubring.gpg").touch()  # Pacman still checks this filename.
-
-    def gpg(*args):
-        return subprocess.run(
-            ["gpg", "--homedir", str(keyring), "--batch", *args],
-            check=True,
-            capture_output=True,
-        )
-
-    try:
-        gpg(
-            "--pinentry-mode",
-            "loopback",
-            "--passphrase",
-            "",
-            "--quick-gen-key",
-            "Planner keyboxd fixture <fixture@example.invalid>",
-            "ed25519",
-            "sign",
-            "0",
-        )
-        for db in sync.glob("*.db"):
-            gpg("--detach-sign", str(db))
-        result = subprocess.run(
-            [
-                "pacman",
-                "--config",
-                str(conf),
-                "--logfile",
-                str(tmp_path / "pacman.log"),
-                "--sync",
-                "--list",
-                "other",
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        assert "other real 3-1" in result.stdout
-        error = native_availability(("real>=2",), config=conf)["real>=2"]
-        assert isinstance(error, Diagnostic)
-        assert error.kind == Failure.NATIVE
-    finally:
-        subprocess.run(
-            ["gpgconf", "--homedir", str(keyring), "--kill", "all"], check=True
-        )
-
-
 def test_preview_uses_trusted_toolkit_and_skips_unneeded_host(tmp_path):
     case = next(case for case in CASES if case["case"].startswith("forced alias"))
     work = tmp_path / "consumer repo"

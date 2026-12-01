@@ -6,6 +6,7 @@ import locale
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 from collections import Counter
@@ -33,9 +34,37 @@ from planner_core import (
 REPO_NAME = re.compile(r"[a-zA-Z0-9_@.+-]+")
 # pacman's --ask inverts the default affirmative answer for this libalpm question.
 DECLINE_KEY_IMPORT = str(1 << 6)
+SQLITE_WRITES = "write-file,make-reg,remove-file,truncate"
+TRUST_MODELS = {"auto", "pgp", "classic", "direct", "always"}
+# Only options that do not relocate trust data, execute helpers, or change the
+# backend can go into the relocated home. Never silently drop a trust option.
+HOME_CONFIG = {
+    "common.conf": {"use-keyboxd"},
+    "gpg.conf": {
+        "no-greeting",
+        "no-permission-warning",
+        "keyserver",
+        "keyserver-options",
+        "trust-model",
+        "trusted-key",
+        "completes-needed",
+        "marginals-needed",
+        "max-cert-depth",
+        "min-cert-level",
+        "weak-digest",
+        "disable-pubkey-algo",
+        "no-auto-key-import",
+        "no-auto-key-retrieve",
+    },
+    "keyboxd.conf": {"quiet", "verbose"},
+}
+PUBLIC_RINGS = ("pubring.gpg", "pubring.kbx")
+PUBLIC_TRUST = (*PUBLIC_RINGS, "trustdb.gpg", *HOME_CONFIG)
 
 
-def command(args: list[str], *, cwd: Path | None = None) -> str:
+def command(
+    args: list[str], *, cwd: Path | None = None, timeout: int | None = None
+) -> str:
     return subprocess.run(
         args,
         cwd=cwd,
@@ -43,6 +72,7 @@ def command(args: list[str], *, cwd: Path | None = None) -> str:
         capture_output=True,
         encoding="utf-8",
         errors="surrogateescape",
+        timeout=timeout,
     ).stdout
 
 
@@ -104,20 +134,109 @@ def select(
     return tuple(chosen)
 
 
+def trust_stamp(source: Path) -> tuple[int, ...] | None:
+    try:
+        info = source.lstat()
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError(f"not an independent regular trust file: {source}")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def copy_trust(original: Path, keyring: Path) -> None:
+    sources = {name: original / name for name in PUBLIC_TRUST}
+    if any(original.glob("gpg.conf-*")) or os.path.lexists(original / "tofu.db"):
+        raise ValueError(
+            "unsupported versioned GnuPG configuration or TOFU trust store"
+        )
+    before = {name: trust_stamp(source) for name, source in sources.items()}
+    if before["trustdb.gpg"] is None:
+        raise ValueError("missing GnuPG ownertrust database")
+    for name, identity in before.items():
+        if identity is None:
+            continue
+        source = sources[name]
+        # Don't follow a symlink substituted between the stat and copy.
+        with os.fdopen(
+            os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
+        ) as reader:
+            info = os.fstat(reader.fileno())
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or (info.st_dev, info.st_ino) != identity[:2]
+            ):
+                raise ValueError(f"trust file changed during snapshot: {source}")
+            (keyring / source.name).write_bytes(reader.read())
+
+    for name, allowed in HOME_CONFIG.items():
+        configuration = keyring / name
+        if not configuration.exists():
+            continue
+        for line in configuration.read_text().splitlines():
+            fields = line.split(maxsplit=1)
+            if not fields or fields[0].startswith("#"):
+                continue
+            option = fields[0]
+            value = fields[1].strip() if len(fields) == 2 else ""
+            if option not in allowed or (
+                option == "trust-model" and value.strip() not in TRUST_MODELS
+            ):
+                raise ValueError(f"unsupported GnuPG trust option in {name}: {option}")
+
+    source_db = original / "public-keys.d" / "pubring.db"
+    if (db_identity := trust_stamp(source_db)) is not None:
+        if source_db.parent.is_symlink():
+            raise ValueError("symlinked GnuPG public database directory")
+        (keyring / "public-keys.d").mkdir()
+        # SQLite may write a WAL index even with -readonly. The kernel denies
+        # those writes at the source and allows the online backup only here.
+        command(
+            [
+                "setpriv",
+                "--no-new-privs",
+                "--landlock-access",
+                f"fs:{SQLITE_WRITES}",
+                "--landlock-rule",
+                f"path-beneath:{SQLITE_WRITES}:{keyring}",
+                "sqlite3",
+                "-batch",
+                "-bail",
+                "-init",
+                "/dev/null",
+                "-readonly",
+                str(source_db),
+                ".timeout 1000",
+                ".backup public-keys.d/pubring.db",
+            ],
+            cwd=keyring,
+            timeout=15,
+        )
+        if (trust_stamp(source_db) or ())[:2] != db_identity[:2]:
+            raise ValueError("GnuPG public database was replaced during snapshot")
+    if db_identity is None and not any(before[name] for name in PUBLIC_RINGS):
+        raise ValueError("missing GnuPG public key store")
+    if any(trust_stamp(source) != before[name] for name, source in sources.items()):
+        raise ValueError("GnuPG trust files changed during snapshot")
+
+    with (keyring / "gpg.conf").open("a") as config:
+        config.write(
+            "\nno-auto-key-import\nno-auto-key-retrieve\nauto-key-locate clear\n"
+        )
+    for name in PUBLIC_RINGS:
+        public = keyring / name
+        if public.exists():
+            public.chmod(0o400)
+
+
 def verify_signatures(
     conf: list[str], scratch: Path, signed: dict[str, list[str]]
 ) -> None:
     if not signed:
         return
     original = Path(command([*conf, "GPGDir"]).strip())
-    keyring = scratch / "keyring"
-    keyring.mkdir(mode=0o700)
-    for name in ("pubring.gpg", "pubring.kbx", "trustdb.gpg"):
-        source = original / name
-        if source.is_file():
-            shutil.copyfile(source, keyring / name).chmod(
-                0o600 if name == "trustdb.gpg" else 0o400
-            )
+    if not original.is_absolute():
+        raise ValueError("invalid effective GPGDir")
     # pyalpm exposes an empty pkgcache for both empty and invalid databases.
     # --list validates cached signatures and exits before transaction setup.
     # No mirrors, key-fetch configuration, or secret key files are copied.
@@ -129,25 +248,41 @@ def verify_signatures(
             for name, level in signed.items()
         )
     )
-    command(
-        [
-            "pacman",
-            "--config",
-            str(config),
-            "--root",
-            str(scratch),
-            "--dbpath",
-            str(scratch),
-            "--gpgdir",
-            str(keyring),
-            "--logfile",
-            str(scratch / "log"),
-            "--ask",
-            DECLINE_KEY_IMPORT,
-            "--sync",
-            "--list",
-        ]
-    )
+    # Without a per-user runtime directory GnuPG binds S.keyboxd in its home.
+    # Keep that Unix socket path short even when TMPDIR is deeply nested.
+    with TemporaryDirectory(prefix="pkg-gpg-", dir="/tmp") as keyring:
+        copy_trust(original, Path(keyring))
+        gpgconf = ["gpgconf", "--homedir", keyring]
+        socketdir = Path(command([*gpgconf, "--list-dirs", "socketdir"]).strip())
+        try:
+            command(
+                [
+                    "pacman",
+                    "--config",
+                    str(config),
+                    "--root",
+                    str(scratch),
+                    "--dbpath",
+                    str(scratch),
+                    "--gpgdir",
+                    keyring,
+                    "--logfile",
+                    str(scratch / "log"),
+                    "--ask",
+                    DECLINE_KEY_IMPORT,
+                    "--sync",
+                    "--list",
+                ],
+                timeout=30,
+            )
+        finally:
+            command([*gpgconf, "--kill", "all"], timeout=10)
+            if (
+                socketdir.is_absolute()
+                and socketdir != Path(keyring)
+                and socketdir.is_dir()
+            ):
+                command([*gpgconf, "--remove-socketdir"], timeout=10)
 
 
 def native_availability(
@@ -261,10 +396,10 @@ def native_availability(
                     members = pyalpm.find_grp_pkgs(list(groups), request)
                     result[target] = bool(members) and all(map(accepted, members))
             return result
-    except (subprocess.CalledProcessError, OSError, ValueError, pyalpm.error) as error:
+    except (subprocess.SubprocessError, OSError, ValueError, pyalpm.error) as error:
         message = (
             str(error)
-            if not isinstance(error, subprocess.CalledProcessError)
+            if not isinstance(error, subprocess.SubprocessError)
             else "a pacman configuration, signature check, or archive read failed"
         )
         return native_error(targets, message)

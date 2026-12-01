@@ -280,15 +280,68 @@ key imports declined. This distinguishes a valid empty DB from one rejected
 by libalpm, which both look empty through pyalpm's `pkgcache`. The candidate
 does not refresh a database or open a transaction.
 
-**Material parity gap.** In the keyboxd fixture, native `--sync --list`
-accepts the valid signed archive and lists `other real 3-1`. The candidate
-cannot validate that signed snapshot using only file-backed copies of the
-public keyring and trust DB. `real>=2` yields a native-inspection error.
-This is a valid repository, not a genuine miss or damaged database. Do not
-disable signature checks, replay a transaction, or copy an active keyboxd
-database as if it were a consistent file snapshot. Before cutover, qualify
-a transaction-free, read-only trust view for supported keyrings on both
-distros, or obtain explicit approval for a narrower keyring contract.
+#### Native trust follow-up
+
+The original keyboxd failure was a missing public certificate database.
+Pacman gives the effective `GPGDir` from `pacman-conf` to GPGME, which runs
+GnuPG. When `common.conf` selects keyboxd, GnuPG reads public certificates
+from `public-keys.d/pubring.db`, not `pubring.gpg` or `pubring.kbx`. Ownertrust
+is still in `trustdb.gpg`. Copying just the traditional files dropped the
+public certificates, including revocations and certifications, while
+leaving ownertrust entries intact. See [GnuPG's keyboxd notes](https://github.com/gpg/gnupg/blob/gnupg-2.4.9/README)
+and the [libalpm GPGME setup](https://github.com/CachyOS/pacman/blob/master/lib/libalpm/signing.c).
+
+The candidate now preserves the standard GnuPG backend and supported
+trust settings. It uses the [SQLite Online Backup API](https://www.sqlite.org/backup.html)
+through the stock `sqlite3` CLI for `pubring.db`. SQLite takes a consistent
+snapshot, including committed WAL data, while `setpriv` Landlock rules
+deny source writes, even to SQLite sidecars. The backup is not a raw
+directory copy. Flat public keyring files, ownertrust, and qualified GnuPG
+configuration must remain stable during capture. Private keys are never
+copied. The stream of trust decisions still comes from native pacman,
+libalpm, GPGME, and GnuPG. No signing key is automatically fetched or
+imported. A present optional signature must verify, and a genuinely
+absent optional signature does not require a trust store. `sqlite3` and
+Landlock-capable `setpriv` are existing distro tools used only if the
+snapshot includes a keyboxd database. No uv dependency was added.
+
+The GnuPG home is short and private so keyboxd can open its Unix socket
+even on Arch without a per-user runtime directory and with nested
+`TMPDIR`. Temporary homes and their sockets are cleaned up. The disposable
+fixture matrix compares both storage backends with native transaction-free
+pacman using the same signed archives. It covers trusted, unknown,
+untrusted, revoked and expired certificates, tampered archives, required
+and optional missing signatures, inherited and per-repository trust
+settings, a custom `GPGDir`, unreadable or missing trust, and concurrent
+WAL writes. Tests verify source database, trust and configuration bytes
+remain unchanged, that private signing material is not copied, and that
+temporary directories are removed. The 59-test Python suite passed on
+both Arch and CachyOS with GnuPG 2.4.9, SQLite 3.54.1, and util-linux
+2.42.4. The pinned Arch run was offline and unprivileged. The lock hash
+did not change. The external-layout fixture records a deliberate
+fail-closed disagreement, not a pass at the production parity gate.
+
+GnuPG 2.4.9's [keyboxd SQLite backend](https://github.com/gpg/gnupg/blob/gnupg-2.4.9/kbx/backend-sqlite.c)
+does not implement read-only mode. A native public export with
+`--no-autostart` failed against a stopped daemon. Allowing startup would
+let it create locks and open the live database read-write. Exporting
+public keys and ownertrust in separate passes also does not give a
+coherent snapshot of changed trust, or preserve all policy settings on
+its own. A direct native list with the source store write-protected was
+not qualified for a stopped keyboxd. GnuPG also tried to create a lock
+beside the external keyring during a guarded read. The kernel denied that
+write, and the command failed. Disabling keyring locks is not a safe
+substitute when writers can run concurrently. No fallback was added.
+
+**Remaining parity gap.** Native pacman verifies a signed cache whose
+`gpg.conf` uses `no-default-keyring` and a separately configured `keyring`.
+The candidate deliberately returns an inspection error for that same
+valid fixture. External trust paths, TOFU state, and version-specific
+GnuPG configuration are not covered by this snapshot. Do not drop such
+settings, copy arbitrary files into the private home, or lower signature
+policy to get a pass. The standard keyboxd failure is fixed. Production
+cutover still requires a qualified read-only treatment for the remaining
+native trust layouts or explicit approval to narrow the supported layout.
 
 Both ty 0.0.115 and Pyright 1.1.414 accepted the actual core and identified
 a wrong comparator return type in a disposable probe. Neither demonstrated
