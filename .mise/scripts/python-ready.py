@@ -50,7 +50,7 @@ def fingerprint() -> dict[str, str]:
 
 def binding() -> tuple[str, str]:
     import pyalpm
-    from toolz.curried import identity
+    import toolz.curried
 
     if (
         Path(sys.prefix).resolve() != VENV
@@ -60,7 +60,7 @@ def binding() -> tuple[str, str]:
         raise ValueError("expected an isolated toolkit virtual environment")
     extension = Path(pyalpm.__file__).resolve()
     if not extension.is_relative_to(VENV) or not Path(
-        sys.modules["toolz"].__file__
+        toolz.curried.__file__
     ).resolve().is_relative_to(VENV):
         raise ValueError("pyalpm and Toolz must come from the toolkit environment")
     # Inspect this process, not a loader simulation or just the linked SONAME.
@@ -72,7 +72,7 @@ def binding() -> tuple[str, str]:
     }
     if loaded != {str(SYSTEM_ALPM.resolve(strict=True))}:
         raise ValueError(f"unexpected libalpm mappings {sorted(loaded)}")
-    if identity(pyalpm.vercmp("1:1.0-1", "2.0-1")) <= 0:
+    if pyalpm.vercmp("1:1.0-1", "2.0-1") <= 0:
         raise ValueError("pyalpm failed an epoch comparison")
     return str(extension), str(pyalpm.version())
 

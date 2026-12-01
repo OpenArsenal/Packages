@@ -237,3 +237,18 @@ MOCK
     fail 'doctor did not report a healthy toolchain'
   )
 }
+
+@test "doctor Python mode fails without provisioning or using the active consumer environment" {
+  local toolkit="$BATS_TEST_TMPDIR/toolkit" consumer="$BATS_TEST_TMPDIR/consumer"
+  mkdir -p "$toolkit/.mise/tasks" "$toolkit/.mise/lib" "$consumer/.venv/bin"
+  cp "$root/.mise/tasks/doctor" "$toolkit/.mise/tasks/"
+  cp "$root/.mise/lib/"{task.sh,python-env.sh} "$toolkit/.mise/lib/"
+  printf '#!/bin/bash\ntouch "${VIRTUAL_ENV}/called"\n' >"$consumer/.venv/bin/python"
+  cp "$consumer/.venv/bin/"{python,uv}
+  chmod +x "$consumer/.venv/bin/"{python,uv}
+
+  cd "$consumer"
+  run env VIRTUAL_ENV="$consumer/.venv" PATH="$consumer/.venv/bin:$PATH" usage_python=true "$toolkit/.mise/tasks/doctor"
+  [[ "$status" == 1 && "$output" == *'Python environment not ready'* ]] || fail "$output"
+  [[ ! -e "$toolkit/.venv" && ! -e "$consumer/.venv/called" ]] || fail 'doctor provisioned or used another environment'
+}
