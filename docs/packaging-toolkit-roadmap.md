@@ -235,6 +235,87 @@ Requalify the Python and libalpm combination if either changes before
 cutover. Do not add a second native binding strategy, automatically fall
 back, or extract a toolkit repository during this phase.
 
+### Phase 3 candidate and cutover gate
+
+**Status: cutover blocked.** `pkg:plan`, `pkg:build`, and
+`pkg:build-selected` still use the existing Bash planner. Their task flags,
+consumer and invocation roots, provisioning, publication, and lock scope
+are unchanged. Nothing was removed from production Bash. The Python core,
+adapter, and fixtures are available for qualification only.
+
+- [`planner_core.py`](../.mise/scripts/planner_core.py) normalizes recipe-wide
+  `.SRCINFO` fields into frozen records and builds provider indexes with
+  Toolz `pipe`, curried `groupby` and `valmap`, and stable `unique`. It takes
+  published facts and an explicit comparator. The initial traversal keeps
+  original provider edges, then reconciles output replacements and scans
+  forward repeatedly in the same order as Bash. No filesystem, live ALPM
+  objects, or subprocesses enter the core.
+- [`planner_cli.py`](../.mise/scripts/planner_cli.py) reads recipes and
+  published archive records, uses `pyalpm.vercmp`, and consults native
+  availability only when needed. `pacman-conf` supplies effective host
+  settings and repository order. The binding sees private copies of cached
+  sync and local metadata. A name found only in the installed DB is not an
+  extra satisfaction tier. Published archives still use the checked
+  `bsdtar` reader. Chroot configuration is not an input to host lookup.
+- The candidate rejects a scheduled recipe without valid real outputs,
+  including when forced. It also distinguishes an unusable native
+  snapshot from a genuine lookup miss. The former never permits a local
+  fallback or an incomplete plan. Eight frozen Bash cases replay against
+  the Python CLI. Seven match status, preview bytes, and diagnostics
+  exactly. The eighth differs intentionally for a forced recipe without
+  outputs. The producer encodes an ordered NUL-framed path list and an
+  empty completion record. The checked Bash consumer is not implemented.
+
+Arch and CachyOS fixture runs use distro CPython 3.14.10, libalpm 16.0.1,
+pinned pyalpm source `538375f2d265830fda17d64f511aec0c12602376`, and the
+unchanged `uv.lock` with uv 0.13.10. The full 36-test Python suite and Ruff
+checks passed on each, including the fixture that exposes the cutover gap.
+The Arch suite ran offline as an unprivileged user in the pinned Phase 2
+image. The loaded libalpm and its hash differed by distro (`1c4f35ba` on
+Arch, `bdcf1b5e` on CachyOS). Fixtures cover native `vercmp`, cached
+metadata, provider order, architecture, damaged archives, and valid versus
+tampered file-backed signatures. The candidate uses transaction-free
+`pacman --sync --list` for active signatures, on private copies and with
+key imports declined. This distinguishes a valid empty DB from one rejected
+by libalpm, which both look empty through pyalpm's `pkgcache`. The candidate
+does not refresh a database or open a transaction.
+
+**Material parity gap.** In the keyboxd fixture, native `--sync --list`
+accepts the valid signed archive and lists `other real 3-1`. The candidate
+cannot validate that signed snapshot using only file-backed copies of the
+public keyring and trust DB. `real>=2` yields a native-inspection error.
+This is a valid repository, not a genuine miss or damaged database. Do not
+disable signature checks, replay a transaction, or copy an active keyboxd
+database as if it were a consistent file snapshot. Before cutover, qualify
+a transaction-free, read-only trust view for supported keyrings on both
+distros, or obtain explicit approval for a narrower keyring contract.
+
+Both ty 0.0.115 and Pyright 1.1.414 accepted the actual core and identified
+a wrong comparator return type in a disposable probe. Neither demonstrated
+enough additional value to require it. ty is the simpler candidate to
+revisit. Neither is in the lockfile. Ruff covers the probe and candidate
+modules. Candidate isolation was checked with a conflicting consumer
+project from a separate invocation directory, alongside the Phase 2
+readiness test for an active consumer virtual environment. This is not a
+substitute for testing cutover against distinct consumers with overlapping
+and disjoint resource locks.
+
+The two candidate modules add 776 lines gross and net before tests and
+documentation. No production Bash was removed, and no process count or
+runtime improvement is claimed. To roll back the candidate, revert its
+signed commits in reverse order. No system packages, published DBs, or
+chroots were changed. The combined planner and applicable tests use the
+[scoped GPL license](packaging-toolkit-license.md). Confirm Phase 3
+contributor rights before any public distribution.
+
+### Phase 4 prerequisites
+
+Complete the Phase 3 native gate, then qualify the checked Bash handoff
+before changing production task routing. Re-run public task, consumer
+isolation, clean-checkout, and lock-through-publication checks after cutover.
+Remove only obsolete planner code. Phase 4 requires separate approval and
+has not started.
+
 ## Architectural decisions
 
 - **Functional Core, Imperative Shell.** Keep package facts, policy inputs, decisions, and errors explicit. Use typed functions with deterministic outputs and immutable values where practical. The imperative shell owns the CLI, filesystem, subprocesses, network, package database reads, logging, and exit status. Pass snapshots into the core. Inject an explicit version comparator when the core needs one so tests can supply their own; the Arch adapter uses `pyalpm.vercmp`. Avoid global mutable state, inheritance, and unnecessary objects or frameworks.
