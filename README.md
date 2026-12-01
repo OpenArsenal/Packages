@@ -26,7 +26,7 @@ SigLevel = Optional TrustAll
 Server = file:///srv/pacman/repos/openarsenal/x86_64_v3
 ```
 
-`mise install` installs pinned **Bats-core** and **ShellCheck**, and its postinstall hook fetches tagged `bats-support`, `bats-assert`, and `bats-file` into the ignored `.mise/vendor/bats/` directory. mise sets `BATS_LIB_PATH` so tests can use `bats_load_library bats-assert` and `bats_load_library bats-file` (load `bats-support` first). You can rerun `mise run test:install-libs` to restore the helper libraries. The `.env` file is for machine-local overrides and is ignored by Git. Printing the stanza does **not** edit your host's `/etc/pacman.conf`.
+`mise install` installs pinned **Bats-core**, **ShellCheck**, and **uv**, and its postinstall hook fetches tagged `bats-support`, `bats-assert`, and `bats-file` into the ignored `.mise/vendor/bats/` directory. mise sets `BATS_LIB_PATH` so tests can use `bats_load_library bats-assert` and `bats_load_library bats-file` (load `bats-support` first). You can rerun `mise run test:install-libs` to restore the helper libraries. The `.env` file is for machine-local overrides and is ignored by Git. Printing the stanza does **not** edit your host's `/etc/pacman.conf`.
 
 To build packages, use an **Arch Linux or CachyOS host** with the Arch packaging toolchain and root access via `sudo` (or a root shell). Check the required commands before building:
 
@@ -35,6 +35,10 @@ mise run doctor
 ```
 
 The doctor checks for `makepkg`, `pkgctl`, `mkarchroot`, `makechrootpkg`, `repo-add`, `repo-remove`, `nvchecker`, and other tools used by the workflows. See [`.mise/tasks/doctor`](.mise/tasks/doctor) for the full list.
+
+The native Python environment is optional for the existing Bash workflows.
+See the [Phase 2 setup and recovery instructions](docs/packaging-toolkit-roadmap.md#phase-2-handoff--native-python-environment)
+for explicit provisioning and `mise run doctor --python`.
 
 ## Build a package
 

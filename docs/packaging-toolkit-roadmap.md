@@ -105,11 +105,11 @@ limits below for external-state recovery.
 - Git verified the SSH signatures on the three implementation commits and the
   test correction. Phase 1 is ready for review. Phase 2 is not started.
 
-### Phase 2 prerequisites
+### Phase 2 prerequisites at the Phase 1 handoff
 
-- Obtain approval before implementing the planner. Retain the Bash task
-  behavior, diagnostics, provider precedence, and fixture outputs as the
-  parity baseline.
+- Establish the Python environment before the planner migration. Retain
+  Bash behavior, diagnostics, provider precedence, and fixture outputs
+  as the parity baseline.
 - Verify mise-managed uv and a locked environment on Arch and CachyOS, including
   system interpreter and libalpm compatibility, effective config reads through
   `pacman-conf`, pyalpm imports and comparisons, and isolated read-only fixtures.
@@ -117,18 +117,136 @@ limits below for external-state recovery.
 - Preserve the native build and publication shell, after-plan setup order,
   confirmed lock boundaries, and no-write previews when switching the planner.
 
+## Phase 2 handoff — Native Python environment
+
+Phase 2 is infrastructure only. The Bash planner, provider precedence,
+package contracts, native builds, signing, chroot operations, publication,
+and existing packaging locks are unchanged. Phase 3 is the proposed
+planner migration and needs separate approval.
+
+### Ownership and setup
+
+- The toolkit checkout owns the source, root `pyproject.toml`, `uv.lock`,
+  and its ignored `.venv`. mise pins uv `0.13.10` through the aqua backend.
+  uv owns Toolz (including `toolz.curried`), the pyalpm source build, and
+  the optional `dev` group with pytest, Hypothesis, and Ruff. Build
+  isolation stays on. The lock records the source archive hash and the
+  Python graph, and `pyproject.toml` constrains the Python build tools.
+- The distro owns `/usr/bin/python`, libalpm, its headers and pkg-config
+  metadata, the C toolchain, Ninja, `pacman-conf`, and `vercmp`. The
+  supported target is x86-64 Linux with distro CPython **3.14**, not a
+  downloaded interpreter. On Arch and CachyOS, the relevant packages
+  include `python`, `pacman`, `base-devel`, and `ninja`. Provision these
+  separately as part of normal distro maintenance.
+- A consumer still owns its data paths, signature policy, external
+  resources, native lock identity, and invocation directory. It includes
+  the toolkit task directory, not OpenArsenal's project config. Set
+  `[settings.task] run_auto_install = false` in the consumer's mise config,
+  or use `mise run --skip-tools`. This prevents installs **before** a
+  shared task starts. Python tasks follow their defining file to the
+  toolkit environment. They ignore the consumer's Python project, active
+  virtual environment, and `PYTHONPATH`.
+
+From the toolkit checkout, run these explicitly as the environment owner:
+
+```sh
+mise install aqua:astral-sh/uv
+mise run py:sync --dev
+mise run doctor --python
+mise run py:lint
+mise run py:fmt --check
+mise run py:test
+```
+
+Omit `--dev` for a runtime-only environment. `py:fmt` without `--check`
+explicitly edits the new Python files. Ordinary Python tasks do not
+invoke uv or update the lock. Legacy tasks and plain `doctor` work
+without the Python environment. `doctor --python` checks the import and
+actual libalpm mapping, then reports effective host `RootDir`, `DBPath`,
+and ordered repositories through `pacman-conf`. It does not open the
+host databases. Host sync data remains under effective `DBPath/sync`.
+It is not the published `REPO_DB` or the config used by chroot setup.
+
+For recovery **within CPython 3.14**, stop other Python tasks, inspect
+and move the old toolkit `.venv` aside, and rerun the same `py:sync`
+command and diagnostics. Sync refuses to overwrite an existing `.venv`,
+uses the committed lock and a temporary uv cache, and stamps readiness
+only after validation. If an interruption leaves an empty `.venv.setup`
+directory, remove it only after verifying no setup is running. Inspect
+and move aside any incomplete `.venv` before retrying. If Python leaves
+the supported minor, or the pin cannot build against the new libalpm,
+stop and request a reviewed compatibility change. Do not edit the lock
+or try a different interpreter during recovery.
+
+### Validation and licensing
+
+The same `uv.lock` (`e7615a056b085c4d2db66447ab7a126e01dfa1b165a727f47b86bcb4410eff3b`)
+provisioned the following disposable containers. Both used `/usr/bin/python`
+3.14.10, ABI `cpython-314-x86_64-linux-gnu`, mise 2026.11.16, and uv 0.13.10.
+The upstream pyalpm release tag is `0.12.1`, pinned to
+`538375f2d265830fda17d64f511aec0c12602376`. Its distribution metadata and
+import report `0.12.0`. Both environments actually loaded
+`/usr/lib/libalpm.so.16.0.1`.
+
+| Distro and disposable image | Distro build inputs | Loaded libalpm SHA-256 |
+| --- | --- | --- |
+| Arch `archlinux/archlinux@sha256:b7bc5f08ba48a6387964fa4de01641766c8fe10d72b1afbe12517de6c0c590d8` | `python 3.14.10-1`, `pacman 7.1.0.r9.g54d9411-4`, `gcc 16.2.1+r23+gd564253eb6c8-1`, `binutils 2.47-4`, `pkgconf 3.0.11-1`, `ninja 1.13.2-3` | `1c4f35baf05e2ac6c79beb7e9a72fcc465f2407544310b244fc1bf38cfa669a8` |
+| CachyOS `cachyos/cachyos-v3@sha256:9ff462b468c462138a3af9c19e214916b9e7b6cc5dbf2752cde4cc6e27df84e2` | `python 3.14.10-3`, `pacman 7.1.0.r9.g54d9411-6`, `gcc 16.2.1+r501+g4c5507b1d4e9-1`, `binutils 2.47-2`, `pkgconf 3.0.11-1.1`, `ninja 1.13.2-3.1` | `bdcf1b5e8672aec8debc60576259c8af9296d65189b3c346695c064749888411` |
+
+Ruff and eight Python smoke tests passed offline on each distro. The
+suite compares against native `vercmp`, reads isolated local and sync
+fixtures, checks a consumer with its own active virtual environment, and
+verifies rejection outside the supported Python minor. For recovery, the
+Arch container was provisioned with libalpm from the older Arch package
+`7.1.0.r9.g54d9411-1` (hash starting `94358ffd`, from
+`archlinux@sha256:9b8e02df0f0a08fa8144d901932bd85d751257f83e00314053314a27ff87884f`),
+then switched to the current library. Doctor rejected the old environment
+without touching its stamp or the lock. A cold rebuild against the current library and
+native smoke tests passed with the same lock. This tested a genuine
+library replacement with the same SONAME, not a CPython minor upgrade
+or a future SONAME transition. No production system packages were changed.
+
+The guarded clean-checkout regression suite passed 69 shared Bats tests,
+16 package Bats tests, and 8 Python unit tests. Contracts checked 153
+recipes, 166 local checksums, 22 install-hook references, and 33 launchers.
+ShellCheck, Bash syntax, and mise task validation at both scopes passed.
+No guarded native or provisioning command was reached.
+
+A fresh local run of the new Arch job passed, including the lock hash
+check. The job uses a disposable container and disconnects its network
+before running native checks. The image digest is pinned, but the job
+still takes supported native package updates from the distro. A future
+ABI break needs requalification, not an automatic interpreter download.
+Both existing Ubuntu jobs are unchanged. CachyOS evidence is collected
+separately. No compiled wheels, venvs, or
+toolkit images are published. The new pyalpm-linked Python files carry
+`GPL-3.0-or-later` only in the [approved scope](packaging-toolkit-license.md).
+Confirm applicable contributor rights before public distribution and
+address corresponding-source obligations before publishing binaries.
+
+### Phase 3 prerequisites
+
+Obtain separate approval for the planner. Keep Bash as the parity
+reference and preserve provider precedence, public task behavior,
+read-only previews, and provisioning only after a complete nonempty
+plan. Keep native operations and resource locks in the imperative shell.
+Use isolated read-only metadata snapshots as inputs to the functional core.
+Requalify the Python and libalpm combination if either changes before
+cutover. Do not add a second native binding strategy, automatically fall
+back, or extract a toolkit repository during this phase.
+
 ## Architectural decisions
 
 - **Functional Core, Imperative Shell.** Keep package facts, policy inputs, decisions, and errors explicit. Use typed functions with deterministic outputs and immutable values where practical. The imperative shell owns the CLI, filesystem, subprocesses, network, package database reads, logging, and exit status. Pass snapshots into the core. Inject an explicit version comparator when the core needs one so tests can supply their own; the Arch adapter uses `pyalpm.vercmp`. Avoid global mutable state, inheritance, and unnecessary objects or frameworks.
 - **Toolz and `toolz.curried` are intentional.** Use `pipe` and `compose` for readable stages, `groupby` for provider or recipe indexes, `unique` for stable deduplication after explicit ordering, and `valmap`/`keymap` for clear value/key transformations. Use `curry` for reusable policy binding and `frequencies` only where counts explain a decision or diagnostic. Prefer ordinary loops for graph traversal or error reporting when clearer. Use `itertools`, `functools`, and the standard library where they fit. Do not add `cytoolz` without profiling.
 - **Native Arch reads.** Use `pacman-conf` for effective pacman configuration, including Includes, RootDir, DBPath, and configured repository names/order. Honor any explicit configuration path consistently. Evaluate pycman's configuration facilities only where they simplify setting up pyalpm without changing effective pacman semantics. Use pyalpm read-only for local and sync metadata, native version comparison, applicable satisfier checks, and archive metadata where it matches the existing command. No database updates, package transactions, or audit-time writes through libalpm.
 - **Native Arch writes and validation.** Keep `makepkg`, `makechrootpkg`, `pkgctl`, `repo-add`, `repo-remove`, `paccache`, `pacman`, and other native utilities in charge of builds, signing, checksum validation, and mutations. Keep trust checks, argument/target validation, locks, previews, and recovery. Do not reimplement a package manager or relax signature policy. The current `Optional TrustAll` default is for the configured local workflow and is not suitable for untrusted repositories.
-- **Runtime and tooling.** mise installs and manages `uv` and owns task orchestration and dev tooling. Use uv for the Python environment, dependencies, and committed lockfile. Toolz and pyalpm are approved runtime dependencies. Prefer official Arch-packaged dependencies when compatible with the reproducible uv setup. Evaluate the system Python as the base interpreter because pyalpm must match Python and libalpm. Verify import, effective-config reads, and version comparison on Arch and CachyOS before choosing how uv exposes or builds the binding. Document locked setup and upgrades, and add checks to the existing `doctor`. Do not add a redundant Python distribution or another dependency manager. Check pyalpm's GPL terms and implications for linking and distributing the toolkit, especially before extraction. This repository does not currently declare a top-level license.
+- **Runtime and tooling.** mise manages pinned uv and task orchestration. uv manages the toolkit environment and locked dependencies on distro CPython. Use the pinned source build of pyalpm against system libalpm. See the Phase 2 handoff for the qualified ABI, native inputs, recovery, and scoped GPL terms. Do not add a second interpreter or dependency manager.
 - **Repository independence.** Keep current task names, aliases, arguments, environment, working-directory behavior, dependencies, exit codes, and outputs. Keep OpenArsenal defaults in repository configuration, not in generic task logic. Accept explicit configuration and paths so the same tasks can work in another repository. Evaluate extraction only after a second consumer works without a fork. Do not build a multi-repository framework in advance.
 
 ### Proposed boundaries
 
-Keep `.mise/config.toml`, file tasks under `.mise/tasks/`, and `packages/mise.toml` for orchestration, scopes, dependencies, locks, confirmation, and argument declarations. Use one small Python module for the planner and one Arch read adapter when Phase 2 earns them. Keep the task CLI at the existing script boundary (see `.mise/scripts/`), and keep the uv project and lockfile at the project root unless real tooling constraints require another layout. Add modules for installed selection, recipe changes, or repo planning only when their own migration is approved. No shared utility package until call sites demonstrate the same contract.
+Keep `.mise/config.toml`, file tasks under `.mise/tasks/`, and `packages/mise.toml` for orchestration, scopes, dependencies, locks, confirmation, and argument declarations. Use one small Python module for the planner and one Arch read adapter when the Phase 3 migration earns them. Keep the task CLI at the existing script boundary (see `.mise/scripts/`), and keep the uv project and lockfile at the project root unless real tooling constraints require another layout. Add modules for installed selection, recipe changes, or repo planning only when their own migration is approved. No shared utility package until call sites demonstrate the same contract.
 
 ## Audit findings and Phase 0 fixes
 
@@ -150,16 +268,17 @@ Keep `.mise/config.toml`, file tasks under `.mise/tasks/`, and `packages/mise.to
 | --- | --- | --- |
 | **0 — Safety** | Complete on `main`. No uv, Toolz, pyalpm, or new planner was introduced. | All approved patches present. Clean-checkout package contracts and both CI jobs pass. |
 | **1 — Consolidate** | **CONSOLIDATE** duplicated Bash only where both callers use the same contract. Inspect catalog/selection discovery, metadata lookup, and archive inspection for proven overlap first. **KEEP** native mise locks, dependencies, confirmation, and orchestration. Do not pre-build a Python utility layer or fold distinct phases into Phase 1. | List original call sites and prove equivalent inputs, failure semantics, and output/order. Delete the duplicate, preserve each public interface, and add or retain a focused regression for every meaningful behavior. |
-| **2 — Dependency planner** | **MIGRATE** planning behind `pkg:plan`, `pkg:build`, and `pkg:build-selected`. **KEEP** native build, chroot, and publication steps. Index candidates and explicit provider tiers with `groupby` and stable `unique`; use `pipe` for staged input normalization and native comparison/satisfaction at the Arch boundary. | Verify runtime, locking, and GPL gates. For identical snapshots, compare Bash and Python plans, status, and observable diagnostics. Cover epoch/pkgver/pkgrel, architecture-qualified and split metadata, versioned/unversioned aliases, force-selected providers, old and planned replacements, missing dependencies, cycles, and deterministic tie order. Preview or comparison runs must not build or publish. |
-| **3 — Installed and metadata consumers** | **EVALUATE MIGRATE** `pkg:select-installed`, `check-installed`, and shared metadata reads. Query local and sync metadata via pyalpm instead of parsing pacman stdout. Use `groupby` for output-to-recipe mapping and `pipe`/`valmap` for filtering and comparison. **KEEP** existing upstream check tools. | Preserve exact repository and packager matching, ambiguous and missing output policy, Git commit versus version handling, strict status and redaction, and atomic selection writes. Test custom repositories, config Includes, RootDir, and DBPath. |
-| **4 — Recipe changes** | **EVALUATE MIGRATE** planning for `pkg:update --apply`, shared codec logic, and recoverable filesystem steps in `aur:import`. Use a pure plan for metadata/version changes, and `tempfile`/explicit file operations at the boundary. **KEEP** `nvchecker`, `pkgctl`, `makepkg`, checksums, and Git recipe policies. | Diff expected `PKGBUILD` and `.SRCINFO` outputs. Inject stage, validation, rename, and rollback failures. Preserve both originals or retain both recovery paths; preserve versions and modes on failures. No import or evaluation of untrusted code outside its approved execution boundary. |
-| **5 — Repository inspection** | **EVALUATE MIGRATE** inspection/plans for `repo:update`, `repo:clean`, and `repo:prune`. Benchmark read-only pyalpm for archive/DB facts; group by package and compare versions natively. **KEEP** native repository writes, cache pruning, sync refresh, and the `repo:maintain` chain. **KEEP** `repo:config`, `repo:create`, chroot tasks, `pkg:clean`, and testing tasks in mise/Bash unless a separate concrete problem merits change. | Compare planned mutations, previews, native argv, exit status, and ordering. Reject corrupt DBs, partial scans, mismatched paths, and unsafe symlinks before any write. Test index/link reachability, retention, signing, and lock behavior in fixtures; no production mutations. |
+| **2 — Native Python environment** | **KEEP** Bash entrypoints. Pin mise-managed uv, build locked pyalpm with distro CPython and libalpm, and add read-only diagnostics and native fixture checks. | The same lock provisions on Arch and CachyOS, cold native recovery works, and the Bash regression suite stays green. No planner change. |
+| **3 — Dependency planner** | **MIGRATE** planning behind `pkg:plan`, `pkg:build`, and `pkg:build-selected`. **KEEP** native build, chroot, and publication steps. Index candidates and explicit provider tiers with `groupby` and stable `unique`; use `pipe` for staged input normalization and native comparison/satisfaction at the Arch boundary. | Verify runtime, locking, and GPL gates. For identical snapshots, compare Bash and Python plans, status, and observable diagnostics. Cover epoch/pkgver/pkgrel, architecture-qualified and split metadata, versioned/unversioned aliases, force-selected providers, old and planned replacements, missing dependencies, cycles, and deterministic tie order. Preview or comparison runs must not build or publish. |
+| **4 — Installed and metadata consumers** | **EVALUATE MIGRATE** `pkg:select-installed`, `check-installed`, and shared metadata reads. Query local and sync metadata via pyalpm instead of parsing pacman stdout. Use `groupby` for output-to-recipe mapping and `pipe`/`valmap` for filtering and comparison. **KEEP** existing upstream check tools. | Preserve exact repository and packager matching, ambiguous and missing output policy, Git commit versus version handling, strict status and redaction, and atomic selection writes. Test custom repositories, config Includes, RootDir, and DBPath. |
+| **5 — Recipe changes** | **EVALUATE MIGRATE** planning for `pkg:update --apply`, shared codec logic, and recoverable filesystem steps in `aur:import`. Use a pure plan for metadata/version changes, and `tempfile`/explicit file operations at the boundary. **KEEP** `nvchecker`, `pkgctl`, `makepkg`, checksums, and Git recipe policies. | Diff expected `PKGBUILD` and `.SRCINFO` outputs. Inject stage, validation, rename, and rollback failures. Preserve both originals or retain both recovery paths; preserve versions and modes on failures. No import or evaluation of untrusted code outside its approved execution boundary. |
+| **6 — Repository inspection** | **EVALUATE MIGRATE** inspection/plans for `repo:update`, `repo:clean`, and `repo:prune`. Benchmark read-only pyalpm for archive/DB facts; group by package and compare versions natively. **KEEP** native repository writes, cache pruning, sync refresh, and the `repo:maintain` chain. **KEEP** `repo:config`, `repo:create`, chroot tasks, `pkg:clean`, and testing tasks in mise/Bash unless a separate concrete problem merits change. | Compare planned mutations, previews, native argv, exit status, and ordering. Reject corrupt DBs, partial scans, mismatched paths, and unsafe symlinks before any write. Test index/link reachability, retention, signing, and lock behavior in fixtures; no production mutations. |
 
 Do not replace repository-specific precedence with libalpm's defaults. The Bash comparison baseline in [resolver.sh](../.mise/lib/pkg/resolver.sh) distinguishes real recipe/output identities from `provides` aliases, honors compatible forced providers, and recomputes constraints against planned replacements. Preserve compatible dependency edges and deterministic order even when several providers are available. Keep range comparisons and native Arch semantics instead of treating package versions like SemVer.
 
 ## Tests, review, and rollback
 
-- Preserve all Bats suites and package contracts. Keep Ubuntu CI for mocks and pure logic. Evaluate pytest for the Python core and Hypothesis for version-ordering, provider choice, metadata transforms, and dependency graph invariants. Add Ruff for Python lint and format when Python work starts; use modern annotations and evaluate a static type checker before requiring it. Avoid new test/tool dependencies until their scope is justified.
+- Preserve all Bats suites and package contracts. Keep Ubuntu CI for mocks and pure logic. Extend the existing pytest and Hypothesis setup to cover provider choice, metadata transforms, and dependency graph invariants when the Python core is approved. Use Ruff for Python lint and format; use modern annotations and evaluate a static type checker before requiring it. Avoid new test/tool dependencies until their scope is justified.
 - Run Bash/Python parity tests on the same fixtures before replacing a task. Compare stdout/stderr, exact status, task flags and environment, ordering, and filesystem effects. Use isolated temporary repos and databases, mock privileged/destructive operations, inject failures, and confirm dry runs have no side effects. An approved read-only Arch/CachyOS validation must prove binding/interpreter/config compatibility; fixture CI alone cannot prove builds, artifact signatures, or production behavior.
 - Phase gate: run `mise run test:all`, `mise run lint:shell`, `mise tasks validate` at root and from `packages/`, and `git diff --check`. Run the applicable language and parity checks. Review the whole phase diff against connected code with Ponytail Review. Keep signed Conventional Commits atomic and independently reversible. Report validation and unresolved risks and stop for approval after every phase. No push, merge, history rewrite, or host mutation without authority.
 - Keep `main` as the safety baseline. For a cutover, keep the proven Bash implementation until parity is accepted, without a silent runtime fallback. Revert the affected phase commit(s) or restore the prior task entrypoint if a regression appears. A Git revert cannot recover external state. For failed file replacements, stop other writers, inspect the reported recovery paths, and restore a matching pair before retrying.
@@ -167,5 +286,5 @@ Do not replace repository-specific precedence with libalpm's defaults. The Bash 
 ### Remaining limits
 
 - The mise lock covers cooperating invocations using the same maintenance user and `MISE_STATE_DIR`. Direct scripts, other users or hosts, and manual native writers do not participate. The standalone Edge updater is outside this safety change.
-- Recipe pair replacement is recoverable, not crash-atomic. No live production repository or chroot was exercised as part of Phase 0. Signing and distribution validation, CachyOS interpreter/binding compatibility, and shared-toolkit extraction remain future gates.
+- Recipe pair replacement is recoverable, not crash-atomic. No live production repository or chroot was exercised as part of Phase 0. Production package-signature and distribution validation, future Python/libalpm ABIs, and shared-toolkit extraction remain future gates.
 - Until a migration is approved, Bash is the behavior reference. The expected gains are easier-to-test policy, fewer process launches and less output parsing, and clearer adapter errors. Measure performance before claiming gains or expanding scope.

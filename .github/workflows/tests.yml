@@ -37,3 +37,43 @@ jobs:
       - name: Run package-root test entrypoint (contracts + regressions)
         working-directory: packages
         run: mise run test
+
+  native-python:
+    name: Native Python on Arch
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ARCH_IMAGE: docker.io/archlinux/archlinux@sha256:b7bc5f08ba48a6387964fa4de01641766c8fe10d72b1afbe12517de6c0c590d8
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0, Node 24
+        with:
+          persist-credentials: false
+      - name: Provision in Arch and run native checks offline
+        run: |
+          set -euo pipefail
+          container="packaging-python-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker run -d --name "$container" "$ARCH_IMAGE" sleep infinity
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          docker exec "$container" bash -euc '
+            pacman -Syu --noconfirm --needed python git mise ninja
+            pacman -Q python pacman gcc binutils pkgconf ninja mise
+            pkg-config --modversion libalpm
+            useradd -m toolkit
+            install -d -o toolkit -g toolkit /work
+          '
+          git archive HEAD .mise pyproject.toml uv.lock tests/packaging-python |
+            docker exec -i -u toolkit "$container" tar -x -C /work
+          docker exec -u toolkit -w /work "$container" bash -euc '
+            sha256sum uv.lock > /tmp/packaging-python-lock.sha
+            mise trust .mise/config.toml
+            mise install aqua:astral-sh/uv
+            mise run py:sync --dev
+          '
+          docker network disconnect bridge "$container"
+          docker exec -u toolkit -w /work "$container" bash -euc '
+            mise run doctor --python
+            mise run py:lint
+            mise run py:fmt --check
+            mise run py:test
+            sha256sum -c /tmp/packaging-python-lock.sha
+          '
