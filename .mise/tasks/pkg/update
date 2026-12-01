@@ -1,15 +1,15 @@
 #!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 6 contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-#MISE lock="{{ vars.packaging_state_lock }}"
-#MISE description="Check or apply package updates with pkgctl"
-#MISE alias="update"
-#USAGE flag "-a --apply" help="Update release PKGBUILDs and report Git packages requiring a rebuild"
-#USAGE flag "--no-update-checksums" help="Do not update checksums when applying"
-#USAGE flag "-v --verbose" help="Show up-to-date packages too"
-#USAGE flag "--json" help="Print version check results as JSON"
-#USAGE flag "--list-outdated" help="Print only out-of-date package names"
-#USAGE arg "[package]" var=#true help="Package names to check; defaults to PACKAGES_FILE, then all nvchecker-enabled packages"
+# MISE lock="{{ vars.packaging_state_lock }}"
+# MISE description="Check or apply package updates with pkgctl"
+# MISE alias="update"
+# USAGE flag "-a --apply" help="Update release PKGBUILDs and report Git packages requiring a rebuild"
+# USAGE flag "--no-update-checksums" help="Do not update checksums when applying"
+# USAGE flag "-v --verbose" help="Show up-to-date packages too"
+# USAGE flag "--json" help="Print version check results as JSON"
+# USAGE flag "--list-outdated" help="Print only out-of-date package names"
+# USAGE arg "[package]" var=#true help="Package names to check; defaults to PACKAGES_FILE, then all nvchecker-enabled packages"
 
 import sys
 from pathlib import Path

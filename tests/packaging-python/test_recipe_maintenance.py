@@ -204,3 +204,20 @@ def test_recipe_cli_parity(tmp_path, case):
             )
         )
     assert results[0] == results[1]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "space $'!",
+        "escape\x1b\n",
+        "unicode\N{NO-BREAK SPACE}",
+        "invalid" + os.fsdecode(b"\xff"),
+    ],
+)
+def test_rebuild_advice_uses_reference_path_quoting(extra):
+    path = f"/recipe/{extra}/update-ffmpeg-ref.sh"
+    expected = subprocess.check_output(
+        ["bash", "-c", 'printf %q "$1"', "reference", path]
+    )
+    assert os.fsencode(update.quote_command_path(path)) == expected

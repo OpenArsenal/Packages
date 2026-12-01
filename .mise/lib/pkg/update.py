@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Select, check and stage release or commit-based recipe updates."""
 
+import ctypes
 import json
 import locale
 import os
@@ -449,6 +450,37 @@ def publish(directory: Path, stage: Path, originals, original_mode: int) -> None
         backup.unlink()
 
 
+def quote_command_path(path: str) -> str:
+    """Spell the runnable pathname like Bash printf %q in rebuild advice."""
+    escapes = {
+        "\a": r"\a",
+        "\b": r"\b",
+        "\t": r"\t",
+        "\n": r"\n",
+        "\v": r"\v",
+        "\f": r"\f",
+        "\r": r"\r",
+        "\x1b": r"\E",
+    }
+    # Bash uses the current C library locale to classify printable characters.
+    isprint = ctypes.CDLL(None).iswprint
+    if any(not isprint(ord(c)) for c in path):
+        parts = []
+        for c in path:
+            if c in escapes:
+                parts.append(escapes[c])
+            elif not isprint(ord(c)):
+                parts.extend(f"\\{byte:03o}" for byte in os.fsencode(c))
+            else:
+                parts.append(("\\" if c in "'\\" else "") + c)
+        return "$'" + "".join(parts) + "'"
+    special = set(" \t\\'\"!$&()*,;<>?[]^`{|}")
+    return "".join(
+        ("\\" if c in special or (i == 0 and c in "#~") else "") + c
+        for i, c in enumerate(path)
+    )
+
+
 def release(directory: Path, args: list[str], root: Path) -> int:
     helper = directory / "update-ffmpeg-ref.sh"
     if helper.is_file():
@@ -457,9 +489,7 @@ def release(directory: Path, args: list[str], root: Path) -> int:
         ).returncode
         if rc == 2:
             print(f"Manual update required: {directory.name}")
-            quoted = subprocess.check_output(
-                ["/usr/bin/printf", "%q", str(helper)], text=True
-            )
+            quoted = quote_command_path(str(helper))
             print(f"  Run: bash {quoted} --latest")
             print(
                 "  This synchronizes the tracked version, source revision, checksums and .SRCINFO."
@@ -620,6 +650,7 @@ def interrupt(number, frame):
 
 if __name__ == "__main__":
     locale.setlocale(locale.LC_COLLATE, "")
+    locale.setlocale(locale.LC_CTYPE, "")
     signal.signal(signal.SIGINT, interrupt)
     signal.signal(signal.SIGTERM, interrupt)
     try:

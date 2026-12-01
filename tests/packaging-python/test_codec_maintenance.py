@@ -110,3 +110,32 @@ def test_copy_worktree_inputs(tmp_path):
     (recipe / ".SRCINFO").symlink_to("missing")
     with pytest.raises(ValueError, match="symlinked recipe metadata"):
         stage(recipe, tmp_path / "invalid")
+
+
+def test_term_after_first_backup_is_cleaned_up(tmp_path, monkeypatch, capsys):
+    import runpy
+
+    codec = runpy.run_path(str(CODEC))
+    build, info, candidate = (
+        tmp_path / n for n in ("PKGBUILD", ".SRCINFO", "candidate")
+    )
+    build.write_bytes(b"old")
+    info.write_bytes(b"old metadata")
+    candidate.write_bytes(b"new")
+    unlink = Path.unlink
+
+    def interrupt_after_removal(path, **kwargs):
+        existed = path.exists()
+        unlink(path, **kwargs)
+        if existed and path.name.startswith(".PKGBUILD.codec-"):
+            raise codec["Terminated"]
+
+    monkeypatch.setattr(Path, "unlink", interrupt_after_removal)
+    with pytest.raises(codec["Terminated"]):
+        codec["install_pair"](
+            tmp_path, candidate, "new metadata", [b"old", b"old metadata"]
+        )
+    (remaining,) = tmp_path.glob("..SRCINFO.codec-*")
+    assert remaining.read_bytes() == b"old metadata"
+    assert str(remaining) in capsys.readouterr().err
+    assert build.read_bytes() == b"new" and info.read_bytes() == b"new metadata"
