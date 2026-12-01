@@ -458,6 +458,25 @@ chroots were changed. The combined planner and applicable tests use the
 [scoped GPL license](packaging-toolkit-license.md). Confirm Phase 3
 contributor rights before any public distribution.
 
+#### Final cutover validation
+
+The production cutover at `7f241b59` passed 130 Python tests on each of
+disposable Arch and CachyOS with the same unchanged `uv.lock`. That suite
+includes the frozen Bash reference, Hypothesis ordering checks, real
+planner invocations, and traditional and keyboxd signature parity against
+transaction-free native pacman. Active or ambiguous TOFU and unsupported
+trust layouts failed before setup. Ruff lint and format checks passed on
+both distributions.
+
+A guarded clean checkout of the cutover commit passed all 72 shared Bats
+cases, 16 package Bats regressions, and eight package contract unit tests.
+The contract scan checked 153 recipes, 166 local source checksums, 22
+install hook references, and 33 launchers. Root and package-scoped mise
+validation, ShellCheck, Bash syntax, actionlint, and `git diff --check`
+also passed. The checkout stayed clean without creating a virtual
+environment or calling any guarded system or provisioning command.
+This is local validation. No branch or CI run was published.
+
 ### Phase 4 prerequisites
 
 Keep the Phase 3 consumer contract, scoped license, and lock guarantees
