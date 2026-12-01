@@ -421,6 +421,8 @@ def dev_task(root: Path, operation: str, fd: int) -> int:
             *sorted((root / ".mise/tasks/py").iterdir()),
             *sorted((root / ".mise/scripts").glob("planner_*.py")),
             ".mise/lib/pkg/installed_check.py",
+            ".mise/lib/pkg/codec.py",
+            ".mise/lib/pkg/staging.py",
             ".mise/lib/pkg/clean.py",
             ".mise/lib/pkg/installed_selection.py",
             ".mise/lib/repo/config.py",

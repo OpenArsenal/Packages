@@ -114,7 +114,9 @@ def prepare(root, workflow, case, toolkit):
 
 def replay(root, workflow, case, toolkit):
     args, env = prepare(root, workflow, case, toolkit)
-    result = subprocess.run(args, cwd=root, env=env, capture_output=True, timeout=15)
+    result = subprocess.run(
+        args, check=False, cwd=root, env=env, capture_output=True, timeout=15
+    )
 
     def normalize(s):
         s = s.replace(str(root), "<fixture>")
@@ -137,13 +139,13 @@ def replay(root, workflow, case, toolkit):
         tree[str(entry.relative_to(root))] = [mode, data]
     assert not (root / "executed").exists()
     calls = (root / "calls").read_text() if (root / "calls").exists() else ""
-    return dict(
-        status=result.returncode,
-        stdout=normalize(result.stdout.decode()),
-        stderr=normalize(result.stderr.decode()),
-        calls=[json.loads(normalize(line)) for line in calls.splitlines()],
-        tree=tree,
-    )
+    return {
+        "status": result.returncode,
+        "stdout": normalize(result.stdout.decode()),
+        "stderr": normalize(result.stderr.decode()),
+        "calls": [json.loads(normalize(line)) for line in calls.splitlines()],
+        "tree": tree,
+    }
 
 
 @pytest.mark.parametrize(
@@ -152,3 +154,9 @@ def replay(root, workflow, case, toolkit):
 def test_reference(tmp_path, workflow, case):
     expected = json.loads((REFERENCE / "observations.json").read_text())
     assert replay(tmp_path, workflow, case, REFERENCE) == expected[f"{workflow}/{case}"]
+
+
+@pytest.mark.parametrize("case", CASES["codec"])
+def test_codec_candidate(tmp_path, case):
+    expected = json.loads((REFERENCE / "observations.json").read_text())
+    assert replay(tmp_path, "codec", case, ROOT) == expected[f"codec/{case}"]

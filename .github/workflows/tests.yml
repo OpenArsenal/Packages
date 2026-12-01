@@ -72,7 +72,7 @@ jobs:
             useradd -m toolkit
             install -d -o toolkit -g toolkit /work
           '
-          git archive HEAD .mise pyproject.toml uv.lock tests/packaging-python tests/fixtures/planner-contract.json tests/fixtures/bash-planner.sh tests/fixtures/installed-bash tests/fixtures/python-entrypoints-bash tests/fixtures/phase5a-installed |
+          git archive HEAD .mise pyproject.toml uv.lock tests/packaging-python tests/fixtures/planner-contract.json tests/fixtures/bash-planner.sh tests/fixtures/installed-bash tests/fixtures/python-entrypoints-bash tests/fixtures/phase5a-installed tests/fixtures/phase6-maintenance packages/{chromium-ffmpeg,vivaldi-ffmpeg}/update-ffmpeg-ref.sh |
             docker exec -i -u toolkit "$container" tar -x -C /work
           docker exec -u toolkit -w /work "$container" bash -euc '
             sha256sum uv.lock > /tmp/packaging-python-lock.sha
