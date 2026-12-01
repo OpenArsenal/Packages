@@ -1,9 +1,19 @@
 #!/usr/bin/env bash
 #MISE description="Check tools used by the package workflows"
+#USAGE flag "--python" help="Check the explicitly provisioned native Python environment"
 
 source "$(dirname -- "${BASH_SOURCE[0]}")/../lib/task.sh"
 
 task::bootstrap
+
+if [[ "${usage_python:-false}" == true ]]; then
+  source "$task_lib_dir/python-env.sh"
+  python::require
+  /usr/bin/pacman-conf RootDir DBPath
+  echo 'Host sync repositories in configuration order:'
+  /usr/bin/pacman-conf --repo-list
+  exit 0
+fi
 
 tools=(
   arch-nspawn
