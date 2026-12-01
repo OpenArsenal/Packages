@@ -6,6 +6,21 @@
 setup() {
   load 'test_helper/common'
   bats_repo_setup
+  export FIXTURE_DB="$BATS_TEST_TMPDIR/package db"
+  mkdir -p "$BATS_TEST_TMPDIR/native"
+  cat >"$BATS_TEST_TMPDIR/native/pacman-conf" <<'MOCK'
+#!/usr/bin/env bash
+[[ "$1" == DBPath ]] || exit 97
+printf '%s\n' "$FIXTURE_DB"
+MOCK
+  chmod +x "$BATS_TEST_TMPDIR/native/pacman-conf"
+  export PATH="$BATS_TEST_TMPDIR/native:$PATH"
+  local package
+  for package in demo shared exclusive; do
+    mkdir -p "$FIXTURE_DB/local/$package-1-1"
+    printf '%%NAME%%\n%s\n\n%%VERSION%%\n1-1\n\n%%PACKAGER%%\nFixture Packager\n\n' "$package" \
+      >"$FIXTURE_DB/local/$package-1-1/desc"
+  done
 }
 
 @test "Installed-package selection preserves saved list on failures" {
@@ -30,10 +45,10 @@ case "$1" in
       *) printf 'test demo 1-1 [installed]\n' ;;
     esac
     ;;
-  -Qq)
-    [[ "${QUERY_MODE:-ok}" != partial ]] || printf 'demo\n'
+  -Q)
+    [[ "${QUERY_MODE:-ok}" != partial ]] || printf 'demo 1-1\n'
     [[ "${QUERY_MODE:-ok}" == ok ]] || exit 37
-    printf 'demo\n'
+    printf 'demo 1-1\n'
     ;;
   -Si)
     case "${SYNC_MODE:-ok}" in
@@ -47,6 +62,8 @@ case "$1" in
     case "${INFO_MODE:-ok}" in
       fail) printf 'Packager : partial\n'; exit 48 ;;
       missing) printf 'Name : demo\n' ;;
+      warning) printf 'Packager : Fixture Packager\n'; echo 'native read failure' >&2 ;;
+      none) printf 'Packager : None\n' ;;
       *) printf 'Packager : Fixture Packager\n' ;;
     esac
     ;;
@@ -77,7 +94,7 @@ MOCK
     grep -Fq "$invalid_dir" "$tmp/log" || fail 'invalid directory diagnostic omitted path'
   done
 
-  for mode in fail missing; do
+  for mode in fail missing warning none; do
     if INFO_MODE="$mode" QUERY_MODE=ok bash "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1; then
       fail "selection accepted invalid installed metadata: $mode"
     fi
@@ -170,7 +187,7 @@ MOCK
   pacman() {
     case "$1" in
       -Sl) printf 'demo demo 1-1\n' ;;
-      -Qq) printf 'demo\n' ;;
+      -Q) printf 'demo 1-1\n' ;;
       -Qi|-Si) printf 'Packager : Fixture Packager\n' ;;
       *) return 2 ;;
     esac
@@ -212,7 +229,7 @@ MOCK
   pacman() {
     case "$1" in
       -Sl) printf 'test shared 1-1\n' ;;
-      -Qq) printf 'shared\n' ;;
+      -Q) printf 'shared 1-1\n' ;;
       -Qi|-Si) printf 'Packager : Fixture Packager\n' ;;
       *) return 2 ;;
     esac
@@ -257,7 +274,7 @@ MOCK
 #!/usr/bin/env bash
 case "$1" in
   -Sl) printf 'test exclusive 1-1\ntest shared 1-1\n' ;;
-  -Qq) printf '%s\n' "$PACMAN_INSTALLED" ;;
+  -Q) while IFS= read -r name; do printf '%s 1-1\n' "$name"; done <<<"$PACMAN_INSTALLED" ;;
   -Qi|-Si) printf 'Packager : Fixture Packager\n' ;;
   *) exit 2 ;;
 esac

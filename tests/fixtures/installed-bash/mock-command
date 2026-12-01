@@ -38,6 +38,10 @@ if tool == "nvchecker":
             time.sleep(0.02)
     sys.stdout.write(Path("log").read_text())
     exit(int(Path("status").read_text()) if Path("status").exists() else 0)
+if tool == "pacman-conf":
+    assert args == ["DBPath"]
+    print(root / "fixture db")
+    exit(0)
 if tool == "pacman":
     match args:
         case ["-Q"]:
@@ -48,7 +52,7 @@ if tool == "pacman":
         case ["-Sl", "--", "fixture"]:
             sys.stdout.write((root / "sync").read_text())
             exit(int(os.environ.get("SYNC_STATUS", "0")))
-        case ["-Qi", name] | ["-Si", name]:
+        case ["-Qi" | "-Si", name] | ["-Qi" | "-Si", "--", name]:
             if name == os.environ.get("FAIL_INFO"):
                 exit(47)
             print("Packager : Fixture Packager")

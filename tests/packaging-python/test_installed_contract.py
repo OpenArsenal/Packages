@@ -28,7 +28,7 @@ def consumer(tmp_path, monkeypatch):
     sources, bin_dir = root / "recipes", root / "bin"
     sources.mkdir(parents=True)
     bin_dir.mkdir()
-    for tool in ("pacman", "nvchecker", "timeout", "vercmp", "jq"):
+    for tool in ("pacman", "pacman-conf", "nvchecker", "timeout", "vercmp", "jq"):
         (bin_dir / tool).symlink_to(ORACLE / "mock-command")
     monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin")
     monkeypatch.setenv("LC_ALL", "C")
@@ -55,6 +55,15 @@ def recipe(root, directory, base, outputs, lines=None, *, status=0, config=None)
         (path / "log").write_text("\n".join(lines) + "\n")
         (path / "status").write_text(str(status))
     return path
+
+
+def local_descriptor(dbpath, name, version, packager="Fixture Packager"):
+    descriptor = dbpath / "local" / f"{name}-{version}" / "desc"
+    descriptor.parent.mkdir(parents=True, exist_ok=True)
+    descriptor.write_text(
+        f"%NAME%\n{name}\n\n%VERSION%\n{version}\n\n%PACKAGER%\n{packager}\n\n"
+    )
+    return descriptor
 
 
 def event(name, version):
@@ -195,6 +204,21 @@ def test_selection_bash_contract(consumer, case):
         FAIL_INFO="fixture/unique" if case == "race" else "",
     )
     assert calls[0] == ["pacman", ["-Sl", "--", "fixture"], str(consumer)]
+    before = (saved.read_bytes(), saved.stat().st_mode)
+    saved.write_bytes(b"# original\n")
+    saved.chmod(0o640)
+    for name in ("shared", "unique"):
+        local_descriptor(consumer / "fixture db", name, "1-1")
+    corrected, _ = run(
+        "pkg/select-installed",
+        consumer,
+        ROOT,
+        usage_dry_run="true" if case in ("preview", "empty") else "false",
+        SYNC_STATUS="37" if case == "partial" else "0",
+        FAIL_INFO="fixture/unique" if case == "race" else "",
+    )
+    assert corrected == result
+    assert (saved.read_bytes(), saved.stat().st_mode) == before
     match case:
         case "apply" | "empty-apply":
             count = int(case == "apply")
@@ -396,55 +420,153 @@ def test_checker_real_timeout_escalation(consumer, monkeypatch):
     assert b"Killed" in normalized[0]
 
 
-def test_native_lost_descriptor_is_not_a_selection_miss(consumer, monkeypatch):
+@pytest.fixture
+def native_selection(consumer, monkeypatch):
     root = consumer / "host"
-    dbpath = root / "db"
+    dbpath = root / "db with space"
     local = dbpath / "local"
-    (local / "demo-1-1").mkdir(parents=True)
+    local.mkdir(parents=True)
     (local / "ALPM_DB_VERSION").write_text("9\n")
-    # The directory exists but the local descriptor does not. Sync has an
-    # otherwise readable record without Packager, also printed as "None".
     sync = dbpath / "sync"
     sync.mkdir()
-    data = b"%NAME%\ndemo\n\n%VERSION%\n1-1\n\n"
-    with tarfile.open(sync / "fixture.db", "w:gz") as archive:
-        entry = tarfile.TarInfo("demo-1-1/desc")
-        entry.size = len(data)
-        archive.addfile(entry, io.BytesIO(data))
     include = root / "repos.conf"
-    include.write_text("[fixture]\nServer = file:///unused\n")
+    include.write_text(
+        "[earlier]\nServer = file:///unused\n[fixture]\nServer = file:///unused\n"
+    )
     config = root / "pacman.conf"
     config.write_text(
         f"[options]\nRootDir = {root}\nDBPath = {dbpath}\nSigLevel = Never\nInclude = {include}\n"
     )
     monkeypatch.setenv("FIXTURE_PACMAN_CONF", str(config))
-    wrapper = consumer / "bin/pacman"
-    wrapper.unlink()
-    wrapper.write_text(
-        '#!/usr/bin/env bash\nexec /usr/bin/pacman --config "$FIXTURE_PACMAN_CONF" "$@"\n'
-    )
-    wrapper.chmod(0o700)
-
-    conf = ["/usr/bin/pacman-conf", "--config", config]
-    effective_root, effective_db = (
-        subprocess.check_output([*conf, setting], text=True).strip()
-        for setting in ("RootDir", "DBPath")
-    )
-    handle = pyalpm.Handle(effective_root, effective_db)
-    installed = handle.get_localdb().get_pkg("demo")
-    published = handle.register_syncdb("fixture", 0).get_pkg("demo")
-    assert installed is not None and published is not None
-    assert installed.version == published.version == "1-1"
-    assert installed.packager is None and published.packager is None
-
-    # Capture baseline behavior without applying this selection in production.
+    for name in ("pacman", "pacman-conf"):
+        wrapper = consumer / "bin" / name
+        wrapper.unlink()
+        wrapper.write_text(
+            f'#!/usr/bin/env bash\nexec /usr/bin/{name} --config "$FIXTURE_PACMAN_CONF" "$@"\n'
+        )
+        wrapper.chmod(0o700)
     recipe(consumer, "demo", "demo", ("demo",))
+    local_descriptor(dbpath, "other", "2-1")
+    return config, dbpath
+
+
+def sync_fixture(dbpath, name, packager):
+    data = b"%NAME%\ndemo\n\n%VERSION%\n9-1\n\n"
+    if packager is not None:
+        data += f"%PACKAGER%\n{packager}\n\n".encode()
+    with tarfile.open(dbpath / "sync" / f"{name}.db", "w:gz") as archive:
+        entry = tarfile.TarInfo("demo-9-1/desc")
+        entry.size = len(data)
+        archive.addfile(entry, io.BytesIO(data))
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "missing",
+        "empty",
+        "unreadable",
+        "nonregular",
+        "wrong-version",
+        "missing-name",
+        "duplicate",
+        "truncated",
+        "no-packager",
+        "unknown-field",
+    ],
+)
+def test_native_descriptor_failure_preserves_selection(
+    consumer, native_selection, damage
+):
+    config, dbpath = native_selection
+    descriptor = local_descriptor(dbpath, "demo", "1-1")
+    text = descriptor.read_text()
+    sync_fixture(dbpath, "earlier", "Other Repository")
+    sync_fixture(dbpath, "fixture", None if damage == "missing" else "Fixture Packager")
+    match damage:
+        case "missing":
+            descriptor.unlink()
+        case "empty":
+            descriptor.write_bytes(b"")
+        case "unreadable":
+            assert os.geteuid() != 0, "validate permissions without root"
+            descriptor.chmod(0)
+        case "nonregular":
+            descriptor.unlink()
+            descriptor.mkdir()
+        case "wrong-version":
+            descriptor.write_text(text.replace("1-1", "0-1"))
+        case "missing-name":
+            descriptor.write_text(text.removeprefix("%NAME%\ndemo\n\n"))
+        case "duplicate":
+            descriptor.write_text(text + "%PACKAGER%\nFixture Packager\n\n")
+        case "truncated":
+            descriptor.write_text(text + "%ARCH%\n")
+        case "no-packager":
+            descriptor.write_text(text.split("%PACKAGER%")[0])
+        case "unknown-field":
+            descriptor.write_text(text + "%BOGUS%\ninvalid\n\n")
+
     saved = consumer / "saved selection"
-    saved.write_bytes(b"prior\n")
-    result, _ = run("pkg/select-installed", consumer, usage_dry_run="false")
-    assert result == (0, f"Wrote 1 package(s) to {saved}\n".encode(), b"")
-    assert saved.read_bytes() == b"demo\n"
-    assert not (local / "demo-1-1/desc").exists()
+    saved.write_bytes(b"# prior\n")
+    saved.chmod(0o640)
+    if damage in {"missing", "missing-name", "truncated"}:
+        # The old task fell through even with a clean-looking native result.
+        old, _ = run("pkg/select-installed", consumer, usage_dry_run="true")
+        assert old == (0, b"demo\n", b"")
+
+        # The qualified binding cannot distinguish these facts from readable
+        # or complete input without a separate descriptor check.
+        conf = ["/usr/bin/pacman-conf", "--config", config]
+        root, native_dbpath = (
+            subprocess.check_output([*conf, setting], text=True).strip()
+            for setting in ("RootDir", "DBPath")
+        )
+        handle = pyalpm.Handle(root, native_dbpath)
+        installed = handle.get_localdb().get_pkg("demo")
+        sync = handle.register_syncdb("fixture", 0).get_pkg("demo")
+        assert installed is not None and sync is not None
+        assert (installed.name, installed.version) == ("demo", "1-1")
+        assert (
+            installed.packager
+            == sync.packager
+            == (None if damage == "missing" else "Fixture Packager")
+        )
+
+    for preview in ("false", "true"):
+        corrected, _ = run(
+            "pkg/select-installed", consumer, ROOT, usage_dry_run=preview
+        )
+        assert corrected[0] == 1 and corrected[1] == b""
+        assert b"installed package" in corrected[2] and b"demo" in corrected[2]
+        assert saved.read_bytes() == b"# prior\n"
+        assert saved.stat().st_mode & 0o777 == 0o640
+    assert list(consumer.glob("saved selection.*")) == []
+
+
+@pytest.mark.parametrize(
+    ("present", "packager", "expected"),
+    [
+        (False, "Fixture Packager", b"\n"),
+        (True, "Fixture Packager", b"demo\n"),
+        (True, "Other Repository", b"\n"),
+    ],
+)
+def test_native_clean_selection_uses_only_named_sync_repo(
+    consumer,
+    native_selection,
+    present,
+    packager,
+    expected,
+):
+    _, dbpath = native_selection
+    if present:
+        local_descriptor(dbpath, "demo", "2:1-1")
+    sync_fixture(dbpath, "earlier", "Other Repository")
+    sync_fixture(dbpath, "fixture", packager)
+    old, _ = run("pkg/select-installed", consumer, usage_dry_run="true")
+    corrected, _ = run("pkg/select-installed", consumer, ROOT, usage_dry_run="true")
+    assert corrected == old == (0, expected, b"")
 
 
 def test_checker_malformed_unicode_parity(consumer):
@@ -520,6 +642,7 @@ def test_checker_raw_event_text_parity(consumer):
 @pytest.mark.parametrize("error", ["rename", "term"])
 def test_retained_selection_replacement_failure(consumer, error):
     recipe(consumer, "demo", "demo", ("demo",))
+    local_descriptor(consumer / "fixture db", "demo", "1-1")
     (consumer / "installed").write_text("demo 1-1\n")
     (consumer / "sync").write_text("fixture demo 1-1\n")
     saved = consumer / "saved selection"
