@@ -20,7 +20,6 @@ setup() {
 
   source "$root/.mise/lib/pkg/metadata.sh"
   source "$root/.mise/lib/pkg/build.sh"
-  source "$root/.mise/lib/pkg/resolver.sh"
   source "$root/.mise/lib/repo/update.sh"
 
   PKG_PLAN=("$tmp/demo")
@@ -75,7 +74,7 @@ setup() {
 @test "Dependency planner preserves version constraints" {
   (
   source "$root/.mise/lib/spec.sh"
-  source "$root/.mise/lib/pkg/resolver.sh"
+  source "$root/tests/fixtures/bash-planner.sh"
   tmp="$(mktemp -d)"
   trap 'rm -rf -- "$tmp"' EXIT
   REPO_DIR="$tmp/repo"
@@ -159,6 +158,7 @@ MOCK
   mkdir -p "$REPO_DIR" "$tmp/packages"
   source "$root/.mise/lib/repo.sh"
   source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/bash-planner.sh"
 
   recipe() {
     local name="$1" dependency="${2:-}"
@@ -223,6 +223,7 @@ MOCK
   mkdir -p "$REPO_DIR" "$tmp/packages"
   source "$root/.mise/lib/repo.sh"
   source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/bash-planner.sh"
 
   recipe() {
     local name="$1" dependency="${2:-}" provided="${3:-}"
@@ -308,7 +309,7 @@ MOCK
   tmp="$(mktemp -d)"
   trap 'rm -rf -- "$tmp"' EXIT
   export TMPDIR="$tmp" REPO_NAME=test
-  source "$root/.mise/lib/pkg/resolver.sh"
+  source "$root/.mise/lib/pkg/build.sh"
   PKG_PLAN=("$tmp/first" "$tmp/second")
   chroot_calls=0
 
@@ -347,6 +348,7 @@ MOCK
   mkdir -p "$REPO_DIR" "$tmp/packages"
   source "$root/.mise/lib/repo.sh"
   source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/bash-planner.sh"
 
   mkdir -p "$tmp/packages/foo" "$tmp/packages/app"
   touch "$tmp/packages/foo/PKGBUILD" "$tmp/packages/app/PKGBUILD"
@@ -402,6 +404,7 @@ MOCK
     >"$tmp/packages/app/.SRCINFO"
   source "$root/.mise/lib/repo.sh"
   source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/bash-planner.sh"
 
   pkg::metadata_outputs() {
     printf 'app\n'
@@ -548,6 +551,7 @@ MOCK
 
   source "$root/.mise/lib/repo.sh"
   source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/bash-planner.sh"
   repo::index_reset
   REPO_INDEX_DIR="$REPO_DIR"
   REPO_PACKAGE_VERSION[libdemo]='1-1'
@@ -704,6 +708,7 @@ MOCK
 
   source "$root/.mise/lib/repo.sh"
   source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/bash-planner.sh"
   repo::index_reset
   REPO_INDEX_DIR="$REPO_DIR"
   REPO_PACKAGE_VERSION[core]='1-1'
@@ -783,6 +788,7 @@ MOCK
   }
   source "$root/.mise/lib/repo.sh"
   source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/bash-planner.sh"
   pkg::pacman_can_resolve() { return 1; }
   pkg::build_plan() { touch "$tmp/build-started"; }
 
@@ -861,6 +867,7 @@ MOCK
 
   source "$root/.mise/lib/repo.sh"
   source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/bash-planner.sh"
   repo::index_reset
   REPO_INDEX_DIR="$REPO_DIR"
   REPO_PACKAGE_VERSION[libdemo]='1-1'
@@ -912,6 +919,8 @@ MOCK
   export PACKAGES_FILE="$tmp/selected" REPO_DIR="$tmp/repo"
   export REPO_DB="$REPO_DIR/test.db" CHROOT_DIR="$tmp/chroot"
   export TEST_TMP="$tmp" PATH="$tmp/bin:$PATH"
+  local toolkit="$tmp/toolkit"
+  bats_task_toolkit "$toolkit"
   touch "$PACKAGES_DIR/demo/PKGBUILD"
   printf 'pkgbase = demo\n\tpkgver = 1\n\tpkgrel = 1\npkgname = demo\n' \
     >"$PACKAGES_DIR/demo/.SRCINFO"
@@ -955,18 +964,18 @@ MOCK
   chmod +x "$tmp/bin/"*
 
   : >"$PACKAGES_FILE"
-  if bash "$root/.mise/tasks/pkg/build-selected" >"$tmp/log" 2>&1; then
+  if bash "$toolkit/.mise/tasks/pkg/build-selected" >"$tmp/log" 2>&1; then
     fail 'empty selection was accepted'
   fi
   [[ ! -e "$tmp/setup-calls" ]] || fail 'empty selection invoked setup'
 
   printf 'missing-recipe\n' >"$PACKAGES_FILE"
-  if bash "$root/.mise/tasks/pkg/build-selected" >"$tmp/log" 2>&1; then
+  if bash "$toolkit/.mise/tasks/pkg/build-selected" >"$tmp/log" 2>&1; then
     fail 'invalid selection was accepted'
   fi
   [[ ! -e "$tmp/setup-calls" ]] || fail 'invalid selected recipe invoked setup'
 
-  if usage_package=missing-recipe bash "$root/.mise/tasks/pkg/build" >"$tmp/log" 2>&1; then
+  if usage_package=missing-recipe bash "$toolkit/.mise/tasks/pkg/build" >"$tmp/log" 2>&1; then
     fail 'invalid single package was accepted'
   fi
   [[ ! -e "$tmp/setup-calls" ]] || fail 'invalid single package invoked setup'
@@ -975,16 +984,16 @@ MOCK
   # install repositories or provision a chroot.
   printf 'demo\n' >"$PACKAGES_FILE"
   touch "$REPO_DB"
-  bash "$root/.mise/tasks/pkg/build-selected" >"$tmp/log" 2>&1 ||
+  bash "$toolkit/.mise/tasks/pkg/build-selected" >"$tmp/log" 2>&1 ||
     fail "no-work selected build failed: $(cat "$tmp/log")"
-  usage_package=demo bash "$root/.mise/tasks/pkg/build" >"$tmp/log" 2>&1 ||
+  usage_package=demo bash "$toolkit/.mise/tasks/pkg/build" >"$tmp/log" 2>&1 ||
     fail "no-work single build failed: $(cat "$tmp/log")"
   [[ ! -e "$tmp/setup-calls" ]] || fail 'up-to-date packages still triggered setup'
   grep -Fq 'No packages need building.' "$tmp/log" ||
     fail 'no-work build did not report that setup was skipped'
 
   for mode in fail malformed; do
-    if VERCMP_MODE="$mode" usage_package=demo bash "$root/.mise/tasks/pkg/build" >"$tmp/log" 2>&1; then
+    if VERCMP_MODE="$mode" usage_package=demo bash "$toolkit/.mise/tasks/pkg/build" >"$tmp/log" 2>&1; then
       fail "build accepted $mode version comparison"
     fi
     [[ ! -e "$tmp/setup-calls" ]] || fail "$mode comparison reached privileged setup"
@@ -995,7 +1004,7 @@ MOCK
   # chroot mock deliberately fails, so no build or publication can begin.
   rm -f "$REPO_DB"
   for task in build build-selected; do
-    local -a args=(env usage_package=demo bash "$root/.mise/tasks/pkg/$task")
+    local -a args=(env usage_package=demo bash "$toolkit/.mise/tasks/pkg/$task")
     rm -f "$tmp/setup-calls"
     if REPO_CREATE_STATUS=46 "${args[@]}" >"$tmp/log" 2>&1; then
       fail "pkg:$task ignored repository setup failure"
@@ -1035,6 +1044,7 @@ MOCK
 
   source "$root/.mise/lib/repo.sh"
   source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/bash-planner.sh"
 
   vercmp() {
     local a="${1%%-*}" b="${2%%-*}"

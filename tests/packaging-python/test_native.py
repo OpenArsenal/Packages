@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 2 contributors
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 3 contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import io
@@ -110,13 +111,23 @@ def test_independent_consumer_uses_toolkit_venv(tmp_path: Path) -> None:
     config.write_text(
         "[settings.task]\nrun_auto_install = false\n"
         f'[task_config]\nincludes = ["{ROOT}/.mise/tasks"]\n'
-        '[vars]\npackaging_state_lock = "phase2-consumer"\n'
+        '[vars]\npackaging_state_lock = "phase3-consumer"\n'
+        f'[env]\nPACKAGES_DIR = "{invocation.parent}"\n'
+        f'PACKAGES_FILE = "{consumer / "requested"}"\n'
+        f'REPO_DIR = "{consumer / "archives"}"\n'
+        f'REPO_DB = "{consumer / "missing.db"}"\n'
     )
+    (invocation / "PKGBUILD").touch()
+    (invocation / ".SRCINFO").write_text(
+        "pkgbase = demo\npkgver = 1\npkgrel = 1\npkgname = demo\n"
+    )
+    (consumer / "requested").write_text("demo\n")
     env = dict(
         os.environ,
         VIRTUAL_ENV=str(venv),
         UV_PROJECT_ENVIRONMENT=str(venv),
         PYTHONPATH=str(consumer),
+        PATH=f"{venv / 'bin'}:{os.environ['PATH']}",
         MISE_STATE_DIR=str(tmp_path / "mise-state"),
         MISE_CACHE_DIR=str(tmp_path / "mise-cache"),
         MISE_CONFIG_DIR=str(tmp_path / "mise-config"),
@@ -127,6 +138,9 @@ def test_independent_consumer_uses_toolkit_venv(tmp_path: Path) -> None:
     output = command("mise", "run", "doctor", "--python", cwd=invocation, env=env)
     assert str(ROOT / ".venv") in output
     assert str(venv) not in output
+    for arguments in ((), (".",)):
+        output = command("mise", "run", "pkg:plan", *arguments, cwd=invocation, env=env)
+        assert output == f"demo\t{invocation}"
     assert snapshot(consumer) == before
 
 

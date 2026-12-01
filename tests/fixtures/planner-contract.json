@@ -1,0 +1,58 @@
+[
+  {
+    "case": "dependency promotion invalidates published skip",
+    "recipes": {"app": ["depends = foo<2"], "foo": []},
+    "published": ["foo\t3-1"],
+    "selected": ["foo", "app"],
+    "stdout": "foo\t{root}/foo\napp\t{root}/app\n",
+    "stderr": "", "status": 0
+  },
+  {
+    "case": "forced alias beats published and host",
+    "recipes": {"app": ["depends = api>=1"], "provider one": ["provides = api=1"]},
+    "published": ["old-api\t1-1\tapi=1"],
+    "host": ["api>=1"],
+    "selected": ["app", "provider one"], "force": true,
+    "stdout": "provider one\t{root}/provider one\napp\t{root}/app\n",
+    "stderr": "", "status": 0
+  },
+  {
+    "case": "forward sweep admits later independent work before revisiting blocked row",
+    "recipes": {"app": ["depends = core"], "independent": [], "core": ["pkgver = 2"], "later": []},
+    "published": ["core\t1-1"],
+    "selected": ["app", "independent", "core", "later"],
+    "stdout": "independent\t{root}/independent\ncore\t{root}/core\nlater\t{root}/later\napp\t{root}/app\n",
+    "stderr": "", "status": 0
+  },
+  {
+    "case": "retired published owner cannot satisfy alias",
+    "recipes": {"app": ["depends = api<2"], "provider": ["pkgver = 2", "provides = api=2"]},
+    "published": ["provider\t1-1\tapi=1"],
+    "selected": ["app", "provider"],
+    "stdout": "",
+    "stderr": "error: planned replacement removes the published provider for 'api<2' required by app\n",
+    "status": 1
+  },
+  {
+    "case": "cycle in initial traversal",
+    "recipes": {"alpha": ["depends = beta"], "beta": ["depends = alpha"]},
+    "selected": ["alpha"],
+    "stdout": "", "stderr": "error: dependency cycle detected at package: alpha\n", "status": 1
+  },
+  {
+    "case": "successful empty plan",
+    "recipes": {"app": []}, "published": ["app\t1-1"], "selected": ["app"],
+    "stdout": "", "stderr": "", "status": 0
+  },
+  {
+    "case": "missing native lookup allows local fallback",
+    "recipes": {"app": ["depends = foo"], "foo": []}, "selected": ["app"],
+    "stdout": "foo\t{root}/foo\napp\t{root}/app\n",
+    "stderr": "", "status": 0
+  },
+  {
+    "case": "forced recipe with missing output baseline gap",
+    "recipes": {"app": ["!pkgname"]}, "selected": ["app"], "force": true,
+    "stdout": "app\t{root}/app\n", "stderr": "", "status": 0
+  }
+]

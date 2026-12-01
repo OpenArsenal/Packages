@@ -7,4 +7,4 @@ task::bootstrap
 python::require >/dev/null
 python::dev_tool ruff
 cd -- "$python_root"
-exec "$python_venv/bin/ruff" check --no-cache --config pyproject.toml .mise/scripts/python-ready.py tests/packaging-python
+exec "$python_venv/bin/ruff" check --no-cache --config pyproject.toml .mise/scripts/python-ready.py .mise/scripts/planner_*.py tests/packaging-python

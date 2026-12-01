@@ -13,4 +13,4 @@ source "$task_lib_dir/pkg.sh"
 task::bootstrap
 task::require_env PACKAGES_DIR REPO_DIR REPO_DB CHROOT_DIR
 
-pkg::plan_and_build "$PACKAGES_DIR" "${usage_force:-false}" "${usage_package:-$PWD}"
+pkg::plan_and_build "${usage_force:-false}" "${usage_package:-$PWD}"

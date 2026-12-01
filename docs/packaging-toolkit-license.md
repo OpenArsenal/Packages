@@ -1,11 +1,15 @@
 # License scope for the native Python toolkit
 
-The new pyalpm-linked readiness probe at `.mise/scripts/python-ready.py`
-and its linked native tests under `tests/packaging-python/` are released
-under `GPL-3.0-or-later`. Both files carry the SPDX license identifier and
-the Phase 2 contributors’ copyright notice. They are the only files that
-import pyalpm. The shell tasks invoke the probe as a separate command and
-use its text output and exit status. They do not load the binding.
+The pyalpm-linked readiness probe at `.mise/scripts/python-ready.py`,
+the combined Phase 3 planner (`.mise/scripts/planner_cli.py` and
+`.mise/scripts/planner_core.py`), and their applicable Python tests and
+test harness under `tests/packaging-python/` use `GPL-3.0-or-later`.
+`tests/fixtures/planner-contract.json` is covered as planner test data.
+The covered Python files carry the SPDX license identifier and the
+applicable Phase 2 or Phase 3 contributors’ copyright notice. The shell
+tasks invoke the readiness probe and Phase 3 planner as separate processes
+and do not load the binding. The frozen Bash test oracle retains the
+original Bash code's licensing.
 The full license text is in [LICENSES/GPL-3.0-or-later.txt](../LICENSES/GPL-3.0-or-later.txt).
 
 This is not a repository-wide license. It does not change the license of

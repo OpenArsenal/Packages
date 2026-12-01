@@ -235,6 +235,255 @@ Requalify the Python and libalpm combination if either changes before
 cutover. Do not add a second native binding strategy, automatically fall
 back, or extract a toolkit repository during this phase.
 
+### Phase 3 handoff — functional Python planner
+
+`pkg:plan`, `pkg:build`, and `pkg:build-selected` use the same functional
+Python planner. Flags, consumer and invocation roots, Bash provisioning,
+publication and refresh, and the mise lock scope are unchanged. The Bash
+planner is a frozen test oracle, not a runtime fallback. The tasks use
+the toolkit's explicitly provisioned environment and fail if it is not
+ready. They never provision Python or regenerate `uv.lock`.
+
+- [`planner_core.py`](../.mise/scripts/planner_core.py) normalizes recipe-wide
+  `.SRCINFO` fields into frozen records and builds provider indexes with
+  Toolz `pipe`, curried `groupby` and `valmap`, and stable `unique`. It takes
+  published facts and an explicit comparator. The initial traversal keeps
+  original provider edges, then reconciles output replacements and scans
+  forward repeatedly in the same order as Bash. No filesystem, live ALPM
+  objects, or subprocesses enter the core.
+- [`planner_cli.py`](../.mise/scripts/planner_cli.py) reads recipes and
+  published archive records, uses `pyalpm.vercmp`, and consults native
+  availability only when needed. `pacman-conf` supplies effective host
+  settings and repository order. The binding sees private copies of cached
+  sync and local metadata. A name found only in the installed DB is not an
+  extra satisfaction tier. Published archives still use the checked
+  `bsdtar` reader. Chroot configuration is not an input to host lookup.
+- The planner rejects a scheduled recipe without valid real outputs,
+  including when forced. It also distinguishes an unusable native
+  snapshot from a genuine lookup miss. The former never permits a local
+  fallback or an incomplete plan. Eight frozen Bash cases replay against
+  the Python CLI. Seven match status, preview bytes, and diagnostics
+  exactly. The eighth differs intentionally for a forced recipe without
+  outputs. The producer encodes an ordered NUL-framed path list and an
+  empty completion record. The Bash reader checks producer exit status,
+  requires one final completion record, and rejects invalid paths,
+  duplicates, missing markers, truncated records, and trailing data.
+  An invalid frame never reaches provisioning or publication.
+
+Arch and CachyOS fixture runs use distro CPython 3.14.10, libalpm 16.0.1,
+pinned pyalpm source `538375f2d265830fda17d64f511aec0c12602376`, and the
+unchanged `uv.lock` with uv 0.13.10. The full 36-test Python suite and Ruff
+checks passed on each, including the fixture that exposes the cutover gap.
+The Arch suite ran offline as an unprivileged user in the pinned Phase 2
+image. The loaded libalpm and its hash differed by distro (`1c4f35ba` on
+Arch, `bdcf1b5e` on CachyOS). Fixtures cover native `vercmp`, cached
+metadata, provider order, architecture, damaged archives, and valid versus
+tampered file-backed signatures. The candidate uses transaction-free
+`pacman --sync --list` for active signatures, on private copies and with
+key imports declined. This distinguishes a valid empty DB from one rejected
+by libalpm, which both look empty through pyalpm's `pkgcache`. The candidate
+does not refresh a database or open a transaction.
+
+#### Native trust follow-up
+
+The original keyboxd failure was a missing public certificate database.
+Pacman gives the effective `GPGDir` from `pacman-conf` to GPGME, which runs
+GnuPG. When `common.conf` selects keyboxd, GnuPG reads public certificates
+from `public-keys.d/pubring.db`, not `pubring.gpg` or `pubring.kbx`. Ownertrust
+is still in `trustdb.gpg`. Copying just the traditional files dropped the
+public certificates, including revocations and certifications, while
+leaving ownertrust entries intact. See [GnuPG's keyboxd notes](https://github.com/gpg/gnupg/blob/gnupg-2.4.9/README)
+and the [libalpm GPGME setup](https://github.com/CachyOS/pacman/blob/master/lib/libalpm/signing.c).
+
+The candidate now preserves the standard GnuPG backend and supported
+trust settings. It uses the [SQLite Online Backup API](https://www.sqlite.org/backup.html)
+through the stock `sqlite3` CLI for `pubring.db`. SQLite takes a consistent
+snapshot, including committed WAL data, while `setpriv` Landlock rules
+deny source writes, even to SQLite sidecars. The backup is not a raw
+directory copy. Flat public keyring files, ownertrust, and qualified GnuPG
+configuration must remain stable during capture. Private keys are never
+copied. The stream of trust decisions still comes from native pacman,
+libalpm, GPGME, and GnuPG. No signing key is automatically fetched or
+imported. A present optional signature must verify, and a genuinely
+absent optional signature does not require a trust store. `sqlite3` and
+Landlock-capable `setpriv` are existing distro tools used only if the
+snapshot includes a keyboxd database. No uv dependency was added.
+
+The GnuPG home is short and private so keyboxd can open its Unix socket
+even on Arch without a per-user runtime directory and with nested
+`TMPDIR`. Temporary homes and their sockets are cleaned up. The disposable
+fixture matrix compares both storage backends with native transaction-free
+pacman using the same signed archives. It covers trusted, unknown,
+untrusted, revoked and expired certificates, tampered archives, required
+and optional missing signatures, inherited and per-repository trust
+settings, a custom `GPGDir`, unreadable or missing trust, and concurrent
+WAL writes. Tests verify source database, trust and configuration bytes
+remain unchanged, that private signing material is not copied, and that
+temporary directories are removed. The 59-test Python suite passed on
+both Arch and CachyOS with GnuPG 2.4.9, SQLite 3.54.1, and util-linux
+2.42.4. The pinned Arch run was offline and unprivileged. The lock hash
+did not change. The external-layout fixture records a deliberate
+fail-closed disagreement, not a pass at the production parity gate.
+
+GnuPG 2.4.9's [keyboxd SQLite backend](https://github.com/gpg/gnupg/blob/gnupg-2.4.9/kbx/backend-sqlite.c)
+does not implement read-only mode. A native public export with
+`--no-autostart` failed against a stopped daemon. Allowing startup would
+let it create locks and open the live database read-write. Exporting
+public keys and ownertrust in separate passes also does not give a
+coherent snapshot of changed trust, or preserve all policy settings on
+its own. A direct native list with the source store write-protected was
+not qualified for a stopped keyboxd. GnuPG also tried to create a lock
+beside the external keyring during a guarded read. The kernel denied that
+write, and the command failed. Disabling keyring locks is not a safe
+substitute when writers can run concurrently. No fallback was added.
+
+**Approved trust-layout deviation.** Native pacman verifies a signed cache whose
+`gpg.conf` uses `no-default-keyring` and a separately configured `keyring`.
+The candidate deliberately returns an inspection error for that same
+valid fixture. External trust paths, active TOFU, and version-specific
+GnuPG configuration are not covered by this snapshot. Do not drop such
+settings, copy arbitrary files into the private home, or lower signature
+policy to get a pass. The approved initial-release contract supports
+the standard layouts below, not every native GnuPG configuration.
+
+#### External keyring complexity checkpoint
+
+The external-keyring investigation stopped without an automatic replica.
+The initial release supports standard traditional and keyboxd stores at
+the effective `GPGDir`, including a custom directory path. It explicitly
+rejects alternate trust file layouts when they are needed for native
+signature inspection. A `trustdb-name` directive is reported as
+unsupported even when the default `trustdb.gpg` does not exist.
+
+| Layout | Native fixture | Candidate |
+| --- | --- | --- |
+| Traditional default and standard keyboxd, also at a custom `GPGDir` | Accepted | Supported |
+| Dormant TOFU with established non-TOFU model | Accepted | Supported |
+| Active, conflicting, or unqualified stored TOFU | Native-dependent | Inspection error |
+| Absolute keyring, primary keyring, ordered multiple keyrings | Accepted | Inspection error |
+| Bare `GPGDir`-relative keyring and slash-bearing invocation-relative keyring | Accepted | Inspection error |
+| Absolute or `GPGDir`-relative `trustdb-name`, symlinked keyring or trust DB | Accepted | Inspection error |
+| keyboxd with an unused legacy keyring directive naming a missing file | Accepted | Inspection error |
+
+Native transaction-free `pacman --sync --list` and the private candidate
+were compared on disposable Arch and CachyOS fixtures. A manually prepared
+public-only replica with the fixture's exact paths and ring order verified
+the same cached archives. This showed the minimum data needed for those
+known layouts, not a reliable way to discover it automatically. Bare and
+slash-bearing relative names are not interchangeable. GnuPG also ignores
+legacy keyring directives in keyboxd mode, so inferring required files
+from those directives without checking the native mode can reject a valid
+store. See the [GnuPG configuration options](https://gnupg.org/documentation/manuals/gnupg/GPG-Configuration-Options.html).
+
+Two shortcuts failed on both distros:
+
+- Guarded native verification against the configured source files worked
+  after native verification had warmed the trust cache. Under the same
+  read-only guard, the cold, still-valid fixtures failed. A stopped
+  keyboxd also could not initialize its source store under the guard.
+  Verification cannot depend on whether another process previously
+  wrote trust state. Source bytes stayed unchanged during the guarded reads.
+- Reversing two rings holding the current and revoked copies of one
+  certificate reversed the native decision. Merging them rejected the
+  same valid signature that the original current-first layout accepted.
+  A union of exported keys is not an equivalent verification input.
+  Additionally, GnuPG `--show-keys` read exported OpenPGP packets but did
+  not read a native `.kbx` keybox in the format probe. A raw copy of
+  arbitrary configured paths cannot be called a public-only snapshot.
+
+Automatic support would need to reproduce GnuPG configuration and path
+resolution, preserve ring order and format, identify public-only inputs,
+and obtain a coherent generation of all certificates and trust files
+under concurrent changes. Per-file stamps reject observed replacements,
+but they do not make an arbitrary multi-file configuration atomic. The
+imperative adapter already owns private repository copies, signature
+checks, keyboxd backup, and cleanup. It should not also own a general
+GnuPG relocation engine. Regressions record native ring-order behavior and
+verify source-file preservation and fail-closed handling of an observed
+flat-file replacement during capture. All 70 Python tests passed on both
+distros, including the regressions that record remaining disagreements.
+Ruff and mise task validation passed at that checkpoint without changing
+production routing.
+
+The simpler native alternative is a coherent public-only replica supplied
+by the trust-store owner. Pacman and GnuPG can verify against that replica
+with their original policy and ordering, using normal locking on the
+replica. That contract is deferred. The explicit initial-release scope
+excludes native-valid alternate files until a supported layout is
+available. The toolkit does not alter trust configuration or route failed
+inspections to Bash. No new trust service or verifier was introduced.
+
+#### Dormant TOFU compatibility
+
+The prior presence-only check rejected OpenArsenal's valid standard
+traditional layout. GnuPG 2.4.9 saves PGP rather than TOFU in trust
+databases it writes, but `auto` still reads the stored model identifier.
+For a home with a dormant `tofu.db`, qualified home options must select
+one non-TOFU model and system GnuPG overrides must be absent. For implicit
+or explicit `auto`, GnuPG must report an unambiguous Classic or PGP `tru`
+record from the exact copied `trustdb.gpg`. The probe has no keyring and
+must leave that trust record unchanged. It is advisory only and never
+sets the trust model used by native pacman. Active, conflicting, and
+unqualified stored TOFU still fail closed. No TOFU state is copied.
+
+On Arch and CachyOS, 126 tests passed, including native parity for
+traditional and keyboxd fixtures with cold and warm trust caches,
+inactive TOFU under PGP, explicit auto and the default model, and trusted,
+invalid, untrusted, expired, and revoked signatures. The read-only host
+preflight checked `/etc/pacman.d/gnupg` using a private copy of the public
+trust inputs. Its native record was `tru::1` (PGP), no `tofu.db` was copied,
+and source metadata and effective pacman policies stayed unchanged.
+
+Both ty 0.0.115 and Pyright 1.1.414 accepted the actual core and identified
+a wrong comparator return type in a disposable probe. Neither demonstrated
+enough additional value to require it. ty is the simpler candidate to
+revisit. Neither is in the lockfile. Ruff covers the probe and candidate
+modules. The production plan task is exercised from an independent
+consumer with its own Python environment and a separate invocation
+directory. Guarded Bash tests check the complete build frame, exact
+setup order and statuses, publication, and overlapping and disjoint
+resource locking. Native tests cover a valid handoff, missing or stale
+environments, and unsupported trust that cannot reach setup.
+
+Compared with Phase 2, the two Python modules add 971 lines. In the
+production planner paths (those modules, the `pkg` libraries and task
+entrypoints), there are 1,190 additions and 713 deletions, for a net
+increase of 477 lines. Bash alone is down 494 lines in that scope. The
+obsolete resolver was removed from production. Bash retains the
+executor, chroot and repository operations, and catalog/version helpers
+still used by `pkg:update`. No process count or runtime improvement is
+claimed. To roll back routing, revert the signed cutover commit. No
+system packages, published DBs, or
+chroots were changed. The combined planner and applicable tests use the
+[scoped GPL license](packaging-toolkit-license.md). Confirm Phase 3
+contributor rights before any public distribution.
+
+#### Final cutover validation
+
+The production cutover at `7f241b59` passed 130 Python tests on each of
+disposable Arch and CachyOS with the same unchanged `uv.lock`. That suite
+includes the frozen Bash reference, Hypothesis ordering checks, real
+planner invocations, and traditional and keyboxd signature parity against
+transaction-free native pacman. Active or ambiguous TOFU and unsupported
+trust layouts failed before setup. Ruff lint and format checks passed on
+both distributions.
+
+A guarded clean checkout of the cutover commit passed all 72 shared Bats
+cases, 16 package Bats regressions, and eight package contract unit tests.
+The contract scan checked 153 recipes, 166 local source checksums, 22
+install hook references, and 33 launchers. Root and package-scoped mise
+validation, ShellCheck, Bash syntax, actionlint, and `git diff --check`
+also passed. The checkout stayed clean without creating a virtual
+environment or calling any guarded system or provisioning command.
+This is local validation. No branch or CI run was published.
+
+### Phase 4 prerequisites
+
+Keep the Phase 3 consumer contract, scoped license, and lock guarantees
+as the baseline. Establish parity for installed and metadata consumers
+independently before migrating them. Phase 4 requires separate approval
+and has not started.
+
 ## Architectural decisions
 
 - **Functional Core, Imperative Shell.** Keep package facts, policy inputs, decisions, and errors explicit. Use typed functions with deterministic outputs and immutable values where practical. The imperative shell owns the CLI, filesystem, subprocesses, network, package database reads, logging, and exit status. Pass snapshots into the core. Inject an explicit version comparator when the core needs one so tests can supply their own; the Arch adapter uses `pyalpm.vercmp`. Avoid global mutable state, inheritance, and unnecessary objects or frameworks.

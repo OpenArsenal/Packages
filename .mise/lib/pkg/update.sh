@@ -60,8 +60,8 @@ pkg::update_exact_deps_available() {
       (( rc == 1 )) || return 2
     fi
 
-    # Use the same sync-repository resolver as the build planner. Do not
-    # refresh databases or install packages during update preflight.
+    # Keep the update preflight's existing target check. This is not the
+    # build planner. Do not refresh databases or install packages here.
     if pkg::pacman_can_resolve "$raw"; then
       continue
     fi

@@ -25,5 +25,4 @@ fi
   exit 1
 }
 
-pkg::plan_selected "$PACKAGES_DIR" "${usage_force:-false}" "${requested[@]}"
-pkg::print_plan
+pkg::planner preview "${usage_force:-false}" "${requested[@]}"
