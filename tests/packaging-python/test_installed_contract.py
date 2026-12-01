@@ -70,10 +70,14 @@ def event(name, version):
     return json.dumps({"event": "updated", "name": name, "version": version})
 
 
+def command(path):
+    return ["bash", path] if b"bash" in path.read_bytes().splitlines()[0] else [path]
+
+
 def run(task, root, checkout=ORACLE, *, script=None, **env):
     (root / "trace").unlink(missing_ok=True)
     proc = subprocess.run(
-        ["bash", script or checkout / ".mise/tasks" / task],
+        command(script or checkout / ".mise/tasks" / task),
         cwd=root,
         env={**os.environ, **env},
         capture_output=True,
@@ -329,7 +333,7 @@ def test_checker_signal_and_tty_parity(consumer, monkeypatch, sig, group):
         (consumer / "release").unlink(missing_ok=True)
         master, slave = pty.openpty()
         with subprocess.Popen(
-            ["bash", script],
+            command(script),
             cwd=consumer,
             stdout=subprocess.PIPE,
             stderr=slave,
@@ -370,7 +374,7 @@ def test_checker_real_timeout_escalation(consumer, monkeypatch):
     start = time.monotonic()
     procs = [
         subprocess.Popen(
-            ["bash", script],
+            command(script),
             cwd=root,
             start_new_session=True,
             env={
@@ -593,7 +597,7 @@ def test_checker_ignores_consumer_python_and_will_not_provision(
     toolkit = consumer / "toolkit"
     script = toolkit / ".mise/tasks/check-installed"
     script.parent.mkdir(parents=True)
-    shutil.copyfile(ROOT / ".mise/tasks/check-installed", script)
+    shutil.copy2(ROOT / ".mise/tasks/check-installed", script)
     (toolkit / ".mise/lib").mkdir()
     for name in ("python-env.sh", "packaging_env.py"):
         shutil.copyfile(ROOT / ".mise/lib" / name, toolkit / ".mise/lib" / name)

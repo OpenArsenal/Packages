@@ -1,15 +1,20 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 4 contributors
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5B contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Interpret one nvchecker run and format the read-only installed report."""
 
+import glob
 import json
+import locale
 import os
 import re
+import signal
+import subprocess
 import sys
+import tempfile
 import tomllib
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
-from itertools import batched
 from pathlib import Path
 
 FULL_HASH = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", re.IGNORECASE | re.ASCII)
@@ -205,55 +210,147 @@ def stateless_config(source: Path, destination: Path) -> bool:
     return True
 
 
-def main(mode: str, *args: str) -> int:
-    token = os.environ.get("GITHUB_TOKEN", "")
-    if mode == "keyfile":
-        value = json.dumps(token, ensure_ascii=False).replace("\x7f", r"\u007f")
-        print(f'[keys]\n"github.com" = {value}')
-    elif mode == "stateless":
-        try:
-            return int(not stateless_config(Path(args[0]), Path(args[1])))
-        except OSError, ValueError:
-            return 1
-    elif mode == "recipe":
-        import pyalpm
+def fields(data: bytes, count: int):
+    # Bash read -r splits horizontal IFS whitespace and gives the remainder
+    # to the last field. It ignores an unterminated final .SRCINFO line.
+    for line in data.replace(b"\0", b"").split(b"\n")[:-1]:
+        values = re.split(rb"[ \t]+", line.strip(b" \t"), maxsplit=count - 1)
+        yield [os.fsdecode(value) for value in values] + [""] * (count - len(values))
 
-        task, line, path, result, base, *packages = args
-        log = Path(path).read_bytes().decode("utf-8", "replace")
-        rows, ignored_nulls = recipe_rows(
-            log,
-            int(result),
-            base,
-            tuple(batched(packages, 2, strict=True)),
-            token,
-            pyalpm.vercmp,
-        )
-        for _ in range(ignored_nulls):
-            print(
-                f"{task}: line {line}: warning: command substitution: ignored null byte in input",
-                file=sys.stderr,
-            )
-        for row in rows:
-            print(row.status, row.name, row.detail, sep="\0", end="\0")
-    elif mode == "report":
-        path, strict = args
-        fields = Path(path).read_bytes().decode("utf-8", "surrogateescape").split("\0")
-        if fields.pop() != "":
-            raise ValueError("incomplete report rows")
-        output, status = report(
-            (Row(*record) for record in batched(fields, 3, strict=True)),
-            strict == "true",
-            token,
-        )
-        sys.stdout.buffer.write(output.encode("utf-8", "surrogateescape"))
-        return status
-    else:
-        raise ValueError("unknown installed checker mode")
-    return 0
+
+def run(source: Path, task: str) -> int:
+    import pyalpm
+
+    query = subprocess.run(["pacman", "-Q"], stdout=subprocess.PIPE, check=False)
+    if query.returncode:
+        return 1
+    installed = {
+        name: version for name, version in fields(query.stdout + b"\n", 2) if name
+    }
+    token = os.environ.get("GITHUB_TOKEN", "")
+    tty = sys.stderr.isatty()
+    clear = "\r\033[2K" if tty else ""
+    rows = []
+    active = False
+    pending = 0
+
+    def interrupt(number, _frame):
+        nonlocal pending
+        if active:
+            pending = number
+        else:
+            raise SystemExit(128 + number)
+
+    os.umask(0o077)
+    locale.setlocale(locale.LC_COLLATE, "")
+    with tempfile.TemporaryDirectory() as work:
+        signal.signal(signal.SIGTERM, interrupt)
+        signal.signal(signal.SIGINT, interrupt)
+        try:
+            auth = []
+            if token:
+                key = Path(work, "keys.toml")
+                value = json.dumps(token, ensure_ascii=False).replace("\x7f", r"\u007f")
+                key.write_text(f'[keys]\n"github.com" = {value}\n')
+                auth = ["--keyfile", str(key)]
+            config = Path(work, "config.toml")
+            for name in sorted(
+                glob.iglob("*/.SRCINFO", root_dir=source), key=locale.strxfrm
+            ):
+                metadata = source / name
+                base = ""
+                packages = []
+                for k, _, v in fields(metadata.read_bytes(), 3):
+                    if k == "pkgbase":
+                        base = v
+                    elif k == "pkgname" and v in installed:
+                        packages.append((v, installed[v]))
+                if not packages:
+                    continue
+                directory = metadata.parent
+                original = directory / ".nvchecker.toml"
+                if not original.is_file():
+                    original = directory / "nvchecker.toml"
+                if not original.is_file():
+                    rows.extend(
+                        Row("skipped", p, "no nvchecker config") for p, _ in packages
+                    )
+                    continue
+                try:
+                    valid = stateless_config(original, config)
+                except OSError, ValueError:
+                    valid = False
+                if not valid:
+                    rows.extend(
+                        Row("warning", p, "unable to make nvchecker config read-only")
+                        for p, _ in packages
+                    )
+                    continue
+                if tty:
+                    print(
+                        f"{clear}Checking {packages[0][0]}…",
+                        end="",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                active = True
+                try:
+                    with tempfile.TemporaryFile(dir=work) as log:
+                        with subprocess.Popen(
+                            [
+                                "timeout",
+                                "--kill-after=1s",
+                                "30s",
+                                "nvchecker",
+                                "--logger",
+                                "json",
+                                "--failures",
+                                "--tries",
+                                "1",
+                                *auth,
+                                "-c",
+                                config,
+                            ],
+                            cwd=directory,
+                            stdout=log,
+                            stderr=subprocess.STDOUT,
+                        ) as child:
+                            status = child.wait()
+                        log.seek(0)
+                        text = log.read().decode("utf-8", "replace")
+                finally:
+                    active = False
+                if pending:
+                    raise SystemExit(128 + pending)
+                if status == -signal.SIGKILL:
+                    print(
+                        f'{task}: line 1: {child.pid} Killed                     ( cd -- "$directory" && timeout --kill-after=1s 30s nvchecker --logger json --failures --tries 1 "${{auth[@]}}" -c "$work/config.toml" ) > "$work/log" 2>&1',
+                        file=sys.stderr,
+                    )
+                print(clear, end="", file=sys.stderr, flush=True)
+                result, ignored = recipe_rows(
+                    text,
+                    status if status >= 0 else 128 - status,
+                    base,
+                    tuple(packages),
+                    token,
+                    pyalpm.vercmp,
+                )
+                rows.extend(result)
+                for _ in range(ignored):
+                    print(
+                        f"{task}: line 1: warning: command substitution: ignored null byte in input",
+                        file=sys.stderr,
+                    )
+            output, code = report(rows, os.environ.get("usage_strict") == "true", token)
+            sys.stdout.buffer.write(os.fsencode(output))
+            return code
+        finally:
+            print(clear, end="", file=sys.stderr, flush=True)
 
 
 if __name__ == "__main__":
     try:
-        sys.exit(main(*sys.argv[1:]))
-    except KeyboardInterrupt:
-        sys.exit(130)
+        sys.exit(run(Path(sys.argv[1]), sys.argv[2]))
+    except OSError as error:
+        sys.exit(str(error))
