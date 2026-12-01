@@ -28,6 +28,7 @@ class Target:
 
 def discover(root, path):
     targets = []
+    errors = []
     with os.scandir(root) as recipes:
         for recipe in recipes:
             location = os.path.join(path, recipe.name)
@@ -39,16 +40,23 @@ def discover(root, path):
                     os.scandir(parent) as entries,
                 ):
                     for entry in entries:
-                        if entry.name != "logs":
-                            continue
-                        location = os.path.join(location, entry.name)
-                        logs = entry.stat(follow_symlinks=False)
-                        if stat.S_ISDIR(logs.st_mode):
-                            targets.append(Target(recipe.name, os.fstat(parent), logs))
+                        try:
+                            if not entry.is_dir(follow_symlinks=False):
+                                continue
+                            # find inspects directories at depth two even if
+                            # their name excludes them from the output.
+                            metadata = entry.stat(follow_symlinks=False)
+                            if entry.name == "logs" and stat.S_ISDIR(metadata.st_mode):
+                                targets.append(
+                                    Target(recipe.name, os.fstat(parent), metadata)
+                                )
+                        except OSError as error:
+                            error.filename = os.path.join(location, entry.name)
+                            errors.append(error)
             except OSError as error:
                 error.filename = location
-                raise
-    return targets
+                errors.append(error)
+    return targets, errors
 
 
 def remove(parent, name):
@@ -76,7 +84,9 @@ def clean(path, force):
     metadata = os.lstat(path)
     if stat.S_ISDIR(metadata.st_mode):
         with directory(path) as root:
-            targets = discover(root, path)
+            targets, errors = discover(root, path)
+            if errors:
+                return scan_failure(path, errors)
             if targets:
                 paths = [os.path.join(path, t.recipe, "logs") for t in targets]
                 for name in paths:
@@ -118,16 +128,20 @@ def main():
     try:
         return clean(path, os.environ.get("usage_force") == "true")
     except OSError as error:
+        return scan_failure(path, [error])
+
+
+def scan_failure(path, errors):
+    c_locale = locale.setlocale(locale.LC_MESSAGES, "") in ("C", "POSIX")
+    for error in errors:
         display = error.filename or path
-        if locale.setlocale(locale.LC_MESSAGES, "") in ("C", "POSIX"):
+        if c_locale:
             display = "'" + display.replace("'", "\\'") + "'"
         else:
             display = f"‘{display}’"
         print(f"find: {display}: {error.strerror}", file=sys.stderr)
-        print(
-            f"error: unable to enumerate package build logs in: {path}", file=sys.stderr
-        )
-        return 1
+    print(f"error: unable to enumerate package build logs in: {path}", file=sys.stderr)
+    return 1
 
 
 if __name__ == "__main__":

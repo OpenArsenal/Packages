@@ -141,3 +141,26 @@ def test_native_cleaner_failure_paths(tmp_path):
         statuses.append((missing, discovery, deletion))
     assert statuses[0] == statuses[1]
     assert all(result[0] == 1 for result in statuses[1])
+
+
+def test_clean_checks_unrelated_directories_before_removing_logs(tmp_path):
+    logs = tmp_path / "valid/logs"
+    logs.mkdir(parents=True)
+    denied = tmp_path / "other"
+    (denied / "nonlog").mkdir(parents=True)
+    (denied / "also-unrelated").mkdir()
+    try:
+        denied.chmod(0o400)
+        outputs = [
+            invoke(
+                root / "pkg/clean",
+                PACKAGES_DIR=str(tmp_path),
+                LC_ALL="C",
+                usage_force="true",
+            )
+            for root in (ORACLE, ROOT / ".mise/tasks")
+        ]
+    finally:
+        denied.chmod(0o700)
+    assert outputs[0] == outputs[1]
+    assert outputs[0][:2] == (1, b"") and logs.is_dir()
