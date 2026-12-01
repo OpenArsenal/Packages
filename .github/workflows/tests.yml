@@ -55,13 +55,13 @@ jobs:
           docker run -d --init --name "$container" "$ARCH_IMAGE" sleep infinity
           trap 'docker rm -f "$container" >/dev/null' EXIT
           docker exec "$container" bash -euc '
-            pacman -Syu --noconfirm --needed python git mise ninja
+            pacman -Syu --noconfirm --needed python git mise ninja jq
             pacman -Q python pacman gcc binutils pkgconf ninja mise
             pkg-config --modversion libalpm
             useradd -m toolkit
             install -d -o toolkit -g toolkit /work
           '
-          git archive HEAD .mise pyproject.toml uv.lock tests/packaging-python tests/fixtures/planner-contract.json tests/fixtures/bash-planner.sh |
+          git archive HEAD .mise pyproject.toml uv.lock tests/packaging-python tests/fixtures/planner-contract.json tests/fixtures/bash-planner.sh tests/fixtures/installed-bash |
             docker exec -i -u toolkit "$container" tar -x -C /work
           docker exec -u toolkit -w /work "$container" bash -euc '
             sha256sum uv.lock > /tmp/packaging-python-lock.sha
