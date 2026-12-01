@@ -658,7 +658,9 @@ def test_retained_selection_replacement_failure(consumer, error):
     )
     rename.chmod(0o700)
     old, _ = run("pkg/select-installed", consumer)
-    new, _ = run("pkg/select-installed", consumer, ROOT)
+    new, _ = run(
+        "pkg/select-installed", consumer, ROOT / "tests/fixtures/phase5a-installed"
+    )
     assert old == new and old[0] != 0 and not old[1]
     assert saved.read_bytes() == b"# prior\n"
     assert saved.stat().st_mode & 0o777 == 0o640
@@ -697,3 +699,23 @@ def test_checker_shared_mise_task_uses_its_toolkit(consumer, monkeypatch):
     ), proc.stderr
     assert not (consumer / "unexpected").exists()
     assert not (consumer / "saved selection").exists()
+
+
+def test_phase5b_byte_order_replaces_associative_iteration(consumer):
+    names = ("affine", "affine-git")
+    for name in names:
+        recipe(consumer, name, name, (*names, name))
+        local_descriptor(consumer / "fixture db", name, "1-1")
+    (consumer / "installed").write_text("affine-git 1-1\naffine 1-1\n")
+    (consumer / "sync").write_text("fixture affine-git 1-1\nfixture affine 1-1\n")
+    for checkout, ordered in (
+        (ROOT / "tests/fixtures/phase5a-installed", names[::-1]),
+        (ROOT, names),
+    ):
+        result, calls = run(
+            "pkg/select-installed", consumer, checkout, usage_dry_run="true"
+        )
+        assert result == (0, os.fsencode(ordered[0]) + b"\n", b"")
+        assert [
+            args[-1] for cmd, args, _ in calls if cmd == "pacman" and args[0] == "-Qi"
+        ] == list(ordered)

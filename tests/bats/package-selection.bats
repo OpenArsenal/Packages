@@ -73,21 +73,21 @@ MOCK
   chmod +x "$tmp/bin/pacman"
 
   for mode in empty partial; do
-    if QUERY_MODE="$mode" bash "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1; then
+    if QUERY_MODE="$mode" "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1; then
       fail "selection succeeded after $mode installed-package query failure"
     fi
     cmp -s "$PACKAGES_FILE" "$tmp/original" || fail "selection changed after $mode query failure"
     ! grep -q '^Wrote' "$tmp/log" || fail 'failed selection reported a write'
   done
 
-  if QUERY_MODE=partial usage_dry_run=true bash "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1; then
+  if QUERY_MODE=partial usage_dry_run=true "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1; then
     fail 'selection dry-run accepted a failed installed-package query'
   fi
   cmp -s "$PACKAGES_FILE" "$tmp/original" || fail 'failed dry-run changed saved selection'
 
   : >"$tmp/not-a-directory"
   for invalid_dir in "$tmp/missing" "$tmp/not-a-directory"; do
-    if PACKAGES_DIR="$invalid_dir" QUERY_MODE=ok bash "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1; then
+    if PACKAGES_DIR="$invalid_dir" QUERY_MODE=ok "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1; then
       fail "selection accepted invalid source directory: $invalid_dir"
     fi
     cmp -s "$PACKAGES_FILE" "$tmp/original" || fail 'invalid source directory modified saved selection'
@@ -95,33 +95,33 @@ MOCK
   done
 
   for mode in fail missing warning none; do
-    if INFO_MODE="$mode" QUERY_MODE=ok bash "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1; then
+    if INFO_MODE="$mode" QUERY_MODE=ok "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1; then
       fail "selection accepted invalid installed metadata: $mode"
     fi
     cmp -s "$PACKAGES_FILE" "$tmp/original" || fail "invalid $mode metadata modified saved selection"
     grep -Fq 'demo' "$tmp/log" || fail "metadata error did not identify package: $mode"
   done
 
-  if INFO_MODE=fail QUERY_MODE=ok usage_dry_run=true bash "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1; then
+  if INFO_MODE=fail QUERY_MODE=ok usage_dry_run=true "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1; then
     fail 'selection dry-run accepted failed installed metadata'
   fi
   cmp -s "$PACKAGES_FILE" "$tmp/original" || fail 'failed metadata dry-run changed saved selection'
 
   for mode in partial malformed missing fail; do
-    if SYNC_MODE="$mode" bash "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1; then
+    if SYNC_MODE="$mode" "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1; then
       fail "selection accepted $mode sync metadata"
     fi
     cmp -s "$PACKAGES_FILE" "$tmp/original" || fail "$mode sync metadata modified the saved selection"
   done
-  SYNC_MODE=absent usage_dry_run=true bash "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1 ||
+  SYNC_MODE=absent usage_dry_run=true "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1 ||
     fail 'a genuinely absent sync entry should not fail selection'
   [[ -z "$(cat "$tmp/log")" ]] || fail 'an absent sync entry was selected'
 
-  QUERY_MODE=ok usage_dry_run=true bash "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1 || fail 'valid selection dry-run failed'
+  QUERY_MODE=ok usage_dry_run=true "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1 || fail 'valid selection dry-run failed'
   [[ "$(cat "$tmp/log")" == demo ]] || fail 'dry-run did not list selected package'
   cmp -s "$PACKAGES_FILE" "$tmp/original" || fail 'successful dry-run changed saved selection'
 
-  QUERY_MODE=ok bash "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1 || fail "successful selection failed: $(cat "$tmp/log")"
+  QUERY_MODE=ok "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1 || fail "successful selection failed: $(cat "$tmp/log")"
   [[ "$(cat "$PACKAGES_FILE")" == demo ]] || fail 'successful selection did not update saved list'
   echo 'PASS select_installed (failed queries and invalid source paths preserve saved list)'
   )
@@ -175,6 +175,7 @@ MOCK
     fi
     [[ "${selected[*]}" == sentinel ]] || fail 'invalid selection changed the output array'
   done
+  source "$root/tests/fixtures/phase5a-installed/.mise/lib/pkg/list.sh"
   if pkg::write_selected "$tmp/packages" demo >"$tmp/log" 2>&1; then
     fail 'selection writer accepted a directory destination'
   fi
@@ -224,7 +225,7 @@ MOCK
   printf 'pkgbase = unrelated\n\tpkgname = unrelated\n' >"$packages/shared/.SRCINFO"
 
   source "$root/.mise/lib/pkg/metadata.sh"
-  source "$root/.mise/lib/pkg/list.sh"
+  source "$root/tests/fixtures/phase5a-installed/.mise/lib/pkg/list.sh"
 
   pacman() {
     case "$1" in
@@ -285,7 +286,7 @@ MOCK
   export PACMAN_INSTALLED=$'exclusive\nshared'
   printf 'original\n' >"$PACKAGES_FILE"
 
-  usage_dry_run=true bash "$root/.mise/tasks/pkg/select-installed" >"$tmp/dry-run" 2>"$tmp/log" ||
+  usage_dry_run=true "$root/.mise/tasks/pkg/select-installed" >"$tmp/dry-run" 2>"$tmp/log" ||
     fail "spaced-root dry-run failed: $(cat "$tmp/log")"
   [[ "$(cat "$tmp/dry-run")" == alternate ]] ||
     fail "spaced-root dry-run selected an extra recipe: $(cat "$tmp/dry-run")"
@@ -294,7 +295,7 @@ MOCK
   ! grep -q 'ambiguous installed package' "$tmp/log" ||
     fail 'already-covered output was reported ambiguous'
 
-  bash "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1 ||
+  "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1 ||
     fail "spaced-root saved selection failed: $(cat "$tmp/log")"
   [[ "$(cat "$PACKAGES_FILE")" == alternate ]] ||
     fail "spaced-root saved selection included an unwanted provider: $(cat "$PACKAGES_FILE")"
@@ -304,7 +305,7 @@ MOCK
   # Without the unique output, the direct matching provider is preferred,
   # but only because its directory is a full-path match to the output.
   PACMAN_INSTALLED=shared usage_dry_run=true \
-    bash "$root/.mise/tasks/pkg/select-installed" >"$tmp/dry-run" 2>"$tmp/log" ||
+    "$root/.mise/tasks/pkg/select-installed" >"$tmp/dry-run" 2>"$tmp/log" ||
     fail "spaced-root exact match failed: $(cat "$tmp/log")"
   [[ "$(cat "$tmp/dry-run")" == shared ]] ||
     fail "spaced-root exact match selected the wrong provider: $(cat "$tmp/dry-run")"
