@@ -260,7 +260,21 @@ def run(source: Path, task: str) -> int:
                 metadata = source / name
                 base = ""
                 packages = []
-                for k, _, v in fields(metadata.read_bytes(), 3):
+                try:
+                    content = metadata.read_bytes()
+                except IsADirectoryError as error:
+                    print(
+                        f"{task}: line 53: read: 0: read error: {error.strerror}",
+                        file=sys.stderr,
+                    )
+                    continue
+                except OSError as error:
+                    print(
+                        f"{task}: line 50: {metadata}: {error.strerror}",
+                        file=sys.stderr,
+                    )
+                    return 1
+                for k, _, v in fields(content, 3):
                     if k == "pkgbase":
                         base = v
                     elif k == "pkgname" and not v:

@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 4 contributors
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5B contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Independent Bash behavior and candidate replay on isolated consumer inputs."""
 
@@ -781,3 +782,31 @@ def test_checker_empty_output_name_diagnostic(consumer):
         b"Checked 0 installed local package(s).\n\nCurrent: 0\n",
         os.fsencode(task) + b": line 57: versions: bad array subscript\n",
     )
+
+
+@pytest.mark.parametrize("kind", ["directory", "dangling", "unreadable"])
+def test_checker_srcinfo_read_diagnostics(consumer, kind):
+    (consumer / "installed").write_text("demo 1-1\n")
+    metadata = recipe(consumer, "a", "base", ("demo",)) / ".SRCINFO"
+    recipe(consumer, "b", "base", ("demo",))
+    task = ROOT / ".mise/tasks/check-installed"
+    if kind == "directory":
+        metadata.unlink()
+        metadata.mkdir()
+        detail = "line 53: read: 0: read error: Is a directory"
+    elif kind == "dangling":
+        metadata.unlink()
+        metadata.symlink_to(consumer / "absent")
+        detail = f"line 50: {metadata}: No such file or directory"
+    else:
+        metadata.chmod(0)
+        detail = f"line 50: {metadata}: Permission denied"
+    result, _ = run("check-installed", consumer, ROOT)
+    assert result[2] == os.fsencode(f"{task}: {detail}\n")
+    if kind == "directory":
+        assert result[:2] == (
+            0,
+            b"Checked 1 installed local package(s).\n\nCurrent: 0\n\nSkipped (1):\n  demo: no nvchecker config\n",
+        )
+    else:
+        assert result[:2] == (1, b"")
