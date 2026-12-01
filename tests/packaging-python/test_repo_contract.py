@@ -139,7 +139,7 @@ def test_frozen_repo(task, case, tmp_path):
 
 @pytest.mark.parametrize(
     "task,case",
-    [(t, c) for t in ("create", "refresh-sync", "update") for c in CASES[t]],
+    [(t, c) for t in ("create", "refresh-sync", "update", "clean") for c in CASES[t]],
 )
 def test_public_repo(task, case, tmp_path):
     expected = json.loads((REFERENCE / "observations.json").read_text())

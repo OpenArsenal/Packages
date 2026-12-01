@@ -45,11 +45,11 @@ def parse_desc(data: bytes) -> Package:
     return Package(name, version, filename, tuple(fields.get("%PROVIDES%", ())))
 
 
-def read_packages(database: Path) -> tuple[Package, ...]:
+def read_packages(database: Path, *, missing_ok: bool = True) -> tuple[Package, ...]:
     try:
         metadata = database.stat()
     except FileNotFoundError:
-        if not database.is_symlink():
+        if missing_ok and not database.is_symlink():
             return ()
         raise
     if not stat.S_ISREG(metadata.st_mode):
