@@ -188,7 +188,7 @@ def install_pair(directory, recipe, info, original):
             for path in pending + ([] if preserve_backups else backups):
                 if path is not None:
                     path.unlink(missing_ok=True)
-        except KeyboardInterrupt, OSError:
+        except (KeyboardInterrupt, OSError):  # fmt: skip
             remaining = [str(path) for path in backups if path and path.exists()]
             if remaining:
                 print(

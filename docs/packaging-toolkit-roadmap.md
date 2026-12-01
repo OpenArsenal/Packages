@@ -961,6 +961,8 @@ checksums, 22 install hook references and 33 launchers. ShellCheck, Bash
 syntax, actionlint and mise task validation passed (30 root and 32 package
 tasks). The final recovery review added regressions for an OS error starting
 the AUR install move and interruption during codec backup cleanup.
+Shared CI parses the standalone codec and import paths with Python 3.11
+syntax rules so a newer formatter cannot silently raise their syntax requirement.
 The scoped GPL-3.0-or-later coverage includes the maintenance entrypoints,
 libraries and tests. The native trust helper retains its Phase 3 notice,
 and frozen source retains its existing attribution. Confirm contributor
