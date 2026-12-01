@@ -1,0 +1,230 @@
+#!/usr/bin/env bash
+#MISE lock="{{ vars.packaging_state_lock }}"
+#MISE description="Check or apply package updates with pkgctl"
+#MISE alias="update"
+#USAGE flag "-a --apply" help="Update release PKGBUILDs and report Git packages requiring a rebuild"
+#USAGE flag "--no-update-checksums" help="Do not update checksums when applying"
+#USAGE flag "-v --verbose" help="Show up-to-date packages too"
+#USAGE flag "--json" help="Print version check results as JSON"
+#USAGE flag "--list-outdated" help="Print only out-of-date package names"
+#USAGE arg "[package]" var=#true help="Package names to check; defaults to PACKAGES_FILE, then all nvchecker-enabled packages"
+
+source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
+source "$task_lib_dir/repo.sh"
+source "$task_lib_dir/pkg.sh"
+source "$task_lib_dir/pkg/update.sh"
+
+task::bootstrap
+task::require_env PACKAGES_DIR PACKAGES_FILE
+
+declare -a requested=()
+explicit_selection=false
+file_selection=false
+
+if [[ -n "${usage_package:-}" ]]; then
+  task::read_args requested "$usage_package"
+  [[ ${#requested[@]} -gt 0 ]] || { echo 'error: no package names supplied' >&2; exit 1; }
+  explicit_selection=true
+else
+  pkg::load_requested "$PACKAGES_FILE" requested
+  [[ "${#requested[@]}" -gt 0 ]] && file_selection=true
+fi
+
+declare -a package_dirs=()
+
+if [[ "${#requested[@]}" -gt 0 ]]; then
+  packages_real="$(cd -- "$PACKAGES_DIR" && pwd -P)" || exit 1
+  for package in "${requested[@]}"; do
+    case "$package" in
+      ''|.|..|*/*) echo "error: expected a package name, not a path: $package" >&2; exit 1 ;;
+    esac
+    dir="$PACKAGES_DIR/$package"
+    if [[ -d "$dir" || -L "$dir" ]]; then
+      resolved="$(realpath -e -- "$dir")" || exit 1
+      [[ "$resolved" == "${packages_real%/}/"* ]] || {
+        echo "error: package directory escapes PACKAGES_DIR: $dir" >&2
+        exit 1
+      }
+    fi
+
+    if [[ ! -f "$dir/PKGBUILD" ]]; then
+      if [[ "$explicit_selection" == "true" ]]; then
+        echo "error: package not found: $package" >&2
+        exit 1
+      fi
+
+      echo "Skipping selected package not found in repository: $package" >&2
+      continue
+    fi
+
+    if [[ ! -f "$dir/.nvchecker.toml" ]]; then
+      if [[ "$explicit_selection" == "true" ]]; then
+        echo "error: no nvchecker config for: $package" >&2
+        exit 1
+      fi
+
+      echo "Skipping selected package without nvchecker config: $package" >&2
+      continue
+    fi
+
+    package_dirs+=("$dir")
+  done
+else
+  # Do not silently upgrade a partial set when find or sort fails.
+  config_listing="$(mktemp)" || exit 1
+  if ! find "$PACKAGES_DIR" -mindepth 2 -maxdepth 2 -type f -name .nvchecker.toml -print0 |
+    sort -z >"$config_listing"; then
+    rm -f -- "$config_listing"
+    echo "error: unable to enumerate nvchecker configurations in: $PACKAGES_DIR" >&2
+    exit 1
+  fi
+  while IFS= read -r -d '' config; do
+    package_dirs+=("${config%/.nvchecker.toml}")
+  done <"$config_listing"
+  rm -f -- "$config_listing"
+fi
+
+if [[ "${#package_dirs[@]}" -eq 0 ]]; then
+  if [[ "$file_selection" == "true" ]]; then
+    echo "No nvchecker-enabled packages are selected in $PACKAGES_FILE." >&2
+    exit 0
+  fi
+
+  echo "error: no nvchecker-enabled packages found" >&2
+  exit 1
+fi
+
+# Check all targets before invoking any tool that can read or execute a recipe.
+for dir in "${package_dirs[@]}"; do
+  if [[ -L "$dir/PKGBUILD" || -L "$dir/.nvchecker.toml" ]]; then
+    echo "error: refusing symlinked recipe inputs: $dir" >&2
+    exit 1
+  fi
+done
+
+# pkgctl treats upstream commit hashes as conventional versions. Keep
+# commit-based recipes out of its upgrade path and compare Git identities
+# using the structured version check results instead.
+version_helper="$task_lib_dir/../scripts/pkg-version.py"
+classification="$(python3 "$version_helper" classify "${package_dirs[@]}")" || exit 1
+mapfile -t kinds <<<"$classification"
+[[ "${#kinds[@]}" -eq "${#package_dirs[@]}" ]] || {
+  echo "error: incomplete package update classification" >&2
+  exit 1
+}
+declare -a commit_dirs=() release_dirs=()
+for i in "${!package_dirs[@]}"; do
+  case "${kinds[$i]}" in
+    commit) commit_dirs+=("${package_dirs[$i]}") ;;
+    release) release_dirs+=("${package_dirs[$i]}") ;;
+    *) echo "error: invalid package update classification" >&2; exit 1 ;;
+  esac
+done
+
+if [[ "${usage_apply:-false}" == "true" ]]; then
+  [[ "${usage_json:-false}" != "true" ]] || {
+    echo "error: --json cannot be combined with --apply" >&2
+    exit 2
+  }
+
+  [[ "${usage_list_outdated:-false}" != "true" ]] || {
+    echo "error: --list-outdated cannot be combined with --apply" >&2
+    exit 2
+  }
+
+  if (( ${#commit_dirs[@]} > 0 )); then
+    python3 "$version_helper" apply "${usage_verbose:-false}" "${commit_dirs[@]}" || exit $?
+    package_dirs=("${release_dirs[@]}")
+    (( ${#package_dirs[@]} > 0 )) || exit 0
+  fi
+
+  args=(version upgrade)
+  [[ "${usage_verbose:-false}" == "true" ]] && args+=("--verbose")
+  [[ "${usage_no_update_checksums:-false}" == "true" ]] && args+=("--no-update-checksums")
+
+  # An unavailable exact dependency is deferred; a real staging or
+  # metadata failure is reported after processing the other selections.
+  rc=0
+  for dir in "${package_dirs[@]}"; do
+    if pkg::apply_release_update "$dir" "${args[@]}"; then
+      :
+    else
+      rc=$?
+    fi
+  done
+  exit "$rc"
+fi
+
+[[ "${usage_no_update_checksums:-false}" != "true" ]] || {
+  echo "error: --no-update-checksums requires --apply" >&2
+  exit 2
+}
+
+if (( ${#commit_dirs[@]} > 0 )); then
+  mode=pretty
+  if [[ "${usage_json:-false}" == "true" ]]; then
+    mode=json
+  elif [[ "${usage_list_outdated:-false}" == "true" ]]; then
+    mode=list
+  fi
+  exec python3 "$version_helper" "$mode" "${usage_verbose:-false}" "${package_dirs[@]}"
+fi
+
+args=(version check)
+[[ "${usage_verbose:-false}" == "true" ]] && args+=("--verbose")
+
+if [[ "${usage_json:-false}" == "true" ]]; then
+  exec pkgctl "${args[@]}" --json "${package_dirs[@]}"
+fi
+
+if [[ "${usage_list_outdated:-false}" == "true" ]]; then
+  status_log="$(mktemp)"
+  trap 'rm -f "$status_log"' EXIT
+
+  # Both pipeline statuses matter: a successful pkgctl must not hide
+  # a failed tee that left an incomplete log. Capture PIPESTATUS immediately
+  # after the pipeline, before any subsequent shell command overwrites it.
+  if pkgctl "${args[@]}" "${package_dirs[@]}" 2>&1 >/dev/null |
+    tee "$status_log" >&2; then
+    pipeline_rc=(0 0)
+  else
+    pipeline_rc=("${PIPESTATUS[@]}")
+  fi
+  pkgctl_rc="${pipeline_rc[0]}"
+  tee_rc="${pipeline_rc[1]}"
+
+  if (( tee_rc != 0 )); then
+    echo "error: unable to capture full pkgctl output (tee exited $tee_rc)" >&2
+    exit "$tee_rc"
+  fi
+  # pkgctl status 2 only indicates outdated packages. Other failures must
+  # stop before we parse or emit a potentially incomplete list.
+  if (( pkgctl_rc != 0 && pkgctl_rc != 2 )); then
+    exit "$pkgctl_rc"
+  fi
+
+  python3 - "$status_log" <<'PY'
+import re
+import sys
+
+ansi = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+outdated = re.compile(r"^\s*!\s+([^:]+): upgrade from version ")
+
+with open(sys.argv[1], encoding="utf-8", errors="replace") as stream:
+    for line in stream:
+        line = ansi.sub("", line)
+        match = outdated.match(line)
+        if match:
+            print(match.group(1))
+PY
+
+  exit 0
+fi
+
+if pkgctl "${args[@]}" "${package_dirs[@]}"; then
+  exit 0
+else
+  rc=$?
+  [[ "$rc" -eq 2 ]] && exit 0
+  exit "$rc"
+fi
