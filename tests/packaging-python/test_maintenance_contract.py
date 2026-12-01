@@ -93,6 +93,34 @@ def prepare(root, workflow, case, toolkit):
             (packages / "demo/original").touch()
         env.update(usage_packages="demo", usage_force=str(case == "forced").lower())
         return [toolkit / ".mise/tasks/aur/import"], env
+    if case == "defer" and toolkit != REFERENCE:
+        # Real pacman resolves a missing target in a disposable initialized DB.
+        # The FIFO records argv from inside the kernel's read-only view.
+        import tarfile
+
+        db = root / "database"
+        (db / "local").mkdir(parents=True)
+        (db / "local/ALPM_DB_VERSION").write_text("9\n")
+        (db / "sync").mkdir()
+        with tarfile.open(db / "sync/test.db", "w:gz"):
+            pass
+        conf = root / "pacman.conf"
+        conf.write_text(f"[options]\nDBPath = {db}\nSigLevel = Never\n[test]\n")
+        for binary in ("pacman", "pacman-conf"):
+            command = commands / binary
+            command.unlink(missing_ok=True)
+            command.write_text(
+                "#!/usr/bin/python3 -IB\nimport os, sys, json\nfrom pathlib import Path\n"
+                "p = Path(os.environ['FIXTURE'])\na = sys.argv[1:]\n"
+                + (
+                    "assert a[0:2] == ['--dbpath', str(p/'database')] and a[2] == '--gpgdir'\n"
+                    "with (p/'calls').open('a') as log: print(json.dumps(['pacman', a[4:], os.getcwd()]), file=log)\n"
+                    if binary == "pacman"
+                    else ""
+                )
+                + f"os.execv('/usr/bin/{binary}', ['{binary}', '--config', str(p/'pacman.conf'), *a])\n"
+            )
+            command.chmod(0o755)
     for name in ("demo", "git-pkg") if case == "mixed" else ("demo",):
         directory = packages / name
         directory.mkdir()
@@ -114,9 +142,24 @@ def prepare(root, workflow, case, toolkit):
 
 def replay(root, workflow, case, toolkit):
     args, env = prepare(root, workflow, case, toolkit)
-    result = subprocess.run(
-        args, check=False, cwd=root, env=env, capture_output=True, timeout=15
-    )
+    fifo = workflow == "recipe" and case == "defer" and toolkit != REFERENCE
+    if fifo:
+        os.mkfifo(root / "calls")
+        fd = os.open(root / "calls", os.O_RDWR | os.O_NONBLOCK)
+    try:
+        result = subprocess.run(
+            args, check=False, cwd=root, env=env, capture_output=True, timeout=15
+        )
+        if fifo:
+            try:
+                calls = os.read(fd, 65536).decode()
+            except BlockingIOError:
+                calls = ""
+        else:
+            calls = (root / "calls").read_text() if (root / "calls").exists() else ""
+    finally:
+        if fifo:
+            os.close(fd)
 
     def normalize(s):
         s = s.replace(str(root), "<fixture>")
@@ -138,7 +181,6 @@ def replay(root, workflow, case, toolkit):
         )
         tree[str(entry.relative_to(root))] = [mode, data]
     assert not (root / "executed").exists()
-    calls = (root / "calls").read_text() if (root / "calls").exists() else ""
     return {
         "status": result.returncode,
         "stdout": normalize(result.stdout.decode()),

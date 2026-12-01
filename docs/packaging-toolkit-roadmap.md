@@ -815,6 +815,37 @@ dry runs, network-failure fixtures, native arguments, locking, recovery
 copies and paired recipe/metadata replacement. Preserve package runtime
 boundaries and qualify each workflow before removing its Bash implementation.
 
+## Phase 6 qualification
+
+### Native exact-dependency inspection
+
+The frozen Bash preflight let pacman create `local/ALPM_DB_VERSION` in an
+empty database and treated any nonzero lookup status as an unavailable
+target. The approved correction requires an initialized, readable local
+database and complete repository metadata before using native lookup.
+An inspection error stops the update before recipe publication or further
+dependency resolution. A genuine miss still permits the published and local
+recipe checks. Native architecture exclusions preserve that fallback.
+
+The updater runs pacman's existing `--sync --print --print-format %n
+--noconfirm --nodeps --nodeps` probe in a private, recursively read-only
+mount view. It uses the effective pacman configuration, including includes
+and custom DBPath, and drops namespace capabilities before inspection.
+The distro's existing util-linux tools and unprivileged namespaces are
+required for this operation. Native signature decisions use the qualified
+public-only GnuPG copy in `.mise/lib/pkg/native_trust.py`. The planner and
+updater share that helper. Each inspection has private writable scratch.
+If inspection fails, check the reported database path, permissions,
+configured cache and namespace availability before retrying. Database or
+trust repair is an operator decision outside this task.
+
+On disposable Arch and CachyOS, the native gate checked hits, misses,
+uninitialized and damaged databases, signed archives with cold and warm
+traditional and keyboxd stores, and a write-denied native process that
+exited successfully. The before/after checks cover bytes, modes, links and
+a denied timestamp change. The multi-recipe regression verifies that the
+next recipe is never started after a failed inspection.
+
 ## Architectural decisions
 
 - **Functional Core, Imperative Shell.** Keep package facts, policy inputs, decisions, and errors explicit. Use typed functions with deterministic outputs and immutable values where practical. The imperative shell owns the CLI, filesystem, subprocesses, network, package database reads, logging, and exit status. Pass snapshots into the core. Inject an explicit version comparator when the core needs one so tests can supply their own; the Arch adapter uses `pyalpm.vercmp`. Avoid global mutable state, inheritance, and unnecessary objects or frameworks.

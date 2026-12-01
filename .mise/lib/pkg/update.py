@@ -21,6 +21,7 @@ import pyalpm
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from catalog import Recipe, Requirement, candidate_index, parse_recipe, parse_spec
+from native_probe import InspectionError, inspect_target
 from staging import stage_recipe
 
 
@@ -352,23 +353,7 @@ def available(stage: Path, original: Path, root: Path) -> bool:
                 file=sys.stderr,
             )
             return False
-        probe = subprocess.run(
-            [
-                "pacman",
-                "--sync",
-                "--print",
-                "--print-format",
-                "%n",
-                "--noconfirm",
-                "--nodeps",
-                "--nodeps",
-                req.raw,
-            ],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            check=False,
-        )
-        if not probe.returncode:
+        if inspect_target(req.raw):
             continue
         if os.environ.get("REPO_DIR"):
             if published is None:
@@ -511,6 +496,8 @@ def release(directory: Path, args: list[str], root: Path) -> int:
         try:
             if not available(stage, directory, root):
                 return 0
+        except InspectionError:
+            raise
         except (ValueError, OSError, subprocess.SubprocessError) as exc:
             print(f"error: {exc}", file=sys.stderr)
             raise ValueError(
@@ -594,6 +581,12 @@ def main() -> int:
             if not k:
                 try:
                     rc = release(d, args, Path(root)) or rc
+                except InspectionError as exc:
+                    print(
+                        f"error: {exc}; preserving existing metadata for {d.name}",
+                        file=sys.stderr,
+                    )
+                    return 1
                 except (OSError, ValueError, subprocess.SubprocessError) as exc:
                     print(f"error: {exc}", file=sys.stderr)
                     rc = 1

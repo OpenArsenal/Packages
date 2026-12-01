@@ -425,6 +425,8 @@ def dev_task(root: Path, operation: str, fd: int) -> int:
             ".mise/lib/pkg/staging.py",
             ".mise/lib/pkg/update.py",
             ".mise/lib/pkg/catalog.py",
+            ".mise/lib/pkg/native_probe.py",
+            ".mise/lib/pkg/native_trust.py",
             ".mise/tasks/pkg/update",
             ".mise/lib/pkg/clean.py",
             ".mise/lib/pkg/installed_selection.py",
