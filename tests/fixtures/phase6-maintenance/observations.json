@@ -1,0 +1,704 @@
+{
+  "codec/exact": {
+    "status": 0,
+    "stdout": "Updated <fixture>/packages/chromium-ffmpeg/PKGBUILD:\n  _chromium_version=1.2.3.2\n  _chromium_ffmpeg_ref=abababababababababababababababababababab\n\nRun updpkgsums next so the sigs.base64 checksum tracks the new ffmpeg ref.\n",
+    "stderr": "",
+    "calls": [
+      [
+        "curl",
+        [
+          "-sS",
+          "-L",
+          "-w",
+          "%{http_code}",
+          "-o",
+          "<fixture>/scratch/tmp.<TMP>",
+          "https://chromium.googlesource.com/chromium/src.git/+/refs/tags/1.2.3.2/DEPS?format=TEXT"
+        ],
+        "<fixture>"
+      ]
+    ],
+    "tree": {
+      "packages/chromium-ffmpeg": [
+        16877,
+        null
+      ],
+      "packages/chromium-ffmpeg/.SRCINFO": [
+        33188,
+        "old info\n"
+      ],
+      "packages/chromium-ffmpeg/.nvchecker.toml": [
+        33188,
+        ""
+      ],
+      "packages/chromium-ffmpeg/PKGBUILD": [
+        33152,
+        "_ffmpeg_pkgver=8.1.1\n_chromium_version=1.2.3.2\n_chromium_ffmpeg_ref=abababababababababababababababababababab\npkgrel=3\nsha256sums=('old')\n"
+      ]
+    }
+  },
+  "codec/symlink": {
+    "status": 0,
+    "stdout": "Updated <fixture>/packages/chromium-ffmpeg/PKGBUILD:\n  _chromium_version=1.2.3.2\n  _chromium_ffmpeg_ref=abababababababababababababababababababab\n\nRun updpkgsums next so the sigs.base64 checksum tracks the new ffmpeg ref.\n",
+    "stderr": "",
+    "calls": [
+      [
+        "curl",
+        [
+          "-sS",
+          "-L",
+          "-w",
+          "%{http_code}",
+          "-o",
+          "<fixture>/scratch/tmp.<TMP>",
+          "https://chromium.googlesource.com/chromium/src.git/+/refs/tags/1.2.3.2/DEPS?format=TEXT"
+        ],
+        "<fixture>"
+      ]
+    ],
+    "tree": {
+      "packages/chromium-ffmpeg": [
+        16877,
+        null
+      ],
+      "packages/chromium-ffmpeg/.SRCINFO": [
+        33188,
+        "old info\n"
+      ],
+      "packages/chromium-ffmpeg/.nvchecker.toml": [
+        33188,
+        ""
+      ],
+      "packages/chromium-ffmpeg/PKGBUILD": [
+        33152,
+        "_ffmpeg_pkgver=8.1.1\n_chromium_version=1.2.3.2\n_chromium_ffmpeg_ref=abababababababababababababababababababab\npkgrel=3\nsha256sums=('old')\n"
+      ],
+      "packages/chromium-ffmpeg/original": [
+        33257,
+        "_ffmpeg_pkgver=8.1.1\n_chromium_version=1.2.3.1\n_chromium_ffmpeg_ref=0000000000000000000000000000000000000000\npkgrel=3\nsha256sums=('old')\n"
+      ]
+    }
+  },
+  "codec/fallback": {
+    "status": 0,
+    "stdout": "Updated <fixture>/packages/chromium-ffmpeg/PKGBUILD:\n  _chromium_version=1.2.3.2\n  _chromium_ffmpeg_ref=abababababababababababababababababababab\n  DEPS resolved from Chromium public tag 1.2.3.1\n\nRun updpkgsums next so the sigs.base64 checksum tracks the new ffmpeg ref.\n",
+    "stderr": "warning: Chromium tag 1.2.3.2 was not public; using DEPS from nearest lower public tag 1.2.3.1\n",
+    "calls": [
+      [
+        "curl",
+        [
+          "-sS",
+          "-L",
+          "-w",
+          "%{http_code}",
+          "-o",
+          "<fixture>/scratch/tmp.<TMP>",
+          "https://chromium.googlesource.com/chromium/src.git/+/refs/tags/1.2.3.2/DEPS?format=TEXT"
+        ],
+        "<fixture>"
+      ],
+      [
+        "curl",
+        [
+          "-sS",
+          "-L",
+          "-w",
+          "%{http_code}",
+          "-o",
+          "<fixture>/scratch/tmp.<TMP>",
+          "https://chromium.googlesource.com/chromium/src.git/+/refs/tags/1.2.3.1/DEPS?format=TEXT"
+        ],
+        "<fixture>"
+      ]
+    ],
+    "tree": {
+      "packages/chromium-ffmpeg": [
+        16877,
+        null
+      ],
+      "packages/chromium-ffmpeg/.SRCINFO": [
+        33188,
+        "old info\n"
+      ],
+      "packages/chromium-ffmpeg/.nvchecker.toml": [
+        33188,
+        ""
+      ],
+      "packages/chromium-ffmpeg/PKGBUILD": [
+        33152,
+        "_ffmpeg_pkgver=8.1.1\n_chromium_version=1.2.3.2\n_chromium_ffmpeg_ref=abababababababababababababababababababab\npkgrel=3\nsha256sums=('old')\n"
+      ]
+    }
+  },
+  "codec/partial": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "error: could not fetch Chromium DEPS for 1.2.3.2\nchecked: https://chromium.googlesource.com/chromium/src.git/+/refs/tags/1.2.3.2/DEPS?format=TEXT\n",
+    "calls": [
+      [
+        "curl",
+        [
+          "-sS",
+          "-L",
+          "-w",
+          "%{http_code}",
+          "-o",
+          "<fixture>/scratch/tmp.<TMP>",
+          "https://chromium.googlesource.com/chromium/src.git/+/refs/tags/1.2.3.2/DEPS?format=TEXT"
+        ],
+        "<fixture>"
+      ]
+    ],
+    "tree": {
+      "packages/chromium-ffmpeg": [
+        16877,
+        null
+      ],
+      "packages/chromium-ffmpeg/.SRCINFO": [
+        33188,
+        "old info\n"
+      ],
+      "packages/chromium-ffmpeg/.nvchecker.toml": [
+        33188,
+        ""
+      ],
+      "packages/chromium-ffmpeg/PKGBUILD": [
+        33257,
+        "_ffmpeg_pkgver=8.1.1\n_chromium_version=1.2.3.1\n_chromium_ffmpeg_ref=0000000000000000000000000000000000000000\npkgrel=3\nsha256sums=('old')\n"
+      ]
+    }
+  },
+  "codec/decode": {
+    "status": 1,
+    "stdout": "",
+    "stderr": "error: could not fetch Chromium DEPS for 1.2.3.2\nchecked: https://chromium.googlesource.com/chromium/src.git/+/refs/tags/1.2.3.2/DEPS?format=TEXT\n",
+    "calls": [
+      [
+        "curl",
+        [
+          "-sS",
+          "-L",
+          "-w",
+          "%{http_code}",
+          "-o",
+          "<fixture>/scratch/tmp.<TMP>",
+          "https://chromium.googlesource.com/chromium/src.git/+/refs/tags/1.2.3.2/DEPS?format=TEXT"
+        ],
+        "<fixture>"
+      ]
+    ],
+    "tree": {
+      "packages/chromium-ffmpeg": [
+        16877,
+        null
+      ],
+      "packages/chromium-ffmpeg/.SRCINFO": [
+        33188,
+        "old info\n"
+      ],
+      "packages/chromium-ffmpeg/.nvchecker.toml": [
+        33188,
+        ""
+      ],
+      "packages/chromium-ffmpeg/PKGBUILD": [
+        33257,
+        "_ffmpeg_pkgver=8.1.1\n_chromium_version=1.2.3.1\n_chromium_ffmpeg_ref=0000000000000000000000000000000000000000\npkgrel=3\nsha256sums=('old')\n"
+      ]
+    }
+  },
+  "codec/latest": {
+    "status": 0,
+    "stdout": "Updated <fixture>/scratch/codec-sync-<TMP>/chromium-ffmpeg/PKGBUILD:\n  _chromium_version=1.2.3.2\n  _chromium_ffmpeg_ref=abababababababababababababababababababab\n\nRun updpkgsums next so the sigs.base64 checksum tracks the new ffmpeg ref.\nchromium-ffmpeg: synchronized 8.1.1_1.2.3.1 -> 8.1.1_1.2.3.2; PKGBUILD and .SRCINFO updated\n",
+    "stderr": "",
+    "calls": [
+      [
+        "git",
+        [
+          "-C",
+          "<fixture>/packages/chromium-ffmpeg",
+          "rev-parse",
+          "--is-inside-work-tree"
+        ],
+        "<fixture>"
+      ],
+      [
+        "nvchecker",
+        [
+          "--file",
+          "<fixture>/scratch/codec-sync-<TMP>/chromium-ffmpeg/.nvchecker.toml",
+          "--logger",
+          "json"
+        ],
+        "<fixture>/scratch/codec-sync-<TMP>/chromium-ffmpeg"
+      ],
+      [
+        "vercmp",
+        [
+          "8.1.1",
+          "8.1.1"
+        ],
+        "<fixture>"
+      ],
+      [
+        "vercmp",
+        [
+          "1.2.3.2",
+          "1.2.3.1"
+        ],
+        "<fixture>"
+      ],
+      [
+        "curl",
+        [
+          "-sS",
+          "-L",
+          "-w",
+          "%{http_code}",
+          "-o",
+          "<fixture>/scratch/tmp.<TMP>",
+          "https://chromium.googlesource.com/chromium/src.git/+/refs/tags/1.2.3.2/DEPS?format=TEXT"
+        ],
+        "<fixture>"
+      ],
+      [
+        "updpkgsums",
+        [],
+        "<fixture>/scratch/codec-sync-<TMP>/chromium-ffmpeg"
+      ],
+      [
+        "makepkg",
+        [
+          "--printsrcinfo"
+        ],
+        "<fixture>/scratch/codec-sync-<TMP>/chromium-ffmpeg"
+      ]
+    ],
+    "tree": {
+      "packages/chromium-ffmpeg": [
+        16877,
+        null
+      ],
+      "packages/chromium-ffmpeg/.SRCINFO": [
+        33188,
+        "pkgbase = chromium-ffmpeg\n\tpkgver = 8.1.1_1.2.3.2\n\tpkgrel = 1\n\tsource = abababababababababababababababababababab\npkgname = chromium-ffmpeg\n"
+      ],
+      "packages/chromium-ffmpeg/.nvchecker.toml": [
+        33188,
+        ""
+      ],
+      "packages/chromium-ffmpeg/PKGBUILD": [
+        33257,
+        "_ffmpeg_pkgver=8.1.1\n_chromium_version=1.2.3.2\n_chromium_ffmpeg_ref=abababababababababababababababababababab\npkgrel=1\nsha256sums=('fixture')\n"
+      ]
+    }
+  },
+  "codec/noop": {
+    "status": 0,
+    "stdout": "Updated <fixture>/scratch/codec-sync-<TMP>/chromium-ffmpeg/PKGBUILD:\n  _chromium_version=1.2.3.2\n  _chromium_ffmpeg_ref=abababababababababababababababababababab\n\nRun updpkgsums next so the sigs.base64 checksum tracks the new ffmpeg ref.\nchromium-ffmpeg: already synchronized (8.1.1_1.2.3.2)\n",
+    "stderr": "",
+    "calls": [
+      [
+        "git",
+        [
+          "-C",
+          "<fixture>/packages/chromium-ffmpeg",
+          "rev-parse",
+          "--is-inside-work-tree"
+        ],
+        "<fixture>"
+      ],
+      [
+        "nvchecker",
+        [
+          "--file",
+          "<fixture>/scratch/codec-sync-<TMP>/chromium-ffmpeg/.nvchecker.toml",
+          "--logger",
+          "json"
+        ],
+        "<fixture>/scratch/codec-sync-<TMP>/chromium-ffmpeg"
+      ],
+      [
+        "vercmp",
+        [
+          "8.1.1",
+          "8.1.1"
+        ],
+        "<fixture>"
+      ],
+      [
+        "vercmp",
+        [
+          "1.2.3.2",
+          "1.2.3.2"
+        ],
+        "<fixture>"
+      ],
+      [
+        "curl",
+        [
+          "-sS",
+          "-L",
+          "-w",
+          "%{http_code}",
+          "-o",
+          "<fixture>/scratch/tmp.<TMP>",
+          "https://chromium.googlesource.com/chromium/src.git/+/refs/tags/1.2.3.2/DEPS?format=TEXT"
+        ],
+        "<fixture>"
+      ],
+      [
+        "updpkgsums",
+        [],
+        "<fixture>/scratch/codec-sync-<TMP>/chromium-ffmpeg"
+      ],
+      [
+        "makepkg",
+        [
+          "--printsrcinfo"
+        ],
+        "<fixture>/scratch/codec-sync-<TMP>/chromium-ffmpeg"
+      ]
+    ],
+    "tree": {
+      "packages/chromium-ffmpeg": [
+        16877,
+        null
+      ],
+      "packages/chromium-ffmpeg/.SRCINFO": [
+        33188,
+        "pkgbase = chromium-ffmpeg\n\tpkgver = 8.1.1_1.2.3.2\n\tpkgrel = 1\n\tsource = abababababababababababababababababababab\npkgname = chromium-ffmpeg\n"
+      ],
+      "packages/chromium-ffmpeg/.nvchecker.toml": [
+        33188,
+        ""
+      ],
+      "packages/chromium-ffmpeg/PKGBUILD": [
+        33257,
+        "_ffmpeg_pkgver=8.1.1\n_chromium_version=1.2.3.2\n_chromium_ffmpeg_ref=abababababababababababababababababababab\npkgrel=1\nsha256sums=('fixture')\n"
+      ]
+    }
+  },
+  "recipe/release": {
+    "status": 0,
+    "stdout": "",
+    "stderr": "  ! demo: upgrade from version 1 to 2\n",
+    "calls": [
+      [
+        "pkgctl",
+        [
+          "version",
+          "check",
+          "<fixture>/packages/demo"
+        ],
+        "<fixture>"
+      ]
+    ],
+    "tree": {
+      "packages/demo": [
+        16877,
+        null
+      ],
+      "packages/demo/.nvchecker.toml": [
+        33188,
+        "[demo]\nsource=\"github\"\n"
+      ],
+      "packages/demo/PKGBUILD": [
+        33188,
+        "pkgver=1\n"
+      ]
+    }
+  },
+  "recipe/list": {
+    "status": 0,
+    "stdout": "demo\n",
+    "stderr": "  ! demo: upgrade from version 1 to 2\n",
+    "calls": [
+      [
+        "pkgctl",
+        [
+          "version",
+          "check",
+          "<fixture>/packages/demo"
+        ],
+        "<fixture>"
+      ]
+    ],
+    "tree": {
+      "packages/demo": [
+        16877,
+        null
+      ],
+      "packages/demo/.nvchecker.toml": [
+        33188,
+        "[demo]\nsource=\"github\"\n"
+      ],
+      "packages/demo/PKGBUILD": [
+        33188,
+        "pkgver=1\n"
+      ]
+    }
+  },
+  "recipe/mixed": {
+    "status": 0,
+    "stdout": "Out-of-date\n  ! demo: upgrade from version 1.gabcdef0 to bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n  ! git-pkg: upstream Git commit changed (1.gabcdef0 -> bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb)\n",
+    "stderr": "",
+    "calls": [
+      [
+        "pkgctl",
+        [
+          "version",
+          "check",
+          "--verbose",
+          "--json",
+          "<fixture>/packages/demo",
+          "<fixture>/packages/git-pkg"
+        ],
+        "<fixture>"
+      ]
+    ],
+    "tree": {
+      "packages/demo": [
+        16877,
+        null
+      ],
+      "packages/demo/.nvchecker.toml": [
+        33188,
+        "[demo]\nsource=\"github\"\n"
+      ],
+      "packages/demo/PKGBUILD": [
+        33188,
+        "pkgver=1\n"
+      ],
+      "packages/git-pkg": [
+        16877,
+        null
+      ],
+      "packages/git-pkg/.nvchecker.toml": [
+        33188,
+        "[git-pkg]\nsource=\"git\"\nuse_commit=true\n"
+      ],
+      "packages/git-pkg/PKGBUILD": [
+        33188,
+        "pkgver=1\n"
+      ]
+    }
+  },
+  "recipe/apply": {
+    "status": 0,
+    "stdout": "",
+    "stderr": "",
+    "calls": [
+      [
+        "git",
+        [
+          "-C",
+          "<fixture>/packages/demo",
+          "rev-parse",
+          "--is-inside-work-tree"
+        ],
+        "<fixture>"
+      ],
+      [
+        "pkgctl",
+        [
+          "version",
+          "upgrade",
+          "<fixture>/scratch/tmp.<TMP>/stage/demo"
+        ],
+        "<fixture>"
+      ],
+      [
+        "makepkg",
+        [
+          "--printsrcinfo"
+        ],
+        "<fixture>/scratch/tmp.<TMP>/stage/demo"
+      ]
+    ],
+    "tree": {
+      "packages/demo": [
+        16877,
+        null
+      ],
+      "packages/demo/.SRCINFO": [
+        33188,
+        "pkgbase = demo\n\tpkgver = 2\n\tpkgrel = 1\npkgname = demo\n"
+      ],
+      "packages/demo/.nvchecker.toml": [
+        33188,
+        "[demo]\nsource=\"github\"\n"
+      ],
+      "packages/demo/PKGBUILD": [
+        33188,
+        "pkgver=2\n"
+      ]
+    }
+  },
+  "recipe/defer": {
+    "status": 0,
+    "stdout": "",
+    "stderr": "Deferred demo: exact dependency unavailable: absent=3\n  Existing PKGBUILD and .SRCINFO left unchanged; retry when the dependency is available.\n",
+    "calls": [
+      [
+        "git",
+        [
+          "-C",
+          "<fixture>/packages/demo",
+          "rev-parse",
+          "--is-inside-work-tree"
+        ],
+        "<fixture>"
+      ],
+      [
+        "pkgctl",
+        [
+          "version",
+          "upgrade",
+          "<fixture>/scratch/tmp.<TMP>/stage/demo"
+        ],
+        "<fixture>"
+      ],
+      [
+        "makepkg",
+        [
+          "--printsrcinfo"
+        ],
+        "<fixture>/scratch/tmp.<TMP>/stage/demo"
+      ],
+      [
+        "pacman",
+        [
+          "--sync",
+          "--print",
+          "--print-format",
+          "%n",
+          "--noconfirm",
+          "--nodeps",
+          "--nodeps",
+          "absent=3"
+        ],
+        "<fixture>"
+      ],
+      [
+        "makepkg",
+        [
+          "--printsrcinfo"
+        ],
+        "<fixture>/packages/demo"
+      ]
+    ],
+    "tree": {
+      "packages/demo": [
+        16877,
+        null
+      ],
+      "packages/demo/.nvchecker.toml": [
+        33188,
+        "[demo]\nsource=\"github\"\n"
+      ],
+      "packages/demo/PKGBUILD": [
+        33188,
+        "pkgver=1\n"
+      ]
+    }
+  },
+  "aur/import": {
+    "status": 0,
+    "stdout": "Imported demo -> <fixture>/packages/demo\n",
+    "stderr": "",
+    "calls": [
+      [
+        "git",
+        [
+          "clone",
+          "--depth",
+          "1",
+          "--",
+          "https://aur.archlinux.org/demo.git",
+          "<fixture>/packages/.import.<TMP>"
+        ],
+        "<fixture>"
+      ]
+    ],
+    "tree": {
+      "packages/demo": [
+        16832,
+        null
+      ],
+      "packages/demo/PKGBUILD": [
+        33188,
+        "touch \"$FIXTURE/executed\"\n"
+      ]
+    }
+  },
+  "aur/auto": {
+    "status": 0,
+    "stdout": "Imported demo -> <fixture>/packages/demo\n",
+    "stderr": "",
+    "calls": [
+      [
+        "git",
+        [
+          "clone",
+          "--depth",
+          "1",
+          "--",
+          "https://aur.archlinux.org/demo.git",
+          "<fixture>/packages/.import.<TMP>"
+        ],
+        "<fixture>"
+      ],
+      [
+        "git",
+        [
+          "clone",
+          "--depth",
+          "1",
+          "--",
+          "https://gitlab.archlinux.org/archlinux/packaging/packages/demo.git",
+          "<fixture>/packages/.import.<TMP>"
+        ],
+        "<fixture>"
+      ]
+    ],
+    "tree": {
+      "packages/demo": [
+        16877,
+        null
+      ],
+      "packages/demo/PKGBUILD": [
+        33188,
+        "touch \"$FIXTURE/executed\"\n"
+      ]
+    }
+  },
+  "aur/forced": {
+    "status": 0,
+    "stdout": "Imported demo -> <fixture>/packages/demo\n",
+    "stderr": "",
+    "calls": [
+      [
+        "git",
+        [
+          "clone",
+          "--depth",
+          "1",
+          "--",
+          "https://aur.archlinux.org/demo.git",
+          "<fixture>/packages/.import.<TMP>"
+        ],
+        "<fixture>"
+      ]
+    ],
+    "tree": {
+      "packages/demo": [
+        16832,
+        null
+      ],
+      "packages/demo/PKGBUILD": [
+        33188,
+        "touch \"$FIXTURE/executed\"\n"
+      ]
+    }
+  }
+}

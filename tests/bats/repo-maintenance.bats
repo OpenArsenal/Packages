@@ -249,8 +249,8 @@ MOCK
   (
   tmp="$(mktemp -d)"
   trap 'rm -rf -- "$tmp"' EXIT
-  source "$root/.mise/lib/spec.sh"
-  source "$root/.mise/lib/repo/inspect.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/spec.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/repo/inspect.sh"
   source "$root/.mise/lib/repo/update.sh"
 
   pacman() {

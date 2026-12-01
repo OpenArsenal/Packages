@@ -10,9 +10,7 @@ codec_fixture() {
   fixture="$BATS_TEST_TMPDIR/fixture"
   dir="$fixture/packages/$name"
   mkdir -p "$dir" "$fixture/.mise/lib/pkg" "$fixture/.mise/scripts" "$fixture/bin"
-  cp "$root/.mise/lib/pkg/update.sh" "$fixture/.mise/lib/pkg/"
-  cp "$root/.mise/scripts/codec-sync.py" "$fixture/.mise/scripts/"
-  cp "$root/.mise/scripts/codec-ref.sh" "$fixture/.mise/scripts/"
+  cp "$root/.mise/lib/pkg/"{staging,codec}.py "$fixture/.mise/lib/pkg/"
   cp "$root/packages/$name/$script" "$dir/"
   cp "$root/packages/$name/.nvchecker.toml" "$dir/"
   export PATH="$fixture/bin:$PATH" TARGET_VERSION="$target"
@@ -145,7 +143,7 @@ RECIPE
 }
 
 @test "Codec pair replacement restores originals or retains backups if restoring fails" {
-  python3 -B - "$root/.mise/scripts/codec-sync.py" "$BATS_TEST_TMPDIR" <<'PY'
+  python3 -B - "$root/.mise/lib/pkg/codec.py" "$BATS_TEST_TMPDIR" <<'PY'
 import importlib.util
 import os
 from pathlib import Path

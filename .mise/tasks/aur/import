@@ -1,88 +1,18 @@
-#!/usr/bin/env bash
-#MISE lock="{{ vars.packaging_state_lock }}"
-#MISE description="Import AUR or Arch Linux packaging into packages/"
-#USAGE arg "<packages>" var=#true help="Package names or HTTPS packaging URLs"
-#USAGE flag "--source <source>" default="auto" help="Packaging source" {
-#USAGE   choices "auto" "aur" "archlinux"
-#USAGE }
-#USAGE flag "--force" help="Replace existing package directories after a successful import"
+#!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 6 contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+# MISE lock="{{ vars.packaging_state_lock }}"
+# MISE description="Import AUR or Arch Linux packaging into packages/"
+# USAGE arg "<packages>" var=#true help="Package names or HTTPS packaging URLs"
+# USAGE flag "--source <source>" default="auto" help="Packaging source" {
+# USAGE   choices "auto" "aur" "archlinux"
+# USAGE }
+# USAGE flag "--force" help="Replace existing package directories after a successful import"
 
-set -euo pipefail
+import sys
+from pathlib import Path
 
-source="${usage_source:-auto}"
-force="${usage_force:-false}"
-root="${PKGBUILDS_ROOT:-${MISE_CONFIG_ROOT:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)}}"
-source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
-packages=()
-task::read_args packages "${usage_packages:?Provide at least one package name or URL}"
-[[ ${#packages[@]} -gt 0 ]] || { echo 'Provide at least one package name or URL' >&2; exit 1; }
-destination="${PACKAGES_DIR:-$root/packages}"
-mkdir -p -- "$destination"
-temporary=""
-backup=""
-cleanup() {
-  if [[ -n "$temporary" ]]; then rm -rf -- "$temporary"; fi
-  if [[ -n "$backup" ]]; then
-    if [[ -e "$backup/original" || -L "$backup/original" ]]; then
-      printf 'error: original recipe retained at: %s\n' "$backup/original" >&2
-    else
-      rmdir -- "$backup"
-    fi
-  fi
-}
-trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib/aur"))
+from import_recipe import main
 
-for package in "${packages[@]}"; do
-  package="${package%/}"
-  name="${package##*/}"
-  name="${name%.git}"
-  [[ "$name" =~ ^[a-zA-Z0-9][a-zA-Z0-9@._+-]*$ ]] || { echo "Invalid package name: $name" >&2; exit 1; }
-  target="$destination/$name"
-  if [[ -e "$target" || -L "$target" ]]; then
-    [[ "$force" == true ]] || { echo "$target already exists; use --force to replace it." >&2; exit 1; }
-  fi
-
-  case "$package" in
-    https://archlinux.org/packages/*) urls=("https://gitlab.archlinux.org/archlinux/packaging/packages/$name.git") ;;
-    https://*) urls=("$package") ;;
-    *)
-      case "$source" in
-        aur) urls=("https://aur.archlinux.org/$name.git") ;;
-        archlinux) urls=("https://gitlab.archlinux.org/archlinux/packaging/packages/$name.git") ;;
-        auto) urls=("https://aur.archlinux.org/$name.git" "https://gitlab.archlinux.org/archlinux/packaging/packages/$name.git") ;;
-      esac
-      ;;
-  esac
-
-  temporary="$(mktemp -d "$destination/.import.XXXXXX")"
-  imported=false
-  for url in "${urls[@]}"; do
-    if git clone --depth 1 -- "$url" "$temporary"; then imported=true; break; fi
-    rm -rf -- "$temporary"
-  done
-  [[ "$imported" == true && -f "$temporary/PKGBUILD" && ! -L "$temporary/PKGBUILD" ]] || { echo "Could not import a regular PKGBUILD for $name." >&2; exit 1; }
-
-  # Only replace an existing recipe after the new clone has been verified.
-  rm -rf -- "$temporary/.git"
-  if [[ -e "$target" || -L "$target" ]]; then
-    [[ "$force" == true ]] || { echo "$target appeared during import; not replacing it." >&2; exit 1; }
-    backup="$(mktemp -d "$destination/.import-backup.XXXXXX")"
-    mv -T -- "$target" "$backup/original"
-  fi
-  # Older mv versions return success when -n skips a move. Check the source too.
-  if ! mv -nT -- "$temporary" "$target" || [[ -e "$temporary" ]]; then
-    echo "error: unable to install imported recipe: $target" >&2
-    if [[ -n "$backup" ]]; then
-      mv -nT -- "$backup/original" "$target" || true
-    fi
-    exit 1
-  fi
-  temporary=""
-  if [[ -n "$backup" ]]; then
-    rm -rf --one-file-system -- "$backup"
-    backup=""
-  fi
-  echo "Imported $name -> $target"
-done
+raise SystemExit(main())

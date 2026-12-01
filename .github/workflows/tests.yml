@@ -29,10 +29,11 @@ jobs:
           import sys
           from pathlib import Path
           for name in sys.argv[1:]:
-              ast.parse(Path(name).read_bytes(), filename=name)
+              ast.parse(Path(name).read_bytes(), filename=name, feature_version=(3, 11))
           ' .mise/lib/packaging_env.py .mise/tasks/doctor .mise/tasks/py/* \
             .mise/tasks/check-installed .mise/tasks/pkg/{clean,select-installed} .mise/tasks/repo/config \
-            .mise/lib/pkg/{clean,installed_selection}.py .mise/lib/repo/config.py
+            .mise/lib/pkg/{clean,installed_selection,codec,staging}.py .mise/lib/repo/config.py \
+            .mise/tasks/aur/import .mise/lib/aur/import_recipe.py
       - name: Lint Bash helpers and mise tasks with ShellCheck
         run: mise run lint:shell
       - name: Root shared tests (unit + integration)
@@ -51,7 +52,8 @@ jobs:
 
   native-python:
     name: Native Python on Arch
-    runs-on: ubuntu-latest
+    # Pin the hosted VM used for nested unprivileged user namespaces.
+    runs-on: ubuntu-22.04
     timeout-minutes: 15
     env:
       ARCH_IMAGE: docker.io/archlinux/archlinux@sha256:b7bc5f08ba48a6387964fa4de01641766c8fe10d72b1afbe12517de6c0c590d8
@@ -59,7 +61,13 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0, Node 24
         with:
           persist-credentials: false
-      - name: Provision in Arch and run native checks offline
+      - name: Prepare the namespace launcher
+        run: |
+          if ! command -v bwrap >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends bubblewrap
+          fi
+      - name: Provision the pinned Arch userspace
         run: |
           set -euo pipefail
           container="packaging-python-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -69,22 +77,38 @@ jobs:
             pacman -Syu --noconfirm --needed python git mise ninja jq
             pacman -Q python pacman gcc binutils pkgconf ninja mise
             pkg-config --modversion libalpm
-            useradd -m toolkit
+            useradd --uid "$1" --create-home toolkit
             install -d -o toolkit -g toolkit /work
-          '
-          git archive HEAD .mise pyproject.toml uv.lock tests/packaging-python tests/fixtures/planner-contract.json tests/fixtures/bash-planner.sh tests/fixtures/installed-bash tests/fixtures/python-entrypoints-bash tests/fixtures/phase5a-installed |
+          ' -- "$(id -u)"
+          git archive HEAD .mise pyproject.toml uv.lock tests/packaging-python tests/fixtures/planner-contract.json tests/fixtures/bash-planner.sh tests/fixtures/installed-bash tests/fixtures/python-entrypoints-bash tests/fixtures/phase5a-installed tests/fixtures/phase6-maintenance packages/{chromium-ffmpeg,vivaldi-ffmpeg}/update-ffmpeg-ref.sh |
             docker exec -i -u toolkit "$container" tar -x -C /work
           docker exec -u toolkit -w /work "$container" bash -euc '
-            sha256sum uv.lock > /tmp/packaging-python-lock.sha
             mise trust .mise/config.toml
             mise install aqua:astral-sh/uv
             mise run py:sync --dev
           '
-          docker network disconnect bridge "$container"
-          docker exec -u toolkit -w /work "$container" bash -euc '
-            mise run doctor --python
-            mise run py:lint
-            mise run py:fmt --check
-            mise run py:test
-            sha256sum -c /tmp/packaging-python-lock.sha
-          '
+          docker stop "$container"
+          mkdir -m 700 "$RUNNER_TEMP/native-arch"
+          docker export "$container" | tar --no-same-owner --no-same-permissions \
+            --exclude='dev/*' -xf - -C "$RUNNER_TEMP/native-arch"
+
+      - name: Run the unprivileged offline native suite
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/native-arch"
+          git show HEAD:uv.lock | cmp - "$root/work/uv.lock"
+          env -i PATH=/usr/bin:/bin bwrap --unshare-all --unshare-user --new-session \
+            --die-with-parent --cap-drop ALL --ro-bind "$root" / \
+            --bind "$root/work" /work --bind "$root/home/toolkit" /home/toolkit \
+            --dev /dev --proc /proc --tmpfs /run --tmpfs /tmp --chdir /work \
+            --setenv HOME /home/toolkit --setenv MISE_OFFLINE true \
+            --setenv MISE_TRUSTED_CONFIG_PATHS /work \
+            /usr/bin/bash -euc '
+              id -u | grep -Exq "[1-9][0-9]*"
+              grep -Eq "^CapEff:[[:space:]]+0+$" /proc/self/status
+              mise run doctor --python
+              mise run py:lint
+              mise run py:fmt --check
+              mise run py:test
+            '
+          git show HEAD:uv.lock | cmp - "$root/work/uv.lock"

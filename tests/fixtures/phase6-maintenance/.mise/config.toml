@@ -1,0 +1,5 @@
+[vars]
+packaging_state_lock = "phase6-frozen-maintenance"
+
+[settings.task]
+run_auto_install = false

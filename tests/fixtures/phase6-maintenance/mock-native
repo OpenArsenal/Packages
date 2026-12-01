@@ -1,0 +1,58 @@
+#!/usr/bin/python3 -IB
+"""Controlled upstream and Arch commands for disposable maintenance fixtures."""
+import base64
+import json
+import os
+import sys
+from pathlib import Path
+
+command = Path(sys.argv[0]).name
+args = sys.argv[1:]
+root = Path(os.environ["FIXTURE"])
+with (root / "calls").open("a") as log:
+    print(json.dumps([command, args, os.getcwd()]), file=log)
+case = os.environ["CASE"]
+ref = "ab" * 20
+if command == "curl":
+    output = Path(args[args.index("-o") + 1])
+    output.write_bytes(base64.b64encode(f"   'ffmpeg_revision': '{ref}'".encode()))
+    if case == "partial":
+        sys.exit(18)
+    if case == "decode":
+        output.write_bytes(b"!!!!")
+    print("404" if case == "fallback" and "/1.2.3.2/" in args[-1] else "200", end="")
+elif command == "nvchecker":
+    print(json.dumps(dict(name="chromium-ffmpeg", version="8.1.1_1.2.3.2", event="updated")))
+elif command == "updpkgsums":
+    p = Path("PKGBUILD")
+    p.write_bytes(p.read_bytes().replace(b"sums=('old')", b"sums=('fixture')"))
+elif command == "makepkg":
+    print("pkgbase = chromium-ffmpeg\n\tpkgver = 8.1.1_1.2.3.2\n\tpkgrel = 1\n\tsource = " + ref + "\npkgname = chromium-ffmpeg" if Path.cwd().name == "chromium-ffmpeg" else "pkgbase = demo\n\tpkgver = 2\n\tpkgrel = 1\npkgname = demo")
+    if case == "defer":
+        print("\tdepends = absent=3")
+elif command == "vercmp":
+    a, b = [tuple(map(int, x.split("."))) for x in args]
+    print((a > b) - (a < b))
+elif command == "pkgctl":
+    if args[1] == "upgrade":
+        (Path(args[-1]) / "PKGBUILD").write_bytes(b"pkgver=2\n")
+    elif case == "mixed":
+        print(json.dumps([dict(pkgbase=n, status="success", message=None, out_of_date=True, local_version="1.gabcdef0", upstream_version="b"*40) for n in ("demo","git-pkg")]))
+    else:
+        print("  ! demo: upgrade from version 1 to 2", file=sys.stderr)
+        sys.exit(2)
+elif command == "pacman":
+    sys.exit(1)
+elif command == "git":
+    if args[0] == "-C":
+        sys.exit(1)
+    assert args[:4] == ["clone","--depth","1","--"]
+    dst = Path(args[-1])
+    dst.mkdir(exist_ok=True)
+    if case == "auto" and "aur.archlinux" in args[-2]:
+        (dst/"partial").touch()
+        sys.exit(47)
+    (dst/".git").mkdir()
+    (dst/"PKGBUILD").write_text('touch "$FIXTURE/executed"\n')
+else:
+    sys.exit(97)

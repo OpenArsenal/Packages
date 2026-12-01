@@ -1,0 +1,798 @@
+{
+  "baseline": "70bfa5bf22e5138706f02c75569024b40b61d7a1",
+  "environment": "Offline disposable CachyOS, distro Python 3.14, one CPU for the benchmark, provisioned checkout",
+  "timing": "Nine fresh fixture pairs per case, alternating execution order. Milliseconds from subprocess launch through exit. Fixture setup excluded. One separate ptrace replay per implementation counted successful exec events and executable images.",
+  "native": "Calls recorded at the controlled git, pkgctl, makepkg, nvchecker, vercmp, curl, updpkgsums and pacman boundaries. Both defer cases use the real native pacman with identical synthetic initialized databases. The binaries histogram includes the real setup and lookup processes.",
+  "cases": [
+    {
+      "workflow": "recipe",
+      "fixture": "release",
+      "bash_reference": {
+        "samples_ms": [
+          76.87,
+          67.03,
+          71.51,
+          78.12,
+          67.13,
+          72.33,
+          67.71,
+          69.52,
+          63.09
+        ],
+        "median": 70,
+        "min": 63,
+        "max": 78,
+        "execs": 10,
+        "native": {
+          "pkgctl": 1
+        },
+        "binaries": {
+          "env": 1,
+          "bash": 1,
+          "dirname": 2,
+          "mktemp": 1,
+          "find": 1,
+          "sort": 1,
+          "rm": 1,
+          "python3.14": 2
+        }
+      },
+      "python_candidate": {
+        "samples_ms": [
+          302.14,
+          298.89,
+          300.82,
+          298.54,
+          313.82,
+          295.63,
+          287.44,
+          284.1,
+          297.17
+        ],
+        "median": 299,
+        "min": 284,
+        "max": 314,
+        "execs": 5,
+        "native": {
+          "pkgctl": 1
+        },
+        "binaries": {
+          "env": 1,
+          "python3.14": 4
+        }
+      }
+    },
+    {
+      "workflow": "recipe",
+      "fixture": "list",
+      "bash_reference": {
+        "samples_ms": [
+          87.32,
+          85.77,
+          94.62,
+          89.22,
+          91.23,
+          86.5,
+          85.0,
+          89.56,
+          85.75
+        ],
+        "median": 87,
+        "min": 85,
+        "max": 95,
+        "execs": 14,
+        "native": {
+          "pkgctl": 1
+        },
+        "binaries": {
+          "env": 1,
+          "bash": 1,
+          "dirname": 2,
+          "mktemp": 2,
+          "sort": 1,
+          "find": 1,
+          "rm": 2,
+          "python3.14": 3,
+          "tee": 1
+        }
+      },
+      "python_candidate": {
+        "samples_ms": [
+          309.67,
+          288.57,
+          292.12,
+          299.14,
+          293.28,
+          291.35,
+          282.99,
+          311.37,
+          300.63
+        ],
+        "median": 293,
+        "min": 283,
+        "max": 311,
+        "execs": 6,
+        "native": {
+          "pkgctl": 1
+        },
+        "binaries": {
+          "env": 1,
+          "python3.14": 4,
+          "tee": 1
+        }
+      }
+    },
+    {
+      "workflow": "recipe",
+      "fixture": "mixed",
+      "bash_reference": {
+        "samples_ms": [
+          111.22,
+          105.02,
+          104.96,
+          99.93,
+          99.67,
+          106.36,
+          98.85,
+          107.32,
+          96.94
+        ],
+        "median": 105,
+        "min": 97,
+        "max": 111,
+        "execs": 11,
+        "native": {
+          "pkgctl": 1
+        },
+        "binaries": {
+          "env": 1,
+          "bash": 1,
+          "dirname": 2,
+          "mktemp": 1,
+          "sort": 1,
+          "find": 1,
+          "rm": 1,
+          "python3.14": 3
+        }
+      },
+      "python_candidate": {
+        "samples_ms": [
+          300.06,
+          314.35,
+          297.33,
+          302.12,
+          293.47,
+          302.37,
+          300.81,
+          299.66,
+          300.4
+        ],
+        "median": 300,
+        "min": 293,
+        "max": 314,
+        "execs": 5,
+        "native": {
+          "pkgctl": 1
+        },
+        "binaries": {
+          "env": 1,
+          "python3.14": 4
+        }
+      }
+    },
+    {
+      "workflow": "recipe",
+      "fixture": "apply",
+      "bash_reference": {
+        "samples_ms": [
+          144.89,
+          143.55,
+          159.72,
+          146.63,
+          150.59,
+          155.5,
+          152.85,
+          147.3,
+          142.34
+        ],
+        "median": 147,
+        "min": 142,
+        "max": 160,
+        "execs": 46,
+        "native": {
+          "git": 1,
+          "pkgctl": 1,
+          "makepkg": 1
+        },
+        "binaries": {
+          "env": 1,
+          "bash": 1,
+          "dirname": 2,
+          "mktemp": 5,
+          "sort": 2,
+          "find": 1,
+          "rm": 5,
+          "python3.14": 4,
+          "mkdir": 2,
+          "cp": 3,
+          "grep": 4,
+          "mv": 3,
+          "uname": 1,
+          "gawk": 7,
+          "cat": 2,
+          "chmod": 2,
+          "cmp": 1
+        }
+      },
+      "python_candidate": {
+        "samples_ms": [
+          362.06,
+          339.46,
+          349.62,
+          338.69,
+          359.9,
+          346.95,
+          345.6,
+          340.01,
+          352.17
+        ],
+        "median": 347,
+        "min": 339,
+        "max": 362,
+        "execs": 8,
+        "native": {
+          "git": 1,
+          "pkgctl": 1,
+          "makepkg": 1
+        },
+        "binaries": {
+          "env": 1,
+          "python3.14": 6,
+          "cp": 1
+        }
+      }
+    },
+    {
+      "workflow": "recipe",
+      "fixture": "defer",
+      "bash_reference": {
+        "samples_ms": [
+          211.95,
+          208.76,
+          203.68,
+          237.68,
+          199.52,
+          220.21,
+          248.08,
+          223.45,
+          215.35
+        ],
+        "median": 215,
+        "min": 200,
+        "max": 248,
+        "execs": 47,
+        "native": {
+          "git": 1,
+          "pkgctl": 1,
+          "makepkg": 2,
+          "pacman": 1
+        },
+        "binaries": {
+          "env": 1,
+          "bash": 1,
+          "dirname": 2,
+          "mktemp": 2,
+          "sort": 5,
+          "find": 1,
+          "rm": 2,
+          "python3.14": 6,
+          "mkdir": 2,
+          "cp": 2,
+          "grep": 4,
+          "mv": 1,
+          "uname": 2,
+          "gawk": 15,
+          "pacman": 1
+        }
+      },
+      "python_candidate": {
+        "samples_ms": [
+          579.68,
+          589.38,
+          645.72,
+          598.12,
+          555.17,
+          602.55,
+          605.81,
+          588.59,
+          623.54
+        ],
+        "median": 598,
+        "min": 555,
+        "max": 646,
+        "execs": 27,
+        "native": {
+          "git": 1,
+          "pkgctl": 1,
+          "makepkg": 2,
+          "pacman": 1
+        },
+        "binaries": {
+          "env": 1,
+          "python3.14": 14,
+          "cp": 1,
+          "unshare": 1,
+          "mount": 3,
+          "setpriv": 1,
+          "pacman-conf": 4,
+          "bsdtar": 1,
+          "pacman": 1
+        }
+      }
+    },
+    {
+      "workflow": "codec",
+      "fixture": "exact",
+      "bash_reference": {
+        "samples_ms": [
+          38.28,
+          38.01,
+          39.86,
+          37.47,
+          37.36,
+          37.16,
+          37.12,
+          36.82,
+          36.97
+        ],
+        "median": 37,
+        "min": 37,
+        "max": 40,
+        "execs": 17,
+        "native": {
+          "curl": 1
+        },
+        "binaries": {
+          "bash": 2,
+          "dirname": 1,
+          "mktemp": 2,
+          "python3.14": 1,
+          "cat": 1,
+          "rm": 1,
+          "grep": 3,
+          "base64": 2,
+          "sed": 1,
+          "head": 1,
+          "gawk": 1,
+          "mv": 1
+        }
+      },
+      "python_candidate": {
+        "samples_ms": [
+          65.32,
+          64.5,
+          66.94,
+          64.49,
+          62.64,
+          63.26,
+          62.08,
+          62.03,
+          62.7
+        ],
+        "median": 63,
+        "min": 62,
+        "max": 67,
+        "execs": 6,
+        "native": {
+          "curl": 1
+        },
+        "binaries": {
+          "bash": 1,
+          "dirname": 1,
+          "env": 1,
+          "python3.14": 2,
+          "base64": 1
+        }
+      }
+    },
+    {
+      "workflow": "codec",
+      "fixture": "fallback",
+      "bash_reference": {
+        "samples_ms": [
+          83.69,
+          61.15,
+          61.28,
+          61.12,
+          61.11,
+          61.37,
+          63.73,
+          61.15,
+          60.98
+        ],
+        "median": 61,
+        "min": 61,
+        "max": 84,
+        "execs": 20,
+        "native": {
+          "curl": 2
+        },
+        "binaries": {
+          "bash": 2,
+          "dirname": 1,
+          "mktemp": 3,
+          "python3.14": 2,
+          "rm": 2,
+          "cat": 1,
+          "grep": 3,
+          "base64": 2,
+          "sed": 1,
+          "head": 1,
+          "gawk": 1,
+          "mv": 1
+        }
+      },
+      "python_candidate": {
+        "samples_ms": [
+          107.6,
+          83.96,
+          84.09,
+          84.98,
+          84.18,
+          85.1,
+          86.28,
+          84.17,
+          85.29
+        ],
+        "median": 85,
+        "min": 84,
+        "max": 108,
+        "execs": 7,
+        "native": {
+          "curl": 2
+        },
+        "binaries": {
+          "bash": 1,
+          "dirname": 1,
+          "env": 1,
+          "python3.14": 3,
+          "base64": 1
+        }
+      }
+    },
+    {
+      "workflow": "codec",
+      "fixture": "latest",
+      "bash_reference": {
+        "samples_ms": [
+          271.74,
+          209.32,
+          210.08,
+          210.53,
+          213.27,
+          209.15,
+          211.95,
+          209.08,
+          208.53
+        ],
+        "median": 210,
+        "min": 209,
+        "max": 272,
+        "execs": 29,
+        "native": {
+          "git": 1,
+          "nvchecker": 1,
+          "vercmp": 2,
+          "curl": 1,
+          "updpkgsums": 1,
+          "makepkg": 1
+        },
+        "binaries": {
+          "bash": 4,
+          "dirname": 2,
+          "python3.14": 8,
+          "mkdir": 1,
+          "cp": 1,
+          "mktemp": 2,
+          "cat": 1,
+          "rm": 1,
+          "grep": 3,
+          "base64": 2,
+          "sed": 1,
+          "head": 1,
+          "gawk": 1,
+          "mv": 1
+        }
+      },
+      "python_candidate": {
+        "samples_ms": [
+          197.09,
+          197.53,
+          197.72,
+          197.15,
+          196.77,
+          196.02,
+          198.14,
+          196.79,
+          198.93
+        ],
+        "median": 197,
+        "min": 196,
+        "max": 199,
+        "execs": 13,
+        "native": {
+          "git": 1,
+          "nvchecker": 1,
+          "vercmp": 2,
+          "curl": 1,
+          "updpkgsums": 1,
+          "makepkg": 1
+        },
+        "binaries": {
+          "bash": 1,
+          "dirname": 1,
+          "env": 1,
+          "python3.14": 8,
+          "cp": 1,
+          "base64": 1
+        }
+      }
+    },
+    {
+      "workflow": "codec",
+      "fixture": "noop",
+      "bash_reference": {
+        "samples_ms": [
+          225.96,
+          210.1,
+          210.38,
+          208.46,
+          207.75,
+          209.43,
+          209.03,
+          209.8,
+          208.62
+        ],
+        "median": 209,
+        "min": 208,
+        "max": 226,
+        "execs": 29,
+        "native": {
+          "git": 1,
+          "nvchecker": 1,
+          "vercmp": 2,
+          "curl": 1,
+          "updpkgsums": 1,
+          "makepkg": 1
+        },
+        "binaries": {
+          "bash": 4,
+          "dirname": 2,
+          "python3.14": 8,
+          "mkdir": 1,
+          "cp": 1,
+          "mktemp": 2,
+          "cat": 1,
+          "rm": 1,
+          "base64": 2,
+          "grep": 3,
+          "head": 1,
+          "sed": 1,
+          "gawk": 1,
+          "mv": 1
+        }
+      },
+      "python_candidate": {
+        "samples_ms": [
+          198.54,
+          198.68,
+          197.77,
+          196.38,
+          243.77,
+          197.08,
+          195.66,
+          195.55,
+          196.89
+        ],
+        "median": 197,
+        "min": 196,
+        "max": 244,
+        "execs": 13,
+        "native": {
+          "git": 1,
+          "nvchecker": 1,
+          "vercmp": 2,
+          "curl": 1,
+          "updpkgsums": 1,
+          "makepkg": 1
+        },
+        "binaries": {
+          "bash": 1,
+          "dirname": 1,
+          "env": 1,
+          "python3.14": 8,
+          "cp": 1,
+          "base64": 1
+        }
+      }
+    },
+    {
+      "workflow": "aur",
+      "fixture": "import",
+      "bash_reference": {
+        "samples_ms": [
+          63.17,
+          41.1,
+          40.67,
+          41.29,
+          41.04,
+          41.03,
+          40.82,
+          42.19,
+          41.99
+        ],
+        "median": 41,
+        "min": 41,
+        "max": 63,
+        "execs": 10,
+        "native": {
+          "git": 1
+        },
+        "binaries": {
+          "env": 1,
+          "bash": 1,
+          "dirname": 2,
+          "python3.14": 2,
+          "mkdir": 1,
+          "mktemp": 1,
+          "rm": 1,
+          "mv": 1
+        }
+      },
+      "python_candidate": {
+        "samples_ms": [
+          71.7,
+          56.05,
+          55.66,
+          55.9,
+          56.22,
+          55.73,
+          55.77,
+          55.82,
+          55.62
+        ],
+        "median": 56,
+        "min": 56,
+        "max": 72,
+        "execs": 4,
+        "native": {
+          "git": 1
+        },
+        "binaries": {
+          "env": 1,
+          "python3.14": 2,
+          "mv": 1
+        }
+      }
+    },
+    {
+      "workflow": "aur",
+      "fixture": "auto",
+      "bash_reference": {
+        "samples_ms": [
+          63.4,
+          63.65,
+          63.26,
+          63.73,
+          63.41,
+          63.63,
+          63.56,
+          63.4,
+          64.76
+        ],
+        "median": 64,
+        "min": 63,
+        "max": 65,
+        "execs": 12,
+        "native": {
+          "git": 2
+        },
+        "binaries": {
+          "env": 1,
+          "bash": 1,
+          "dirname": 2,
+          "python3.14": 3,
+          "mkdir": 1,
+          "mktemp": 1,
+          "rm": 2,
+          "mv": 1
+        }
+      },
+      "python_candidate": {
+        "samples_ms": [
+          77.66,
+          77.81,
+          77.91,
+          77.94,
+          77.95,
+          77.63,
+          78.07,
+          78.69,
+          80.4
+        ],
+        "median": 78,
+        "min": 78,
+        "max": 80,
+        "execs": 5,
+        "native": {
+          "git": 2
+        },
+        "binaries": {
+          "env": 1,
+          "python3.14": 3,
+          "mv": 1
+        }
+      }
+    },
+    {
+      "workflow": "aur",
+      "fixture": "forced",
+      "bash_reference": {
+        "samples_ms": [
+          42.57,
+          42.69,
+          43.41,
+          42.59,
+          42.46,
+          43.66,
+          42.41,
+          42.7,
+          42.71
+        ],
+        "median": 43,
+        "min": 42,
+        "max": 44,
+        "execs": 13,
+        "native": {
+          "git": 1
+        },
+        "binaries": {
+          "env": 1,
+          "bash": 1,
+          "dirname": 2,
+          "python3.14": 2,
+          "mkdir": 1,
+          "mktemp": 2,
+          "rm": 2,
+          "mv": 2
+        }
+      },
+      "python_candidate": {
+        "samples_ms": [
+          56.78,
+          57.62,
+          58.86,
+          58.13,
+          56.82,
+          56.97,
+          56.91,
+          56.51,
+          56.83
+        ],
+        "median": 57,
+        "min": 57,
+        "max": 59,
+        "execs": 6,
+        "native": {
+          "git": 1
+        },
+        "binaries": {
+          "env": 1,
+          "python3.14": 2,
+          "mv": 2,
+          "rm": 1
+        }
+      }
+    }
+  ]
+}

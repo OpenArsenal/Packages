@@ -73,7 +73,7 @@ setup() {
 
 @test "Dependency planner preserves version constraints" {
   (
-  source "$root/.mise/lib/spec.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/spec.sh"
   source "$root/tests/fixtures/bash-planner.sh"
   tmp="$(mktemp -d)"
   trap 'rm -rf -- "$tmp"' EXIT
@@ -94,8 +94,8 @@ setup() {
   mkdir -p "$tmp/repo"
   export REPO_DB="$tmp/repo/test.db"
   touch "$REPO_DB"
-  source "$root/.mise/lib/spec.sh"
-  source "$root/.mise/lib/repo/inspect.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/spec.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/repo/inspect.sh"
 
   bsdtar() {
     case "$1" in
@@ -156,8 +156,8 @@ MOCK
   trap 'rm -rf -- "$tmp"' EXIT
   export PKGBUILDS_ROOT="$root" REPO_DIR="$tmp/repo" REPO_DB="$tmp/missing.db"
   mkdir -p "$REPO_DIR" "$tmp/packages"
-  source "$root/.mise/lib/repo.sh"
-  source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/repo.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/pkg.sh"
   source "$root/tests/fixtures/bash-planner.sh"
 
   recipe() {
@@ -221,8 +221,8 @@ MOCK
   trap 'rm -rf -- "$tmp"' EXIT
   export PKGBUILDS_ROOT="$root" REPO_DIR="$tmp/repo" REPO_DB="$tmp/missing.db"
   mkdir -p "$REPO_DIR" "$tmp/packages"
-  source "$root/.mise/lib/repo.sh"
-  source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/repo.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/pkg.sh"
   source "$root/tests/fixtures/bash-planner.sh"
 
   recipe() {
@@ -346,8 +346,8 @@ MOCK
   trap 'rm -rf -- "$tmp"' EXIT
   export PKGBUILDS_ROOT="$root" REPO_DIR="$tmp/repo" REPO_DB="$tmp/missing.db"
   mkdir -p "$REPO_DIR" "$tmp/packages"
-  source "$root/.mise/lib/repo.sh"
-  source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/repo.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/pkg.sh"
   source "$root/tests/fixtures/bash-planner.sh"
 
   mkdir -p "$tmp/packages/foo" "$tmp/packages/app"
@@ -402,8 +402,8 @@ MOCK
   touch "$tmp/packages/app/PKGBUILD"
   printf 'pkgbase = app\n\tpkgver = 1\n\tpkgrel = 1\n\npkgname = app\n' \
     >"$tmp/packages/app/.SRCINFO"
-  source "$root/.mise/lib/repo.sh"
-  source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/repo.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/pkg.sh"
   source "$root/tests/fixtures/bash-planner.sh"
 
   pkg::metadata_outputs() {
@@ -549,8 +549,8 @@ MOCK
   printf 'pkgbase = libdemo\n\tpkgver = 2\n\tpkgrel = 1\npkgname = libdemo\n' \
     >"$packages/libdemo/.SRCINFO"
 
-  source "$root/.mise/lib/repo.sh"
-  source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/repo.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/pkg.sh"
   source "$root/tests/fixtures/bash-planner.sh"
   repo::index_reset
   REPO_INDEX_DIR="$REPO_DIR"
@@ -706,8 +706,8 @@ MOCK
   printf 'pkgbase = app\n\tpkgver = 1\n\tpkgrel = 1\n\tdepends = virtual-api\npkgname = app\n' \
     >"$packages/app/.SRCINFO"
 
-  source "$root/.mise/lib/repo.sh"
-  source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/repo.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/pkg.sh"
   source "$root/tests/fixtures/bash-planner.sh"
   repo::index_reset
   REPO_INDEX_DIR="$REPO_DIR"
@@ -786,8 +786,8 @@ MOCK
     else printf '%s\n' 0
     fi
   }
-  source "$root/.mise/lib/repo.sh"
-  source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/repo.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/pkg.sh"
   source "$root/tests/fixtures/bash-planner.sh"
   pkg::pacman_can_resolve() { return 1; }
   pkg::build_plan() { touch "$tmp/build-started"; }
@@ -865,8 +865,8 @@ MOCK
   mkdir -p "$package" "$REPO_DIR"
   touch "$package/PKGBUILD"
 
-  source "$root/.mise/lib/repo.sh"
-  source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/repo.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/pkg.sh"
   source "$root/tests/fixtures/bash-planner.sh"
   repo::index_reset
   REPO_INDEX_DIR="$REPO_DIR"
@@ -1042,8 +1042,8 @@ MOCK
   printf 'pkgbase = consumer\n\tpkgver = 1\n\tpkgrel = 1\n\tdepends = browser>=2\npkgname = consumer\n' \
     >"$packages/consumer/.SRCINFO"
 
-  source "$root/.mise/lib/repo.sh"
-  source "$root/.mise/lib/pkg.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/repo.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/pkg.sh"
   source "$root/tests/fixtures/bash-planner.sh"
 
   vercmp() {

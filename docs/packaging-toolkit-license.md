@@ -18,6 +18,12 @@ Python tests. The installed checker retains its Phase 4 attribution. The
 remaining Bash planner callers invoke the readiness probe and planner as
 separate processes. The frozen Bash
 test oracles retain the original Bash code's licensing.
+Phase 6 extends the same scope to the recipe updater, shared catalog, staging
+and codec modules under `.mise/lib/pkg/`, the native dependency probe, the AUR
+importer under `.mise/lib/aur/`, their entrypoints and their Python tests.
+The relocated public trust helper retains its Phase 3 notice. The two
+package-local codec forwarding scripts carry the toolkit license. Package
+recipes, patches and application runtime files retain their own terms.
 The full license text is in [LICENSES/GPL-3.0-or-later.txt](../LICENSES/GPL-3.0-or-later.txt).
 
 This is not a repository-wide license. It does not change the license of

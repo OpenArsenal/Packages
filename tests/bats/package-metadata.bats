@@ -31,18 +31,18 @@ printf '%s\n' "$@" >"$TEST_TMP/pkgctl-args"
 MOCK
   chmod +x "$tmp/bin/pkgctl"
   for input in "$PACKAGES_FILE" "$tmp/dangling" "$tmp/missing-parent/selection"; do
-    if PACKAGES_FILE="$input" usage_apply=true bash "$root/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
+    if PACKAGES_FILE="$input" usage_apply=true bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
       fail "update accepted invalid selection file: $input"
     fi
   done
   for input in '../outside' escape; do
-    if usage_package="$input" usage_apply=true bash "$root/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
+    if usage_package="$input" usage_apply=true bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
       fail "update accepted an outside recipe: $input"
     fi
   done
   [[ ! -e "$tmp/pkgctl-args" ]] || fail 'an unsafe selection reached pkgctl'
 
-  (cd "$root" && mise run pkg:update --verbose -- 'with spaces' other) >"$tmp/log" 2>&1 || fail "mise update failed: $(cat "$tmp/log")"
+  (cd "$root/tests/fixtures/phase6-maintenance" && mise run pkg:update --verbose -- 'with spaces' other) >"$tmp/log" 2>&1 || fail "mise update failed: $(cat "$tmp/log")"
   [[ "$(cat "$tmp/pkgctl-args")" == "$(printf '%s\n' version check --verbose "$PACKAGES_DIR/with spaces" "$PACKAGES_DIR/other")" ]] ||
     fail 'mise update lost a package argument boundary'
   )
@@ -80,7 +80,7 @@ MOCK
   chmod +x "$tmp/bin/"*
 
   for mode in fail empty incomplete; do
-    if MAKEPKG_MODE="$mode" bash "$root/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
+    if MAKEPKG_MODE="$mode" bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
       fail "pkg update accepted $mode metadata generation"
     fi
     cmp -s "$tmp/original" "$PACKAGES_DIR/demo/.SRCINFO" ||
@@ -92,7 +92,7 @@ MOCK
     fi
   done
 
-  if EDIT_RECIPE_DURING_UPDATE=true bash "$root/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
+  if EDIT_RECIPE_DURING_UPDATE=true bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
     fail 'update accepted a changed working recipe'
   fi
   grep -qx 'user edit' "$PACKAGES_DIR/demo/PKGBUILD" || fail 'update overwrote a concurrent edit'
@@ -108,12 +108,12 @@ esac
 exec /usr/bin/mv "$@"
 MOCK
   chmod +x "$tmp/bin/mv"
-  if MOVE_MODE=install-fails bash "$root/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
+  if MOVE_MODE=install-fails bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
     fail 'update accepted a failed .SRCINFO commit'
   fi
   grep -qx 'pkgver=1' "$PACKAGES_DIR/demo/PKGBUILD" || fail 'failed .SRCINFO commit did not restore PKGBUILD'
   cmp -s "$tmp/original" "$PACKAGES_DIR/demo/.SRCINFO" || fail 'failed .SRCINFO commit changed metadata'
-  if MOVE_MODE=restore-fails bash "$root/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
+  if MOVE_MODE=restore-fails bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/log" 2>&1; then
     fail 'update accepted a failed rollback'
   fi
   local backups=("$PACKAGES_DIR/demo"/.PKGBUILD.backup.*)
@@ -122,7 +122,7 @@ MOCK
   /usr/bin/mv -fT -- "${backups[0]}" "$PACKAGES_DIR/demo/PKGBUILD"
   rm -- "$tmp/bin/mv"
 
-  MAKEPKG_MODE=ok bash "$root/.mise/tasks/pkg/update" >"$tmp/log" 2>&1 ||
+  MAKEPKG_MODE=ok bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/log" 2>&1 ||
     fail "pkg update failed on success: $(cat "$tmp/log")"
   grep -q 'pkgver = 2' "$PACKAGES_DIR/demo/.SRCINFO" ||
     fail 'pkg update did not refresh valid metadata'
@@ -270,7 +270,7 @@ MOCK
   trap 'rm -rf -- "$tmp"' EXIT
   mkdir -p "$tmp/pkg"
   touch "$tmp/pkg/PKGBUILD"
-  source "$root/.mise/lib/pkg/metadata.sh"
+  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/pkg/metadata.sh"
 
   makepkg() {
     [[ "$1" == --printsrcinfo ]] || return 2
@@ -448,7 +448,7 @@ MOCK
 
   for mode in 0 2; do
     if PKGCTL_STATUS="$mode" TEE_MODE=fail usage_list_outdated=true usage_package=demo \
-      bash "$root/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err"; then
+      bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err"; then
       fail "outdated list succeeded despite tee failure (pkgctl=$mode)"
     else
       rc=$?
@@ -461,14 +461,14 @@ MOCK
 
   for mode in 0 2; do
     PKGCTL_STATUS="$mode" TEE_MODE=pass usage_list_outdated=true usage_package=demo \
-      bash "$root/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err" ||
+      bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err" ||
       fail "valid outdated listing rejected pkgctl status $mode: $(cat "$tmp/err")"
     [[ "$(cat "$tmp/out")" == demo ]] ||
       fail "outdated package lost with valid capture (pkgctl=$mode)"
   done
 
   if PKGCTL_STATUS=7 TEE_MODE=pass usage_list_outdated=true usage_package=demo \
-    bash "$root/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err"; then
+    bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err"; then
     fail 'unexpected pkgctl failure was normalized to success'
   else
     [[ "$?" -eq 7 ]] || fail 'unexpected pkgctl failure exit status was lost'
@@ -586,11 +586,11 @@ printf 'pkgbase = release\n\tpkgver = 2.0\n\tpkgrel = 1\npkgname = release\n'
 MOCK
   chmod +x "$tmp/bin/"*
 
-  usage_list_outdated=true bash "$root/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err" ||
+  usage_list_outdated=true bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err" ||
     fail "commit-aware list failed: $(cat "$tmp/err")"
   [[ "$(cat "$tmp/out")" == $'changed-git\nrelease' ]] ||
     fail 'commit-aware list included current hash or missed changed hash/release'
-  usage_json=true usage_verbose=true bash "$root/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err" ||
+  usage_json=true usage_verbose=true bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err" ||
     fail "commit-aware JSON failed: $(cat "$tmp/err")"
   python3 - "$tmp/out" <<'PY'
 import json
@@ -602,7 +602,7 @@ assert results["changed-git"]["out_of_date"] is True
 assert results["release"]["out_of_date"] is True
 PY
 
-  usage_apply=true bash "$root/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err" ||
+  usage_apply=true bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err" ||
     fail "mixed apply failed: $(cat "$tmp/err")"
   [[ "$(basename "$(cat "$tmp/upgrade")")" == release && "$(cat "$tmp/upgrade")" != "$PACKAGES_DIR/release" ]] ||
     fail 'apply passed a Git recipe to pkgctl upgrade'
@@ -618,16 +618,16 @@ PY
     fail 'release metadata was not refreshed'
 
   rm -f "$tmp/upgrade"
-  usage_apply=true usage_package=changed-git bash "$root/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err" ||
+  usage_apply=true usage_package=changed-git bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err" ||
     fail "Git-only apply failed: $(cat "$tmp/err")"
   [[ ! -e "$tmp/upgrade" ]] || fail 'Git-only apply invoked pkgctl upgrade'
 
   for mode in failure incomplete; do
-    if CHECK_MODE="$mode" usage_list_outdated=true bash "$root/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err"; then
+    if CHECK_MODE="$mode" usage_list_outdated=true bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err"; then
       fail "outdated list accepted $mode JSON"
     fi
     [[ ! -s "$tmp/out" ]] || fail "outdated list emitted partial results after $mode"
-    if CHECK_MODE="$mode" usage_apply=true bash "$root/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err"; then
+    if CHECK_MODE="$mode" usage_apply=true bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err"; then
       fail "apply accepted $mode Git checks"
     fi
     [[ ! -e "$tmp/upgrade" ]] || fail "apply ran after $mode Git checks"
@@ -702,7 +702,7 @@ MOCK
     cp "$PACKAGES_DIR/$name/.SRCINFO" "$tmp/$name.info"
   done
 
-  bash "$root/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err" ||
+  bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err" ||
     fail "apply failed instead of deferring: $(cat "$tmp/err")"
   grep -Fq 'Deferred blocked: exact dependency unavailable: ollama=2' "$tmp/err" ||
     fail 'missing exact dependency deferral diagnostic'
@@ -722,7 +722,7 @@ MOCK
   grep -Fxq 'available=2' "$tmp/checked" || fail 'available dependency was not checked'
   grep -Fxq 'local-base=2' "$tmp/checked" || fail 'local dependency was not checked'
 
-  OLLAMA_AVAILABLE=true usage_package=blocked bash "$root/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err" ||
+  OLLAMA_AVAILABLE=true usage_package=blocked bash "$root/tests/fixtures/phase6-maintenance/.mise/tasks/pkg/update" >"$tmp/out" 2>"$tmp/err" ||
     fail "available exact dependency did not unblock update: $(cat "$tmp/err")"
   grep -Fxq 'pkgver=2' "$PACKAGES_DIR/blocked/PKGBUILD" || fail 'unblocked recipe not updated'
   grep -Fq 'depends = ollama=2' "$PACKAGES_DIR/blocked/.SRCINFO" || fail 'exact dependency was weakened or lost'

@@ -1,20 +1,5 @@
 # shellcheck shell=bash
 
-pkg::pacman_can_resolve() {
-  local spec="$1"
-
-  # --nodeps twice disables dependency checks while still requiring the target
-  # package itself to exist in an enabled sync repository.
-  pacman \
-    --sync \
-    --print \
-    --print-format '%n' \
-    --noconfirm \
-    --nodeps \
-    --nodeps \
-    "$spec" >/dev/null 2>&1
-}
-
 pkg::resolve_dir() {
   local input="$1"
   local packages_dir="$2"
