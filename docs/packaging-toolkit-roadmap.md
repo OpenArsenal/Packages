@@ -6,7 +6,116 @@ Phase 0 is complete. [PR #71](https://github.com/OpenArsenal/Packages/pull/71) l
 
 In an isolated checkout of the merged commit, `mise run test:all` passed 66 shared Bats tests, 16 package Bats tests, and 8 Python unit tests. Contracts checked 153 recipes, 166 local checksums, 22 install-hook references, and 33 launchers. Bash syntax, ShellCheck, and mise task validation at both scopes passed.
 
-`refactor/packaging-toolkit` starts from that baseline, with this roadmap as its only follow-up. Phase 1 has not started. The next thread should read this file, check the worktree and branch, and confirm the Phase 1 scope before editing. Start with a concrete duplication and the tests that prove it. Do not implement on `main`. Use Sequential Thinking to challenge trade-offs and Ponytail Audit, Ponytail, and Ponytail Review to keep and review the smallest complete change.
+`refactor/packaging-toolkit` started from that baseline at `c763a0a0`, with this roadmap as its only follow-up. Keep `main` as the safety baseline until the Phase 1 review. Use Sequential Thinking to challenge trade-offs and Ponytail Audit, Ponytail, and Ponytail Review to keep and review the smallest complete change.
+
+## Phase 1 handoff
+
+Phase 1 keeps the existing Bash behavior reference and native Arch operations. It
+does not add a Python runtime, change dependency resolution, or distribute the
+toolkit. The two in-tree codec entrypoints use one Bash resolver for explicit
+versions and still dispatch `--latest` to the existing staged two-file update.
+They require the shared helper in the checkout. The build tasks share planning,
+the no-work check, nested repository and chroot setup, and plan execution.
+Selection and its failure behavior stay with each task. Setup is not a static
+mise dependency because it must not run before a complete nonempty plan.
+
+The implementation commits are `9bcf1651` (codec resolver), `a669da82` (guarded
+build orchestration), and `3f28578f` (consumer paths and native locking).
+`af1bd362` corrects the consumer regression to check stdout and stderr separately.
+
+### Local consumer contract
+
+Load the toolkit task directory, not the toolkit's project config. Helpers use
+their defining files to find code. The consumer's configuration supplies recipe
+paths, package selection, signature policy, and resource locations. `pkg:plan` and
+`pkg:build` retain their invocation-directory behavior. Other tasks run in their
+existing config scope, including `packages/mise.toml` for package tests.
+
+```toml
+min_version = "2026.11.14"
+
+[task_config]
+includes = ["/path/to/toolkit/.mise/tasks"]
+excludes = ["/path/to/toolkit/.mise/tasks/check-installed"]
+
+[vars]
+packaging_state_lock = "consumer-packaging-state"
+
+[env]
+PKGBUILDS_ROOT = "{{ config_root }}"
+PACKAGES_DIR = "{{ config_root }}/recipes"
+PACKAGES_FILE = "{{ config_root }}/requested.txt"
+REPO_NAME = "consumer"
+REPO_BASE = "/path/to/consumer/resources"
+REPO_DIR = "{{ env.REPO_BASE }}/archives"
+REPO_DB = "{{ env.REPO_DIR }}/consumer.db.tar.zst"
+REPO_SIG_LEVEL = "Required TrustedOnly"
+CHROOT_BASE = "{{ env.REPO_BASE }}"
+CHROOT_DIR = "{{ env.CHROOT_BASE }}/build-root"
+```
+
+Use absolute resource destinations and choose the signature policy for that
+repository. The paths above are examples, not provisioned defaults. Run
+`mise tasks validate` from the consumer checkout before using its tasks. Include the
+consumer's own task directory explicitly if needed, after the toolkit entry so
+local definitions win. The consumer owns its tools, test hooks, local environment
+overrides, packager, and reproducibility settings. OpenArsenal retains its
+existing defaults in `.mise/config.toml` and `.env.example`. Recipe codec policy,
+the installed checker with its recipe-specific exception, test wiring, and CI
+remain local. The live build still writes archives to `REPO_DIR` and logs next to
+the recipe, and a configured `REPO_BASE` may be bound into the chroot.
+`CHROOT_PACMAN_CONF` affects chroot provisioning, not the host sync database.
+
+### Locking and remaining limits
+
+Set `vars.packaging_state_lock` consistently at every scope that uses the shared
+tasks. Missing and invalid names fail during native mise task resolution.
+OpenArsenal still uses `openarsenal-packaging-state`. The same lock is held
+during planning and publication and across all four `repo:maintain` stages.
+Task names and Git checkout names are not resource identities. Consumers that
+overlap in recipes, selections, logs, archive destinations, chroots, or the
+effective host pacman database need the same name, maintenance user, and
+`MISE_STATE_DIR`. Account for symlink aliases and for `pacman -Sy` acting on the
+configured host database even when repo names differ. Use separate resources
+for independent operation. One lock does not make incompatible chroot or repo
+configurations safe to share, and it does not cover direct scripts, manual
+native tools, other users, or other hosts.
+
+The consumer fixture exercises the shared file tasks and the native TOML
+maintenance chain without copying either. Its native Arch commands are mocked,
+so it does not prove real builds, package signatures, or host behavior. Remote
+task distribution and extraction remain separate decisions. See the remaining
+limits below for external-state recovery.
+
+### Phase 1 validation
+
+- The guarded full suite passed from a clean checkout of signed commit
+  `af1bd362`. It passed 68 shared Bats tests, 16
+  package Bats tests, and 8 Python tests. Contracts checked 153 recipes, 166
+  local checksums, 22 install-hook references, and 33 launchers.
+- Bash syntax, ShellCheck, and mise task validation at both scopes passed on
+  mise `2026.11.14`. The host-command guard was not reached. Public task
+  definitions matched the baseline at the root, under `packages/`, and from a
+  recipe directory.
+- The consumer tests verify independent paths and signature policy, failure
+  on missing or invalid native locks, shared-resource serialization across
+  the maintenance chain, and progress on disjoint resources. Ponytail Review
+  confirmed the Bash planner is unchanged and provisioning still follows a
+  complete plan.
+- Git verified the SSH signatures on the three implementation commits and the
+  test correction. Phase 1 is ready for review. Phase 2 is not started.
+
+### Phase 2 prerequisites
+
+- Obtain approval before implementing the planner. Retain the Bash task
+  behavior, diagnostics, provider precedence, and fixture outputs as the
+  parity baseline.
+- Verify mise-managed uv and a locked environment on Arch and CachyOS, including
+  system interpreter and libalpm compatibility, effective config reads through
+  `pacman-conf`, pyalpm imports and comparisons, and isolated read-only fixtures.
+  Review pyalpm's GPL terms before distribution or extraction.
+- Preserve the native build and publication shell, after-plan setup order,
+  confirmed lock boundaries, and no-write previews when switching the planner.
 
 ## Architectural decisions
 
