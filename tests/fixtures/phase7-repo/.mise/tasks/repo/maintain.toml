@@ -1,0 +1,9 @@
+["repo:maintain"]
+description = "Update, reconcile, prune, and refresh the published repository"
+lock = "{{ vars.packaging_state_lock }}"
+run = [
+  "mise run repo:update",
+  "mise run repo:clean",
+  "mise run repo:prune",
+  "mise run repo:refresh-sync",
+]

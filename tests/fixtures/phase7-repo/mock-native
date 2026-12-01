@@ -1,0 +1,39 @@
+#!/usr/bin/python3 -IB
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 7 contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+import json
+import os
+import sys
+from pathlib import Path
+
+root = Path(os.environ["FIXTURE"])
+name = Path(sys.argv[0]).name
+args = sys.argv[1:]
+with (root / "calls").open("a") as stream:
+    print(json.dumps([name, str(Path.cwd()), *args]), file=stream)
+if name == "sudo":
+    os.execvp(args[0], args)
+elif name == "id":
+    print("fixture")
+elif name == "install":
+    assert args == ["-d", "-m", "0775", "-o", "fixture", "-g", "fixture", "--", str(root / "repo")]
+    (root / "repo").mkdir(mode=0o775)
+    (root / "repo").chmod(0o775)
+elif name == "pacman-conf":
+    assert args == ["DBPath"]
+    print(root / "host")
+elif name == "pacman" and args == ["-Sy", "--noconfirm"]:
+    sys.exit(43 if os.environ["CASE"] == "sync-failure" else 0)
+elif name == "pacman":
+    assert args[:2] == ["-Qp", "--"]
+    package, version, _, _ = Path(args[-1]).name.rsplit("-", 3)
+    print(package, version + "-1")
+elif name in ("repo-add", "repo-remove"):
+    if args == ["--help"]:
+        print("--wait-for-lock")
+    else:
+        sys.exit(42 if os.environ["CASE"] == "publish-failure" else 0)
+elif name == "paccache":
+    print("==> no candidate packages found for pruning")
+else:
+    sys.exit(96)

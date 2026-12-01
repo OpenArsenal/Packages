@@ -1,0 +1,1189 @@
+{
+  "clean/apply": {
+    "calls": [
+      [
+        "repo-remove",
+        "<fixture>",
+        "--help"
+      ],
+      [
+        "repo-remove",
+        "<fixture>",
+        "--wait-for-lock",
+        "<fixture>/repo/custom.db",
+        "kept"
+      ]
+    ],
+    "err": "",
+    "files": {
+      "host/sync/custom.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.db.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        493,
+        ""
+      ],
+      "repo/custom.db": [
+        420,
+        "c82b737c682f9e3fc3191c9916117c319d380711061078ff9ee09d5f33dc3f50"
+      ],
+      "repo/kept-1-1-any.pkg.tar.gz": [
+        420,
+        "e63ca578e3fe59f1cf379837f54e8c3475715b11965346a34f795bf8dc1dcf9c"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz": [
+        420,
+        "a62a84c52e7b9ece317abf2247c492b05206b3c3f52313c6ac807e2f410cc3ef"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz.sig": [
+        420,
+        "ff431c832cce54439c675050e2e6f087b25612a84807091953ff37da12df3ae6"
+      ]
+    },
+    "out": "Removing stale repository entries:\n  kept\n",
+    "status": 0
+  },
+  "clean/invalid-recipe": {
+    "calls": [],
+    "err": "error: missing or unreadable package outputs: <fixture>/recipes/renamed\n",
+    "files": {
+      "host/sync/custom.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.db.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        493,
+        ""
+      ],
+      "repo/custom.db": [
+        420,
+        "c82b737c682f9e3fc3191c9916117c319d380711061078ff9ee09d5f33dc3f50"
+      ],
+      "repo/kept-1-1-any.pkg.tar.gz": [
+        420,
+        "e63ca578e3fe59f1cf379837f54e8c3475715b11965346a34f795bf8dc1dcf9c"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz": [
+        420,
+        "a62a84c52e7b9ece317abf2247c492b05206b3c3f52313c6ac807e2f410cc3ef"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz.sig": [
+        420,
+        "ff431c832cce54439c675050e2e6f087b25612a84807091953ff37da12df3ae6"
+      ]
+    },
+    "out": "",
+    "status": 1
+  },
+  "clean/preview": {
+    "calls": [],
+    "err": "",
+    "files": {
+      "host/sync/custom.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.db.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        493,
+        ""
+      ],
+      "repo/custom.db": [
+        420,
+        "c82b737c682f9e3fc3191c9916117c319d380711061078ff9ee09d5f33dc3f50"
+      ],
+      "repo/kept-1-1-any.pkg.tar.gz": [
+        420,
+        "e63ca578e3fe59f1cf379837f54e8c3475715b11965346a34f795bf8dc1dcf9c"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz": [
+        420,
+        "a62a84c52e7b9ece317abf2247c492b05206b3c3f52313c6ac807e2f410cc3ef"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz.sig": [
+        420,
+        "ff431c832cce54439c675050e2e6f087b25612a84807091953ff37da12df3ae6"
+      ]
+    },
+    "out": "kept\n",
+    "status": 0
+  },
+  "clean/split": {
+    "calls": [],
+    "err": "",
+    "files": {
+      "host/sync/custom.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.db.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        493,
+        ""
+      ],
+      "repo/custom.db": [
+        420,
+        "c82b737c682f9e3fc3191c9916117c319d380711061078ff9ee09d5f33dc3f50"
+      ],
+      "repo/kept-1-1-any.pkg.tar.gz": [
+        420,
+        "e63ca578e3fe59f1cf379837f54e8c3475715b11965346a34f795bf8dc1dcf9c"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz": [
+        420,
+        "a62a84c52e7b9ece317abf2247c492b05206b3c3f52313c6ac807e2f410cc3ef"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz.sig": [
+        420,
+        "ff431c832cce54439c675050e2e6f087b25612a84807091953ff37da12df3ae6"
+      ]
+    },
+    "out": "Repository database already matches packages/.\n",
+    "status": 0
+  },
+  "create/existing": {
+    "calls": [],
+    "err": "",
+    "files": {
+      "host/sync/custom.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.db.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        493,
+        ""
+      ],
+      "repo/custom.db": [
+        420,
+        "c82b737c682f9e3fc3191c9916117c319d380711061078ff9ee09d5f33dc3f50"
+      ],
+      "repo/kept-1-1-any.pkg.tar.gz": [
+        420,
+        "e63ca578e3fe59f1cf379837f54e8c3475715b11965346a34f795bf8dc1dcf9c"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz": [
+        420,
+        "a62a84c52e7b9ece317abf2247c492b05206b3c3f52313c6ac807e2f410cc3ef"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz.sig": [
+        420,
+        "ff431c832cce54439c675050e2e6f087b25612a84807091953ff37da12df3ae6"
+      ]
+    },
+    "out": "",
+    "status": 0
+  },
+  "create/missing": {
+    "calls": [
+      [
+        "id",
+        "<fixture>",
+        "-un"
+      ],
+      [
+        "id",
+        "<fixture>",
+        "-gn"
+      ],
+      [
+        "sudo",
+        "<fixture>",
+        "install",
+        "-d",
+        "-m",
+        "0775",
+        "-o",
+        "fixture",
+        "-g",
+        "fixture",
+        "--",
+        "<fixture>/repo"
+      ],
+      [
+        "install",
+        "<fixture>",
+        "-d",
+        "-m",
+        "0775",
+        "-o",
+        "fixture",
+        "-g",
+        "fixture",
+        "--",
+        "<fixture>/repo"
+      ]
+    ],
+    "err": "",
+    "files": {
+      "host/sync/custom.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.db.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        509,
+        ""
+      ]
+    },
+    "out": "Creating repository directory: <fixture>/repo\n",
+    "status": 0
+  },
+  "prune/apply": {
+    "calls": [
+      [
+        "paccache",
+        "<fixture>",
+        "-d",
+        "-v",
+        "-c",
+        "<fixture>/repo",
+        "-k",
+        "2"
+      ],
+      [
+        "pacman",
+        "<fixture>",
+        "-Qp",
+        "--",
+        "<fixture>/repo/other-1-1-any.pkg.tar.gz"
+      ]
+    ],
+    "err": "",
+    "files": {
+      "host/sync/custom.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.db.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        493,
+        ""
+      ],
+      "repo/custom.db": [
+        420,
+        "c82b737c682f9e3fc3191c9916117c319d380711061078ff9ee09d5f33dc3f50"
+      ],
+      "repo/kept-1-1-any.pkg.tar.gz": [
+        420,
+        "e63ca578e3fe59f1cf379837f54e8c3475715b11965346a34f795bf8dc1dcf9c"
+      ]
+    },
+    "out": "Removing unindexed archive: <fixture>/repo/other-1-1-any.pkg.tar.gz\n",
+    "status": 0
+  },
+  "prune/links": {
+    "calls": [
+      [
+        "paccache",
+        "<fixture>",
+        "-d",
+        "-v",
+        "-c",
+        "<fixture>/repo",
+        "-k",
+        "2"
+      ],
+      [
+        "pacman",
+        "<fixture>",
+        "-Qp",
+        "--",
+        "<fixture>/repo/other-1-1-any.pkg.tar.gz"
+      ]
+    ],
+    "err": "",
+    "files": {
+      "host/sync/custom.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.db.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        493,
+        ""
+      ],
+      "repo/backing.pkg.tar.gz": [
+        420,
+        "e63ca578e3fe59f1cf379837f54e8c3475715b11965346a34f795bf8dc1dcf9c"
+      ],
+      "repo/custom.db": [
+        420,
+        "c82b737c682f9e3fc3191c9916117c319d380711061078ff9ee09d5f33dc3f50"
+      ],
+      "repo/kept-1-1-any.pkg.tar.gz": [
+        511,
+        "middle.pkg.tar.gz"
+      ],
+      "repo/middle.pkg.tar.gz": [
+        511,
+        "backing.pkg.tar.gz"
+      ]
+    },
+    "out": "Removing unindexed archive: <fixture>/repo/other-1-1-any.pkg.tar.gz\n",
+    "status": 0
+  },
+  "prune/preview": {
+    "calls": [
+      [
+        "paccache",
+        "<fixture>",
+        "-d",
+        "-v",
+        "-c",
+        "<fixture>/repo",
+        "-k",
+        "2"
+      ],
+      [
+        "pacman",
+        "<fixture>",
+        "-Qp",
+        "--",
+        "<fixture>/repo/other-1-1-any.pkg.tar.gz"
+      ]
+    ],
+    "err": "",
+    "files": {
+      "host/sync/custom.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.db.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        493,
+        ""
+      ],
+      "repo/custom.db": [
+        420,
+        "c82b737c682f9e3fc3191c9916117c319d380711061078ff9ee09d5f33dc3f50"
+      ],
+      "repo/kept-1-1-any.pkg.tar.gz": [
+        420,
+        "e63ca578e3fe59f1cf379837f54e8c3475715b11965346a34f795bf8dc1dcf9c"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz": [
+        420,
+        "a62a84c52e7b9ece317abf2247c492b05206b3c3f52313c6ac807e2f410cc3ef"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz.sig": [
+        420,
+        "ff431c832cce54439c675050e2e6f087b25612a84807091953ff37da12df3ae6"
+      ]
+    },
+    "out": "<fixture>/repo/other-1-1-any.pkg.tar.gz\n<fixture>/repo/other-1-1-any.pkg.tar.gz.sig\n",
+    "status": 0
+  },
+  "prune/quiet": {
+    "calls": [
+      [
+        "paccache",
+        "<fixture>",
+        "-d",
+        "-v",
+        "-c",
+        "<fixture>/repo",
+        "-k",
+        "2"
+      ],
+      [
+        "pacman",
+        "<fixture>",
+        "-Qp",
+        "--",
+        "<fixture>/repo/other-1-1-any.pkg.tar.gz"
+      ]
+    ],
+    "err": "",
+    "files": {
+      "host/sync/custom.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.db.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        493,
+        ""
+      ],
+      "repo/custom.db": [
+        420,
+        "c82b737c682f9e3fc3191c9916117c319d380711061078ff9ee09d5f33dc3f50"
+      ],
+      "repo/kept-1-1-any.pkg.tar.gz": [
+        420,
+        "e63ca578e3fe59f1cf379837f54e8c3475715b11965346a34f795bf8dc1dcf9c"
+      ]
+    },
+    "out": "",
+    "status": 0
+  },
+  "refresh-sync/sync": {
+    "calls": [
+      [
+        "pacman-conf",
+        "<fixture>",
+        "DBPath"
+      ],
+      [
+        "sudo",
+        "<fixture>",
+        "rm",
+        "-f",
+        "--",
+        "<fixture>/host/sync/custom.db",
+        "<fixture>/host/sync/custom.db.sig",
+        "<fixture>/host/sync/custom.files",
+        "<fixture>/host/sync/custom.files.sig"
+      ],
+      [
+        "sudo",
+        "<fixture>",
+        "pacman",
+        "-Sy",
+        "--noconfirm"
+      ],
+      [
+        "pacman",
+        "<fixture>",
+        "-Sy",
+        "--noconfirm"
+      ]
+    ],
+    "err": "",
+    "files": {
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        493,
+        ""
+      ],
+      "repo/custom.db": [
+        420,
+        "c82b737c682f9e3fc3191c9916117c319d380711061078ff9ee09d5f33dc3f50"
+      ],
+      "repo/kept-1-1-any.pkg.tar.gz": [
+        420,
+        "e63ca578e3fe59f1cf379837f54e8c3475715b11965346a34f795bf8dc1dcf9c"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz": [
+        420,
+        "a62a84c52e7b9ece317abf2247c492b05206b3c3f52313c6ac807e2f410cc3ef"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz.sig": [
+        420,
+        "ff431c832cce54439c675050e2e6f087b25612a84807091953ff37da12df3ae6"
+      ]
+    },
+    "out": "",
+    "status": 0
+  },
+  "refresh-sync/sync-failure": {
+    "calls": [
+      [
+        "pacman-conf",
+        "<fixture>",
+        "DBPath"
+      ],
+      [
+        "sudo",
+        "<fixture>",
+        "rm",
+        "-f",
+        "--",
+        "<fixture>/host/sync/custom.db",
+        "<fixture>/host/sync/custom.db.sig",
+        "<fixture>/host/sync/custom.files",
+        "<fixture>/host/sync/custom.files.sig"
+      ],
+      [
+        "sudo",
+        "<fixture>",
+        "pacman",
+        "-Sy",
+        "--noconfirm"
+      ],
+      [
+        "pacman",
+        "<fixture>",
+        "-Sy",
+        "--noconfirm"
+      ]
+    ],
+    "err": "error: failed to refresh pacman sync database for: custom\n",
+    "files": {
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        493,
+        ""
+      ],
+      "repo/custom.db": [
+        420,
+        "c82b737c682f9e3fc3191c9916117c319d380711061078ff9ee09d5f33dc3f50"
+      ],
+      "repo/kept-1-1-any.pkg.tar.gz": [
+        420,
+        "e63ca578e3fe59f1cf379837f54e8c3475715b11965346a34f795bf8dc1dcf9c"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz": [
+        420,
+        "a62a84c52e7b9ece317abf2247c492b05206b3c3f52313c6ac807e2f410cc3ef"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz.sig": [
+        420,
+        "ff431c832cce54439c675050e2e6f087b25612a84807091953ff37da12df3ae6"
+      ]
+    },
+    "out": "",
+    "status": 1
+  },
+  "update/apply": {
+    "calls": [
+      [
+        "pacman",
+        "<fixture>",
+        "-Qp",
+        "--",
+        "<fixture>/repo/kept-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "pacman",
+        "<fixture>",
+        "-Qp",
+        "--",
+        "<fixture>/repo/other-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "repo-add",
+        "<fixture>",
+        "--help"
+      ],
+      [
+        "repo-add",
+        "<fixture>",
+        "--wait-for-lock",
+        "--new",
+        "--prevent-downgrade",
+        "--include-sigs",
+        "<fixture>/repo/custom.db",
+        "<fixture>/repo/kept-1-1-any.pkg.tar.gz",
+        "<fixture>/repo/other-1-1-any.pkg.tar.gz"
+      ]
+    ],
+    "err": "",
+    "files": {
+      "host/sync/custom.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.db.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        493,
+        ""
+      ],
+      "repo/custom.db": [
+        420,
+        "c82b737c682f9e3fc3191c9916117c319d380711061078ff9ee09d5f33dc3f50"
+      ],
+      "repo/kept-1-1-any.pkg.tar.gz": [
+        420,
+        "e63ca578e3fe59f1cf379837f54e8c3475715b11965346a34f795bf8dc1dcf9c"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz": [
+        420,
+        "a62a84c52e7b9ece317abf2247c492b05206b3c3f52313c6ac807e2f410cc3ef"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz.sig": [
+        420,
+        "ff431c832cce54439c675050e2e6f087b25612a84807091953ff37da12df3ae6"
+      ]
+    },
+    "out": "",
+    "status": 0
+  },
+  "update/empty-apply": {
+    "calls": [
+      [
+        "id",
+        "<fixture>",
+        "-un"
+      ],
+      [
+        "id",
+        "<fixture>",
+        "-gn"
+      ],
+      [
+        "sudo",
+        "<fixture>",
+        "install",
+        "-d",
+        "-m",
+        "0775",
+        "-o",
+        "fixture",
+        "-g",
+        "fixture",
+        "--",
+        "<fixture>/repo"
+      ],
+      [
+        "install",
+        "<fixture>",
+        "-d",
+        "-m",
+        "0775",
+        "-o",
+        "fixture",
+        "-g",
+        "fixture",
+        "--",
+        "<fixture>/repo"
+      ]
+    ],
+    "err": "No matching package archives found in <fixture>/repo for: <all>\n",
+    "files": {
+      "host/sync/custom.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.db.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        509,
+        ""
+      ]
+    },
+    "out": "Creating repository directory: <fixture>/repo\n",
+    "status": 1
+  },
+  "update/glob": {
+    "calls": [
+      [
+        "pacman",
+        "<fixture>",
+        "-Qp",
+        "--",
+        "<fixture>/repo/kept-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "pacman",
+        "<fixture>",
+        "-Qp",
+        "--",
+        "<fixture>/repo/kept-2-1-any.pkg.tar.gz"
+      ],
+      [
+        "pacman",
+        "<fixture>",
+        "-Qp",
+        "--",
+        "<fixture>/repo/kept-extra-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "repo-add",
+        "<fixture>",
+        "--help"
+      ],
+      [
+        "repo-add",
+        "<fixture>",
+        "--wait-for-lock",
+        "--new",
+        "--prevent-downgrade",
+        "--include-sigs",
+        "<fixture>/repo/custom.db",
+        "<fixture>/repo/kept-2-1-any.pkg.tar.gz",
+        "<fixture>/repo/kept-extra-1-1-any.pkg.tar.gz"
+      ]
+    ],
+    "err": "",
+    "files": {
+      "host/sync/custom.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.db.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        493,
+        ""
+      ],
+      "repo/custom.db": [
+        420,
+        "c82b737c682f9e3fc3191c9916117c319d380711061078ff9ee09d5f33dc3f50"
+      ],
+      "repo/kept-1-1-any.pkg.tar.gz": [
+        420,
+        "e63ca578e3fe59f1cf379837f54e8c3475715b11965346a34f795bf8dc1dcf9c"
+      ],
+      "repo/kept-2-1-any.pkg.tar.gz": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo/kept-extra-1-1-any.pkg.tar.gz": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz": [
+        420,
+        "a62a84c52e7b9ece317abf2247c492b05206b3c3f52313c6ac807e2f410cc3ef"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz.sig": [
+        420,
+        "ff431c832cce54439c675050e2e6f087b25612a84807091953ff37da12df3ae6"
+      ]
+    },
+    "out": "",
+    "status": 0
+  },
+  "update/named": {
+    "calls": [
+      [
+        "pacman",
+        "<fixture>/repo",
+        "-Qp",
+        "--",
+        "./kept-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "pacman",
+        "<fixture>/repo",
+        "-Qp",
+        "--",
+        "./kept-2-1-any.pkg.tar.gz"
+      ],
+      [
+        "pacman",
+        "<fixture>/repo",
+        "-Qp",
+        "--",
+        "./kept-extra-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "pacman",
+        "<fixture>",
+        "-Qp",
+        "--",
+        "<fixture>/repo/kept-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "pacman",
+        "<fixture>",
+        "-Qp",
+        "--",
+        "<fixture>/repo/kept-2-1-any.pkg.tar.gz"
+      ],
+      [
+        "repo-add",
+        "<fixture>",
+        "--help"
+      ],
+      [
+        "repo-add",
+        "<fixture>",
+        "--wait-for-lock",
+        "--new",
+        "--prevent-downgrade",
+        "--include-sigs",
+        "<fixture>/repo/custom.db",
+        "<fixture>/repo/kept-2-1-any.pkg.tar.gz"
+      ]
+    ],
+    "err": "",
+    "files": {
+      "host/sync/custom.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.db.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        493,
+        ""
+      ],
+      "repo/custom.db": [
+        420,
+        "c82b737c682f9e3fc3191c9916117c319d380711061078ff9ee09d5f33dc3f50"
+      ],
+      "repo/kept-1-1-any.pkg.tar.gz": [
+        420,
+        "e63ca578e3fe59f1cf379837f54e8c3475715b11965346a34f795bf8dc1dcf9c"
+      ],
+      "repo/kept-2-1-any.pkg.tar.gz": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo/kept-extra-1-1-any.pkg.tar.gz": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz": [
+        420,
+        "a62a84c52e7b9ece317abf2247c492b05206b3c3f52313c6ac807e2f410cc3ef"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz.sig": [
+        420,
+        "ff431c832cce54439c675050e2e6f087b25612a84807091953ff37da12df3ae6"
+      ]
+    },
+    "out": "",
+    "status": 0
+  },
+  "update/preview": {
+    "calls": [
+      [
+        "pacman",
+        "<fixture>",
+        "-Qp",
+        "--",
+        "<fixture>/repo/kept-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "pacman",
+        "<fixture>",
+        "-Qp",
+        "--",
+        "<fixture>/repo/other-1-1-any.pkg.tar.gz"
+      ]
+    ],
+    "err": "",
+    "files": {
+      "host/sync/custom.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.db.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        493,
+        ""
+      ],
+      "repo/custom.db": [
+        420,
+        "c82b737c682f9e3fc3191c9916117c319d380711061078ff9ee09d5f33dc3f50"
+      ],
+      "repo/kept-1-1-any.pkg.tar.gz": [
+        420,
+        "e63ca578e3fe59f1cf379837f54e8c3475715b11965346a34f795bf8dc1dcf9c"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz": [
+        420,
+        "a62a84c52e7b9ece317abf2247c492b05206b3c3f52313c6ac807e2f410cc3ef"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz.sig": [
+        420,
+        "ff431c832cce54439c675050e2e6f087b25612a84807091953ff37da12df3ae6"
+      ]
+    },
+    "out": "<fixture>/repo/kept-1-1-any.pkg.tar.gz\n<fixture>/repo/other-1-1-any.pkg.tar.gz\n",
+    "status": 0
+  },
+  "update/publish-failure": {
+    "calls": [
+      [
+        "pacman",
+        "<fixture>",
+        "-Qp",
+        "--",
+        "<fixture>/repo/kept-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "pacman",
+        "<fixture>",
+        "-Qp",
+        "--",
+        "<fixture>/repo/other-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "repo-add",
+        "<fixture>",
+        "--help"
+      ],
+      [
+        "repo-add",
+        "<fixture>",
+        "--wait-for-lock",
+        "--new",
+        "--prevent-downgrade",
+        "--include-sigs",
+        "<fixture>/repo/custom.db",
+        "<fixture>/repo/kept-1-1-any.pkg.tar.gz",
+        "<fixture>/repo/other-1-1-any.pkg.tar.gz"
+      ]
+    ],
+    "err": "",
+    "files": {
+      "host/sync/custom.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.db.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.dbg.db": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "host/sync/custom.files.sig": [
+        420,
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "repo": [
+        493,
+        ""
+      ],
+      "repo/custom.db": [
+        420,
+        "c82b737c682f9e3fc3191c9916117c319d380711061078ff9ee09d5f33dc3f50"
+      ],
+      "repo/kept-1-1-any.pkg.tar.gz": [
+        420,
+        "e63ca578e3fe59f1cf379837f54e8c3475715b11965346a34f795bf8dc1dcf9c"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz": [
+        420,
+        "a62a84c52e7b9ece317abf2247c492b05206b3c3f52313c6ac807e2f410cc3ef"
+      ],
+      "repo/other-1-1-any.pkg.tar.gz.sig": [
+        420,
+        "ff431c832cce54439c675050e2e6f087b25612a84807091953ff37da12df3ae6"
+      ]
+    },
+    "out": "",
+    "status": 42
+  }
+}

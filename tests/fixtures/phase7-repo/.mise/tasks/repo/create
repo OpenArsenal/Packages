@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+#MISE lock="{{ vars.packaging_state_lock }}"
+#MISE description="Ensure the published repository directory exists"
+#MISE hide=true
+
+source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
+source "$task_lib_dir/repo/update.sh"
+
+task::bootstrap
+task::require_env REPO_DIR
+
+repo::create_dir "$REPO_DIR"

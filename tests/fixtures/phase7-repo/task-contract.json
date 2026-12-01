@@ -1,0 +1,1358 @@
+{
+  "root/create": {
+    "aliases": [],
+    "description": "Ensure the published repository directory exists",
+    "hide": true,
+    "lock": [
+      "openarsenal-packaging-state"
+    ],
+    "run": [],
+    "usage_spec": {
+      "name": "repo:create",
+      "bin": "repo:create",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "",
+        "subcommands": {},
+        "args": [],
+        "flags": [],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Ensure the published repository directory exists",
+        "name": "repo:create",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "unknown_flags": null
+    },
+    "help": "Task: repo:create\nDescription: Ensure the published repository directory exists\nSource: ~/Developer/OpenArsenal/Packages/.mise/tasks/repo/create\n\nThis task does not accept any arguments.\nTo define arguments, add #USAGE comments to the script file.\nSee https://mise.jdx.dev/tasks/task-configuration.html for more information.\n"
+  },
+  "root/update": {
+    "aliases": [],
+    "description": "Update the repository database",
+    "hide": false,
+    "lock": [
+      "openarsenal-packaging-state"
+    ],
+    "run": [],
+    "usage_spec": {
+      "name": "repo:update",
+      "bin": "repo:update",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "[FLAGS] [package]",
+        "subcommands": {},
+        "args": [
+          {
+            "name": "package",
+            "usage": "[package]",
+            "help": "Package name, archive path, or glob",
+            "help_first_line": "Package name, archive path, or glob",
+            "required": false,
+            "double_dash": "Optional",
+            "hide": false
+          }
+        ],
+        "flags": [
+          {
+            "name": "new",
+            "usage": "--new",
+            "help": "Only add packages not already present",
+            "help_first_line": "Only add packages not already present",
+            "short": [],
+            "long": [
+              "new"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "prevent-downgrade",
+            "usage": "--prevent-downgrade",
+            "help": "Skip if a newer version already exists",
+            "help_first_line": "Skip if a newer version already exists",
+            "short": [],
+            "long": [
+              "prevent-downgrade"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "include-sigs",
+            "usage": "--include-sigs",
+            "help": "Include package signatures",
+            "help_first_line": "Include package signatures",
+            "short": [],
+            "long": [
+              "include-sigs"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "refresh-sync",
+            "usage": "--refresh-sync",
+            "help": "Refresh the host pacman sync database",
+            "help_first_line": "Refresh the host pacman sync database",
+            "short": [],
+            "long": [
+              "refresh-sync"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "dry-run",
+            "usage": "-d --dry-run",
+            "help": "Print selected package archives without changing the database",
+            "help_first_line": "Print selected package archives without changing the database",
+            "short": [
+              "d"
+            ],
+            "long": [
+              "dry-run"
+            ],
+            "hide": false,
+            "global": false
+          }
+        ],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Update the repository database",
+        "name": "repo:update",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "about": "Update the repository database",
+      "unknown_flags": null
+    },
+    "help": "Update the repository database\n\nUsage: repo:update [FLAGS] [package]\n\nArguments:\n  [package]  Package name, archive path, or glob\n\nFlags:\n      --new                Only add packages not already present\n      --prevent-downgrade  Skip if a newer version already exists\n      --include-sigs       Include package signatures\n      --refresh-sync       Refresh the host pacman sync database\n  -d, --dry-run            Print selected package archives without changing the\n                           database\n  -h, --help               Print help\n\n"
+  },
+  "root/clean": {
+    "aliases": [],
+    "description": "Remove database entries for packages no longer defined in packages/",
+    "hide": false,
+    "lock": [
+      "openarsenal-packaging-state"
+    ],
+    "run": [],
+    "usage_spec": {
+      "name": "repo:clean",
+      "bin": "repo:clean",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "[-d --dry-run] [--refresh-sync]",
+        "subcommands": {},
+        "args": [],
+        "flags": [
+          {
+            "name": "dry-run",
+            "usage": "-d --dry-run",
+            "help": "Print stale database package names without changing the database",
+            "help_first_line": "Print stale database package names without changing the database",
+            "short": [
+              "d"
+            ],
+            "long": [
+              "dry-run"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "refresh-sync",
+            "usage": "--refresh-sync",
+            "help": "Refresh the host pacman sync database after changes",
+            "help_first_line": "Refresh the host pacman sync database after changes",
+            "short": [],
+            "long": [
+              "refresh-sync"
+            ],
+            "hide": false,
+            "global": false
+          }
+        ],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Remove database entries for packages no longer defined in packages/",
+        "name": "repo:clean",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "about": "Remove database entries for packages no longer defined in packages/",
+      "unknown_flags": null
+    },
+    "help": "Remove database entries for packages no longer defined in packages/\n\nUsage: repo:clean [-d --dry-run] [--refresh-sync]\n\nFlags:\n  -d, --dry-run       Print stale database package names without changing the\n                      database\n      --refresh-sync  Refresh the host pacman sync database after changes\n  -h, --help          Print help\n\n"
+  },
+  "root/prune": {
+    "aliases": [],
+    "description": "Prune old versions and archives no longer indexed by the repository",
+    "hide": false,
+    "lock": [
+      "openarsenal-packaging-state"
+    ],
+    "run": [],
+    "usage_spec": {
+      "name": "repo:prune",
+      "bin": "repo:prune",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "[FLAGS]",
+        "subcommands": {},
+        "args": [],
+        "flags": [
+          {
+            "name": "quiet",
+            "usage": "-q --quiet",
+            "help": "Do not print removed orphan archive names",
+            "help_first_line": "Do not print removed orphan archive names",
+            "short": [
+              "q"
+            ],
+            "long": [
+              "quiet"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "dry-run",
+            "usage": "-d --dry-run",
+            "help": "Preview removals",
+            "help_first_line": "Preview removals",
+            "short": [
+              "d"
+            ],
+            "long": [
+              "dry-run"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "keep",
+            "usage": "-k --keep <count>",
+            "help": "Versions to keep per indexed package",
+            "help_first_line": "Versions to keep per indexed package",
+            "short": [
+              "k"
+            ],
+            "long": [
+              "keep"
+            ],
+            "hide": false,
+            "global": false,
+            "arg": {
+              "name": "count",
+              "usage": "<count>",
+              "required": true,
+              "double_dash": "Optional",
+              "hide": false
+            },
+            "default": [
+              "2"
+            ]
+          },
+          {
+            "name": "min-atime",
+            "usage": "-a --min-atime <age>",
+            "help": "Only remove old versions unused for this long",
+            "help_first_line": "Only remove old versions unused for this long",
+            "short": [
+              "a"
+            ],
+            "long": [
+              "min-atime"
+            ],
+            "hide": false,
+            "global": false,
+            "arg": {
+              "name": "age",
+              "usage": "<age>",
+              "required": true,
+              "double_dash": "Optional",
+              "hide": false
+            }
+          }
+        ],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Prune old versions and archives no longer indexed by the repository",
+        "name": "repo:prune",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "about": "Prune old versions and archives no longer indexed by the repository",
+      "unknown_flags": null
+    },
+    "help": "Prune old versions and archives no longer indexed by the repository\n\nUsage: repo:prune [FLAGS]\n\nFlags:\n  -q, --quiet            Do not print removed orphan archive names\n  -d, --dry-run          Preview removals\n  -k, --keep <count>     Versions to keep per indexed package\n                         (default: 2)\n  -a, --min-atime <age>  Only remove old versions unused for this long\n  -h, --help             Print help\n\n"
+  },
+  "root/refresh-sync": {
+    "aliases": [],
+    "description": "Refresh the host pacman sync database for the published repository",
+    "hide": false,
+    "lock": [
+      "openarsenal-packaging-state"
+    ],
+    "run": [],
+    "usage_spec": {
+      "name": "repo:refresh-sync",
+      "bin": "repo:refresh-sync",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "",
+        "subcommands": {},
+        "args": [],
+        "flags": [],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Refresh the host pacman sync database for the published repository",
+        "name": "repo:refresh-sync",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "unknown_flags": null
+    },
+    "help": "Task: repo:refresh-sync\nDescription: Refresh the host pacman sync database for the published repository\nSource: ~/Developer/OpenArsenal/Packages/.mise/tasks/repo/refresh-sync\n\nThis task does not accept any arguments.\nTo define arguments, add #USAGE comments to the script file.\nSee https://mise.jdx.dev/tasks/task-configuration.html for more information.\n"
+  },
+  "root/config": {
+    "aliases": [],
+    "description": "Print the pacman.conf stanza for this repository",
+    "hide": false,
+    "lock": null,
+    "run": [],
+    "usage_spec": {
+      "name": "repo:config",
+      "bin": "repo:config",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "",
+        "subcommands": {},
+        "args": [],
+        "flags": [],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Print the pacman.conf stanza for this repository",
+        "name": "repo:config",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "unknown_flags": null
+    },
+    "help": "Task: repo:config\nDescription: Print the pacman.conf stanza for this repository\nSource: ~/Developer/OpenArsenal/Packages/.mise/tasks/repo/config\n\nThis task does not accept any arguments.\nTo define arguments, add #USAGE comments to the script file.\nSee https://mise.jdx.dev/tasks/task-configuration.html for more information.\n"
+  },
+  "root/maintain": {
+    "aliases": [],
+    "description": "Update, reconcile, prune, and refresh the published repository",
+    "hide": false,
+    "lock": [
+      "openarsenal-packaging-state"
+    ],
+    "run": [
+      "mise run repo:update",
+      "mise run repo:clean",
+      "mise run repo:prune",
+      "mise run repo:refresh-sync"
+    ],
+    "usage_spec": {
+      "name": "repo:maintain",
+      "bin": "repo:maintain",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "",
+        "subcommands": {},
+        "args": [],
+        "flags": [],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Update, reconcile, prune, and refresh the published repository",
+        "name": "repo:maintain",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "unknown_flags": null
+    }
+  },
+  "packages/create": {
+    "aliases": [],
+    "description": "Ensure the published repository directory exists",
+    "hide": true,
+    "lock": [
+      "openarsenal-packaging-state"
+    ],
+    "run": [],
+    "usage_spec": {
+      "name": "repo:create",
+      "bin": "repo:create",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "",
+        "subcommands": {},
+        "args": [],
+        "flags": [],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Ensure the published repository directory exists",
+        "name": "repo:create",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "unknown_flags": null
+    },
+    "help": "Task: repo:create\nDescription: Ensure the published repository directory exists\nSource: ~/Developer/OpenArsenal/Packages/.mise/tasks/repo/create\n\nThis task does not accept any arguments.\nTo define arguments, add #USAGE comments to the script file.\nSee https://mise.jdx.dev/tasks/task-configuration.html for more information.\n"
+  },
+  "packages/update": {
+    "aliases": [],
+    "description": "Update the repository database",
+    "hide": false,
+    "lock": [
+      "openarsenal-packaging-state"
+    ],
+    "run": [],
+    "usage_spec": {
+      "name": "repo:update",
+      "bin": "repo:update",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "[FLAGS] [package]",
+        "subcommands": {},
+        "args": [
+          {
+            "name": "package",
+            "usage": "[package]",
+            "help": "Package name, archive path, or glob",
+            "help_first_line": "Package name, archive path, or glob",
+            "required": false,
+            "double_dash": "Optional",
+            "hide": false
+          }
+        ],
+        "flags": [
+          {
+            "name": "new",
+            "usage": "--new",
+            "help": "Only add packages not already present",
+            "help_first_line": "Only add packages not already present",
+            "short": [],
+            "long": [
+              "new"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "prevent-downgrade",
+            "usage": "--prevent-downgrade",
+            "help": "Skip if a newer version already exists",
+            "help_first_line": "Skip if a newer version already exists",
+            "short": [],
+            "long": [
+              "prevent-downgrade"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "include-sigs",
+            "usage": "--include-sigs",
+            "help": "Include package signatures",
+            "help_first_line": "Include package signatures",
+            "short": [],
+            "long": [
+              "include-sigs"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "refresh-sync",
+            "usage": "--refresh-sync",
+            "help": "Refresh the host pacman sync database",
+            "help_first_line": "Refresh the host pacman sync database",
+            "short": [],
+            "long": [
+              "refresh-sync"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "dry-run",
+            "usage": "-d --dry-run",
+            "help": "Print selected package archives without changing the database",
+            "help_first_line": "Print selected package archives without changing the database",
+            "short": [
+              "d"
+            ],
+            "long": [
+              "dry-run"
+            ],
+            "hide": false,
+            "global": false
+          }
+        ],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Update the repository database",
+        "name": "repo:update",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "about": "Update the repository database",
+      "unknown_flags": null
+    },
+    "help": "Update the repository database\n\nUsage: repo:update [FLAGS] [package]\n\nArguments:\n  [package]  Package name, archive path, or glob\n\nFlags:\n      --new                Only add packages not already present\n      --prevent-downgrade  Skip if a newer version already exists\n      --include-sigs       Include package signatures\n      --refresh-sync       Refresh the host pacman sync database\n  -d, --dry-run            Print selected package archives without changing the\n                           database\n  -h, --help               Print help\n\n"
+  },
+  "packages/clean": {
+    "aliases": [],
+    "description": "Remove database entries for packages no longer defined in packages/",
+    "hide": false,
+    "lock": [
+      "openarsenal-packaging-state"
+    ],
+    "run": [],
+    "usage_spec": {
+      "name": "repo:clean",
+      "bin": "repo:clean",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "[-d --dry-run] [--refresh-sync]",
+        "subcommands": {},
+        "args": [],
+        "flags": [
+          {
+            "name": "dry-run",
+            "usage": "-d --dry-run",
+            "help": "Print stale database package names without changing the database",
+            "help_first_line": "Print stale database package names without changing the database",
+            "short": [
+              "d"
+            ],
+            "long": [
+              "dry-run"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "refresh-sync",
+            "usage": "--refresh-sync",
+            "help": "Refresh the host pacman sync database after changes",
+            "help_first_line": "Refresh the host pacman sync database after changes",
+            "short": [],
+            "long": [
+              "refresh-sync"
+            ],
+            "hide": false,
+            "global": false
+          }
+        ],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Remove database entries for packages no longer defined in packages/",
+        "name": "repo:clean",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "about": "Remove database entries for packages no longer defined in packages/",
+      "unknown_flags": null
+    },
+    "help": "Remove database entries for packages no longer defined in packages/\n\nUsage: repo:clean [-d --dry-run] [--refresh-sync]\n\nFlags:\n  -d, --dry-run       Print stale database package names without changing the\n                      database\n      --refresh-sync  Refresh the host pacman sync database after changes\n  -h, --help          Print help\n\n"
+  },
+  "packages/prune": {
+    "aliases": [],
+    "description": "Prune old versions and archives no longer indexed by the repository",
+    "hide": false,
+    "lock": [
+      "openarsenal-packaging-state"
+    ],
+    "run": [],
+    "usage_spec": {
+      "name": "repo:prune",
+      "bin": "repo:prune",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "[FLAGS]",
+        "subcommands": {},
+        "args": [],
+        "flags": [
+          {
+            "name": "quiet",
+            "usage": "-q --quiet",
+            "help": "Do not print removed orphan archive names",
+            "help_first_line": "Do not print removed orphan archive names",
+            "short": [
+              "q"
+            ],
+            "long": [
+              "quiet"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "dry-run",
+            "usage": "-d --dry-run",
+            "help": "Preview removals",
+            "help_first_line": "Preview removals",
+            "short": [
+              "d"
+            ],
+            "long": [
+              "dry-run"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "keep",
+            "usage": "-k --keep <count>",
+            "help": "Versions to keep per indexed package",
+            "help_first_line": "Versions to keep per indexed package",
+            "short": [
+              "k"
+            ],
+            "long": [
+              "keep"
+            ],
+            "hide": false,
+            "global": false,
+            "arg": {
+              "name": "count",
+              "usage": "<count>",
+              "required": true,
+              "double_dash": "Optional",
+              "hide": false
+            },
+            "default": [
+              "2"
+            ]
+          },
+          {
+            "name": "min-atime",
+            "usage": "-a --min-atime <age>",
+            "help": "Only remove old versions unused for this long",
+            "help_first_line": "Only remove old versions unused for this long",
+            "short": [
+              "a"
+            ],
+            "long": [
+              "min-atime"
+            ],
+            "hide": false,
+            "global": false,
+            "arg": {
+              "name": "age",
+              "usage": "<age>",
+              "required": true,
+              "double_dash": "Optional",
+              "hide": false
+            }
+          }
+        ],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Prune old versions and archives no longer indexed by the repository",
+        "name": "repo:prune",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "about": "Prune old versions and archives no longer indexed by the repository",
+      "unknown_flags": null
+    },
+    "help": "Prune old versions and archives no longer indexed by the repository\n\nUsage: repo:prune [FLAGS]\n\nFlags:\n  -q, --quiet            Do not print removed orphan archive names\n  -d, --dry-run          Preview removals\n  -k, --keep <count>     Versions to keep per indexed package\n                         (default: 2)\n  -a, --min-atime <age>  Only remove old versions unused for this long\n  -h, --help             Print help\n\n"
+  },
+  "packages/refresh-sync": {
+    "aliases": [],
+    "description": "Refresh the host pacman sync database for the published repository",
+    "hide": false,
+    "lock": [
+      "openarsenal-packaging-state"
+    ],
+    "run": [],
+    "usage_spec": {
+      "name": "repo:refresh-sync",
+      "bin": "repo:refresh-sync",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "",
+        "subcommands": {},
+        "args": [],
+        "flags": [],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Refresh the host pacman sync database for the published repository",
+        "name": "repo:refresh-sync",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "unknown_flags": null
+    },
+    "help": "Task: repo:refresh-sync\nDescription: Refresh the host pacman sync database for the published repository\nSource: ~/Developer/OpenArsenal/Packages/.mise/tasks/repo/refresh-sync\n\nThis task does not accept any arguments.\nTo define arguments, add #USAGE comments to the script file.\nSee https://mise.jdx.dev/tasks/task-configuration.html for more information.\n"
+  },
+  "packages/config": {
+    "aliases": [],
+    "description": "Print the pacman.conf stanza for this repository",
+    "hide": false,
+    "lock": null,
+    "run": [],
+    "usage_spec": {
+      "name": "repo:config",
+      "bin": "repo:config",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "",
+        "subcommands": {},
+        "args": [],
+        "flags": [],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Print the pacman.conf stanza for this repository",
+        "name": "repo:config",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "unknown_flags": null
+    },
+    "help": "Task: repo:config\nDescription: Print the pacman.conf stanza for this repository\nSource: ~/Developer/OpenArsenal/Packages/.mise/tasks/repo/config\n\nThis task does not accept any arguments.\nTo define arguments, add #USAGE comments to the script file.\nSee https://mise.jdx.dev/tasks/task-configuration.html for more information.\n"
+  },
+  "packages/maintain": {
+    "aliases": [],
+    "description": "Update, reconcile, prune, and refresh the published repository",
+    "hide": false,
+    "lock": [
+      "openarsenal-packaging-state"
+    ],
+    "run": [
+      "mise run repo:update",
+      "mise run repo:clean",
+      "mise run repo:prune",
+      "mise run repo:refresh-sync"
+    ],
+    "usage_spec": {
+      "name": "repo:maintain",
+      "bin": "repo:maintain",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "",
+        "subcommands": {},
+        "args": [],
+        "flags": [],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Update, reconcile, prune, and refresh the published repository",
+        "name": "repo:maintain",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "unknown_flags": null
+    }
+  },
+  "consumer/create": {
+    "aliases": [],
+    "description": "Ensure the published repository directory exists",
+    "hide": true,
+    "lock": [
+      "consumer-domain"
+    ],
+    "run": [],
+    "usage_spec": {
+      "name": "repo:create",
+      "bin": "repo:create",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "",
+        "subcommands": {},
+        "args": [],
+        "flags": [],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Ensure the published repository directory exists",
+        "name": "repo:create",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "unknown_flags": null
+    },
+    "help": "Task: repo:create\nDescription: Ensure the published repository directory exists\nSource: ~/Developer/OpenArsenal/Packages/tests/fixtures/phase7-repo/.mise/tasks/repo/create\n\nThis task does not accept any arguments.\nTo define arguments, add #USAGE comments to the script file.\nSee https://mise.jdx.dev/tasks/task-configuration.html for more information.\n"
+  },
+  "consumer/update": {
+    "aliases": [],
+    "description": "Update the repository database",
+    "hide": false,
+    "lock": [
+      "consumer-domain"
+    ],
+    "run": [],
+    "usage_spec": {
+      "name": "repo:update",
+      "bin": "repo:update",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "[FLAGS] [package]",
+        "subcommands": {},
+        "args": [
+          {
+            "name": "package",
+            "usage": "[package]",
+            "help": "Package name, archive path, or glob",
+            "help_first_line": "Package name, archive path, or glob",
+            "required": false,
+            "double_dash": "Optional",
+            "hide": false
+          }
+        ],
+        "flags": [
+          {
+            "name": "new",
+            "usage": "--new",
+            "help": "Only add packages not already present",
+            "help_first_line": "Only add packages not already present",
+            "short": [],
+            "long": [
+              "new"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "prevent-downgrade",
+            "usage": "--prevent-downgrade",
+            "help": "Skip if a newer version already exists",
+            "help_first_line": "Skip if a newer version already exists",
+            "short": [],
+            "long": [
+              "prevent-downgrade"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "include-sigs",
+            "usage": "--include-sigs",
+            "help": "Include package signatures",
+            "help_first_line": "Include package signatures",
+            "short": [],
+            "long": [
+              "include-sigs"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "refresh-sync",
+            "usage": "--refresh-sync",
+            "help": "Refresh the host pacman sync database",
+            "help_first_line": "Refresh the host pacman sync database",
+            "short": [],
+            "long": [
+              "refresh-sync"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "dry-run",
+            "usage": "-d --dry-run",
+            "help": "Print selected package archives without changing the database",
+            "help_first_line": "Print selected package archives without changing the database",
+            "short": [
+              "d"
+            ],
+            "long": [
+              "dry-run"
+            ],
+            "hide": false,
+            "global": false
+          }
+        ],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Update the repository database",
+        "name": "repo:update",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "about": "Update the repository database",
+      "unknown_flags": null
+    },
+    "help": "Update the repository database\n\nUsage: repo:update [FLAGS] [package]\n\nArguments:\n  [package]  Package name, archive path, or glob\n\nFlags:\n      --new                Only add packages not already present\n      --prevent-downgrade  Skip if a newer version already exists\n      --include-sigs       Include package signatures\n      --refresh-sync       Refresh the host pacman sync database\n  -d, --dry-run            Print selected package archives without changing the\n                           database\n  -h, --help               Print help\n\n"
+  },
+  "consumer/clean": {
+    "aliases": [],
+    "description": "Remove database entries for packages no longer defined in packages/",
+    "hide": false,
+    "lock": [
+      "consumer-domain"
+    ],
+    "run": [],
+    "usage_spec": {
+      "name": "repo:clean",
+      "bin": "repo:clean",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "[-d --dry-run] [--refresh-sync]",
+        "subcommands": {},
+        "args": [],
+        "flags": [
+          {
+            "name": "dry-run",
+            "usage": "-d --dry-run",
+            "help": "Print stale database package names without changing the database",
+            "help_first_line": "Print stale database package names without changing the database",
+            "short": [
+              "d"
+            ],
+            "long": [
+              "dry-run"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "refresh-sync",
+            "usage": "--refresh-sync",
+            "help": "Refresh the host pacman sync database after changes",
+            "help_first_line": "Refresh the host pacman sync database after changes",
+            "short": [],
+            "long": [
+              "refresh-sync"
+            ],
+            "hide": false,
+            "global": false
+          }
+        ],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Remove database entries for packages no longer defined in packages/",
+        "name": "repo:clean",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "about": "Remove database entries for packages no longer defined in packages/",
+      "unknown_flags": null
+    },
+    "help": "Remove database entries for packages no longer defined in packages/\n\nUsage: repo:clean [-d --dry-run] [--refresh-sync]\n\nFlags:\n  -d, --dry-run       Print stale database package names without changing the\n                      database\n      --refresh-sync  Refresh the host pacman sync database after changes\n  -h, --help          Print help\n\n"
+  },
+  "consumer/prune": {
+    "aliases": [],
+    "description": "Prune old versions and archives no longer indexed by the repository",
+    "hide": false,
+    "lock": [
+      "consumer-domain"
+    ],
+    "run": [],
+    "usage_spec": {
+      "name": "repo:prune",
+      "bin": "repo:prune",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "[FLAGS]",
+        "subcommands": {},
+        "args": [],
+        "flags": [
+          {
+            "name": "quiet",
+            "usage": "-q --quiet",
+            "help": "Do not print removed orphan archive names",
+            "help_first_line": "Do not print removed orphan archive names",
+            "short": [
+              "q"
+            ],
+            "long": [
+              "quiet"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "dry-run",
+            "usage": "-d --dry-run",
+            "help": "Preview removals",
+            "help_first_line": "Preview removals",
+            "short": [
+              "d"
+            ],
+            "long": [
+              "dry-run"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "keep",
+            "usage": "-k --keep <count>",
+            "help": "Versions to keep per indexed package",
+            "help_first_line": "Versions to keep per indexed package",
+            "short": [
+              "k"
+            ],
+            "long": [
+              "keep"
+            ],
+            "hide": false,
+            "global": false,
+            "arg": {
+              "name": "count",
+              "usage": "<count>",
+              "required": true,
+              "double_dash": "Optional",
+              "hide": false
+            },
+            "default": [
+              "2"
+            ]
+          },
+          {
+            "name": "min-atime",
+            "usage": "-a --min-atime <age>",
+            "help": "Only remove old versions unused for this long",
+            "help_first_line": "Only remove old versions unused for this long",
+            "short": [
+              "a"
+            ],
+            "long": [
+              "min-atime"
+            ],
+            "hide": false,
+            "global": false,
+            "arg": {
+              "name": "age",
+              "usage": "<age>",
+              "required": true,
+              "double_dash": "Optional",
+              "hide": false
+            }
+          }
+        ],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Prune old versions and archives no longer indexed by the repository",
+        "name": "repo:prune",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "about": "Prune old versions and archives no longer indexed by the repository",
+      "unknown_flags": null
+    },
+    "help": "Prune old versions and archives no longer indexed by the repository\n\nUsage: repo:prune [FLAGS]\n\nFlags:\n  -q, --quiet            Do not print removed orphan archive names\n  -d, --dry-run          Preview removals\n  -k, --keep <count>     Versions to keep per indexed package\n                         (default: 2)\n  -a, --min-atime <age>  Only remove old versions unused for this long\n  -h, --help             Print help\n\n"
+  },
+  "consumer/refresh-sync": {
+    "aliases": [],
+    "description": "Refresh the host pacman sync database for the published repository",
+    "hide": false,
+    "lock": [
+      "consumer-domain"
+    ],
+    "run": [],
+    "usage_spec": {
+      "name": "repo:refresh-sync",
+      "bin": "repo:refresh-sync",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "",
+        "subcommands": {},
+        "args": [],
+        "flags": [],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Refresh the host pacman sync database for the published repository",
+        "name": "repo:refresh-sync",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "unknown_flags": null
+    },
+    "help": "Task: repo:refresh-sync\nDescription: Refresh the host pacman sync database for the published repository\nSource: ~/Developer/OpenArsenal/Packages/tests/fixtures/phase7-repo/.mise/tasks/repo/refresh-sync\n\nThis task does not accept any arguments.\nTo define arguments, add #USAGE comments to the script file.\nSee https://mise.jdx.dev/tasks/task-configuration.html for more information.\n"
+  },
+  "consumer/config": {
+    "aliases": [],
+    "description": "Print the pacman.conf stanza for this repository",
+    "hide": false,
+    "lock": null,
+    "run": [],
+    "usage_spec": {
+      "name": "repo:config",
+      "bin": "repo:config",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "",
+        "subcommands": {},
+        "args": [],
+        "flags": [],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Print the pacman.conf stanza for this repository",
+        "name": "repo:config",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "unknown_flags": null
+    },
+    "help": "Task: repo:config\nDescription: Print the pacman.conf stanza for this repository\nSource: ~/Developer/OpenArsenal/Packages/tests/fixtures/phase7-repo/.mise/tasks/repo/config\n\nThis task does not accept any arguments.\nTo define arguments, add #USAGE comments to the script file.\nSee https://mise.jdx.dev/tasks/task-configuration.html for more information.\n"
+  },
+  "consumer/maintain": {
+    "aliases": [],
+    "description": "Update, reconcile, prune, and refresh the published repository",
+    "hide": false,
+    "lock": [
+      "consumer-domain"
+    ],
+    "run": [
+      "mise run repo:update",
+      "mise run repo:clean",
+      "mise run repo:prune",
+      "mise run repo:refresh-sync"
+    ],
+    "usage_spec": {
+      "name": "repo:maintain",
+      "bin": "repo:maintain",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "",
+        "subcommands": {},
+        "args": [],
+        "flags": [],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Update, reconcile, prune, and refresh the published repository",
+        "name": "repo:maintain",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "unknown_flags": null
+    }
+  }
+}
