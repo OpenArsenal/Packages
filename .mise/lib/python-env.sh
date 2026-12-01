@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Compatibility bridge for the remaining Bash planner and checker callers.
+# Compatibility bridge for the remaining Bash planner callers.
 
 python_root="$(cd -- "${BASH_SOURCE[0]%/*}/../.." && pwd -P)"
 python_venv="$python_root/.venv"

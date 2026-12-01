@@ -1,4 +1,5 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 4 contributors
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5B contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Independent Bash behavior and candidate replay on isolated consumer inputs."""
 
@@ -70,10 +71,14 @@ def event(name, version):
     return json.dumps({"event": "updated", "name": name, "version": version})
 
 
+def command(path):
+    return ["bash", path] if b"bash" in path.read_bytes().splitlines()[0] else [path]
+
+
 def run(task, root, checkout=ORACLE, *, script=None, **env):
     (root / "trace").unlink(missing_ok=True)
     proc = subprocess.run(
-        ["bash", script or checkout / ".mise/tasks" / task],
+        command(script or checkout / ".mise/tasks" / task),
         cwd=root,
         env={**os.environ, **env},
         capture_output=True,
@@ -329,7 +334,7 @@ def test_checker_signal_and_tty_parity(consumer, monkeypatch, sig, group):
         (consumer / "release").unlink(missing_ok=True)
         master, slave = pty.openpty()
         with subprocess.Popen(
-            ["bash", script],
+            command(script),
             cwd=consumer,
             stdout=subprocess.PIPE,
             stderr=slave,
@@ -370,7 +375,7 @@ def test_checker_real_timeout_escalation(consumer, monkeypatch):
     start = time.monotonic()
     procs = [
         subprocess.Popen(
-            ["bash", script],
+            command(script),
             cwd=root,
             start_new_session=True,
             env={
@@ -593,7 +598,7 @@ def test_checker_ignores_consumer_python_and_will_not_provision(
     toolkit = consumer / "toolkit"
     script = toolkit / ".mise/tasks/check-installed"
     script.parent.mkdir(parents=True)
-    shutil.copyfile(ROOT / ".mise/tasks/check-installed", script)
+    shutil.copy2(ROOT / ".mise/tasks/check-installed", script)
     (toolkit / ".mise/lib").mkdir()
     for name in ("python-env.sh", "packaging_env.py"):
         shutil.copyfile(ROOT / ".mise/lib" / name, toolkit / ".mise/lib" / name)
@@ -654,7 +659,9 @@ def test_retained_selection_replacement_failure(consumer, error):
     )
     rename.chmod(0o700)
     old, _ = run("pkg/select-installed", consumer)
-    new, _ = run("pkg/select-installed", consumer, ROOT)
+    new, _ = run(
+        "pkg/select-installed", consumer, ROOT / "tests/fixtures/phase5a-installed"
+    )
     assert old == new and old[0] != 0 and not old[1]
     assert saved.read_bytes() == b"# prior\n"
     assert saved.stat().st_mode & 0o777 == 0o640
@@ -693,3 +700,113 @@ def test_checker_shared_mise_task_uses_its_toolkit(consumer, monkeypatch):
     ), proc.stderr
     assert not (consumer / "unexpected").exists()
     assert not (consumer / "saved selection").exists()
+
+
+def test_phase5b_byte_order_replaces_associative_iteration(consumer):
+    names = ("affine", "affine-git")
+    for name in names:
+        recipe(consumer, name, name, (*names, name))
+        local_descriptor(consumer / "fixture db", name, "1-1")
+    (consumer / "installed").write_text("affine-git 1-1\naffine 1-1\n")
+    (consumer / "sync").write_text("fixture affine-git 1-1\nfixture affine 1-1\n")
+    for checkout, ordered in (
+        (ROOT / "tests/fixtures/phase5a-installed", names[::-1]),
+        (ROOT, names),
+    ):
+        result, calls = run(
+            "pkg/select-installed", consumer, checkout, usage_dry_run="true"
+        )
+        assert result == (0, os.fsencode(ordered[0]) + b"\n", b"")
+        assert [
+            args[-1] for cmd, args, _ in calls if cmd == "pacman" and args[0] == "-Qi"
+        ] == list(ordered)
+
+
+def test_consumer_lock_serializes_both_installed_mutations(consumer, monkeypatch):
+    directory = recipe(consumer, "demo", "demo", ("demo",))
+    logs = directory / "logs"
+    logs.mkdir()
+    saved = consumer / "saved selection"
+    saved.write_bytes(b"old\n")
+    local_descriptor(consumer / "fixture db", "demo", "1-1")
+    (consumer / "installed").write_text("demo 1-1\n")
+    (consumer / "sync").write_text("fixture demo 1-1\n")
+    monkeypatch.setenv("MISE_OFFLINE", "true")
+    monkeypatch.setenv("PYTHONPATH", str(consumer))
+    monkeypatch.setenv("VIRTUAL_ENV", str(consumer / "foreign"))
+    for module in ("installed_selection", "clean"):
+        (consumer / f"{module}.py").write_text("raise RuntimeError('consumer module')")
+    for scope in ("CONFIG", "CACHE", "DATA", "STATE"):
+        monkeypatch.setenv(f"MISE_{scope}_DIR", str(consumer / scope))
+    monkeypatch.setenv("MISE_TRUSTED_CONFIG_PATHS", str(consumer))
+    (consumer / "mise.toml").write_text(
+        f'[task_config]\nincludes = ["{ROOT}/.mise/tasks"]\n'
+        '[vars]\npackaging_state_lock = "consumer-resources"\n'
+        '[tasks.hold]\nlock = "{{ vars.packaging_state_lock }}"\n'
+        'run = "touch ready && while [ ! -f release ]; do sleep 0.05; done"\n'
+    )
+    cli = ["mise", "run", "--skip-tools"]
+    jobs = []
+    try:
+        holder = subprocess.Popen([*cli, "hold"], cwd=consumer)
+        jobs.append(holder)
+        deadline = time.monotonic() + 10
+        while not (consumer / "ready").exists():
+            assert holder.poll() is None and time.monotonic() < deadline
+            time.sleep(0.02)
+        for args in (["pkg:select-installed"], ["clean", "--force"]):
+            jobs.append(subprocess.Popen([*cli, *args], cwd=directory))
+        time.sleep(0.3)
+        assert all(job.poll() is None for job in jobs)
+        assert not (consumer / "trace").exists()
+        assert logs.is_dir() and saved.read_bytes() == b"old\n"
+    finally:
+        (consumer / "release").touch()
+        for job in jobs:
+            try:
+                job.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                job.kill()
+                job.wait()
+    assert all(job.returncode == 0 for job in jobs)
+    assert saved.read_bytes() == b"demo\n" and not logs.exists()
+
+
+def test_checker_empty_output_name_diagnostic(consumer):
+    (consumer / "installed").write_text("")
+    recipe(consumer, "demo", "base", ("",))
+    task = ROOT / ".mise/tasks/check-installed"
+    result, _ = run("check-installed", consumer, ROOT)
+    assert result == (
+        0,
+        b"Checked 0 installed local package(s).\n\nCurrent: 0\n",
+        os.fsencode(task) + b": line 57: versions: bad array subscript\n",
+    )
+
+
+@pytest.mark.parametrize("kind", ["directory", "dangling", "unreadable"])
+def test_checker_srcinfo_read_diagnostics(consumer, kind):
+    (consumer / "installed").write_text("demo 1-1\n")
+    metadata = recipe(consumer, "a", "base", ("demo",)) / ".SRCINFO"
+    recipe(consumer, "b", "base", ("demo",))
+    task = ROOT / ".mise/tasks/check-installed"
+    if kind == "directory":
+        metadata.unlink()
+        metadata.mkdir()
+        detail = "line 53: read: 0: read error: Is a directory"
+    elif kind == "dangling":
+        metadata.unlink()
+        metadata.symlink_to(consumer / "absent")
+        detail = f"line 50: {metadata}: No such file or directory"
+    else:
+        metadata.chmod(0)
+        detail = f"line 50: {metadata}: Permission denied"
+    result, _ = run("check-installed", consumer, ROOT)
+    assert result[2] == os.fsencode(f"{task}: {detail}\n")
+    if kind == "directory":
+        assert result[:2] == (
+            0,
+            b"Checked 1 installed local package(s).\n\nCurrent: 0\n\nSkipped (1):\n  demo: no nvchecker config\n",
+        )
+    else:
+        assert result[:2] == (1, b"")

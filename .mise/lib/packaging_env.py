@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 2 contributors
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5A contributors
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5B contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Toolkit-owned Python environment. The bootstrap needs only the stdlib."""
 
@@ -419,12 +420,56 @@ def dev_task(root: Path, operation: str, fd: int) -> int:
             ".mise/tasks/doctor",
             *sorted((root / ".mise/tasks/py").iterdir()),
             *sorted((root / ".mise/scripts").glob("planner_*.py")),
-            ".mise/scripts/installed_check.py",
+            ".mise/lib/pkg/installed_check.py",
+            ".mise/lib/pkg/clean.py",
+            ".mise/lib/pkg/installed_selection.py",
+            ".mise/lib/repo/config.py",
+            ".mise/tasks/check-installed",
+            ".mise/tasks/pkg/clean",
+            ".mise/tasks/pkg/select-installed",
+            ".mise/tasks/repo/config",
             "tests/packaging-python",
         ]
     os.chdir(root)
     os.set_inheritable(fd, True)
     os.execve(args[0], args, env)
+
+
+def installed_checker() -> int:
+    for name in ("pacman", "nvchecker", "timeout"):
+        if shutil.which(name) is None:
+            print(f"Missing tool: {name}", file=sys.stderr)
+            return 1
+    repository = (
+        os.environ.get("PKGBUILDS_ROOT") or os.environ.get("MISE_CONFIG_ROOT") or ROOT
+    )
+    source_name = os.environ.get("PACKAGES_DIR") or f"{repository}/packages"
+    source = Path(source_name)
+    if not source.is_dir() or not os.access(source, os.R_OK | os.X_OK):
+        print(
+            f"error: package source directory does not exist or is inaccessible: {source_name}",
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        with lease(ROOT) as fd:
+            readiness(ROOT, fd)
+            python = ROOT / ".venv/bin/python"
+            os.set_inheritable(fd, True)
+            os.execve(
+                python,
+                [
+                    python,
+                    "-IB",
+                    ROOT / ".mise/lib/pkg/installed_check.py",
+                    source.resolve(),
+                    sys.argv[0],
+                ],
+                clean_env(),
+            )
+    except (EnvironmentProblem, OSError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 1
 
 
 def main(operation: str) -> int:

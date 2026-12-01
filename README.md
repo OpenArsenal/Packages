@@ -233,8 +233,11 @@ Run `mise tasks` to see the full command list, including `aur:import` and `check
 `check-installed` is read-only and uses the toolkit's explicitly provisioned
 [Python environment](docs/packaging-toolkit-roadmap.md#phase-2-handoff--native-python-environment).
 It does not provision Python or fall back to Bash. Use `--strict` to fail on
-skipped or unknown checks. `pkg:select-installed` still uses the native Bash
-task and does not require this environment.
+skipped or unknown checks. `pkg:select-installed`, `pkg:clean`, and
+`repo:config` use the system Python standard library and work before `py:sync`.
+Selection first takes recipes with a unique qualifying output. It then checks
+shared outputs in filesystem-byte order, preferring an exact directory name
+among actual providers. The saved list follows recipe traversal order.
 
 ## Tests and contributions
 
