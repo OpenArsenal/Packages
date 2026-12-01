@@ -428,6 +428,8 @@ def dev_task(root: Path, operation: str, fd: int) -> int:
             ".mise/lib/pkg/native_probe.py",
             ".mise/lib/pkg/native_trust.py",
             ".mise/tasks/pkg/update",
+            ".mise/lib/aur/import_recipe.py",
+            ".mise/tasks/aur/import",
             ".mise/lib/pkg/clean.py",
             ".mise/lib/pkg/installed_selection.py",
             ".mise/lib/repo/config.py",

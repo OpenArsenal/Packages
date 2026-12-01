@@ -199,8 +199,78 @@ def test_reference(tmp_path, workflow, case):
 
 
 @pytest.mark.parametrize(
-    ("workflow", "case"), [(w, c) for w in ("codec", "recipe") for c in CASES[w]]
+    ("workflow", "case"), [(w, c) for w in CASES for c in CASES[w]]
 )
 def test_candidate(tmp_path, workflow, case):
     expected = json.loads((REFERENCE / "observations.json").read_text())
     assert replay(tmp_path, workflow, case, ROOT) == expected[f"{workflow}/{case}"]
+
+
+def test_consumer_maintenance_lock_and_isolation(tmp_path):
+    import time
+
+    _, env = prepare(tmp_path, "recipe", "release", ROOT)
+    pkgctl = tmp_path / "bin/pkgctl"
+    pkgctl.unlink()
+    pkgctl.write_text(
+        '#!/usr/bin/bash\n[[ $# == 4 && $1 == version && $2 == check && $3 == --json && $4 == "$PACKAGES_DIR/demo" ]] || exit 83\ntouch "$FIXTURE/checked"\necho \'[]\'\n'
+    )
+    pkgctl.chmod(0o755)
+    consumer = tmp_path / "consumer"
+    consumer.mkdir()
+    env.update(
+        PYTHONPATH=str(consumer),
+        VIRTUAL_ENV=str(consumer / "foreign"),
+        MISE_OFFLINE="true",
+        MISE_TRUSTED_CONFIG_PATHS=str(consumer),
+    )
+    for scope in ("CONFIG", "DATA", "CACHE", "STATE"):
+        env["MISE_" + scope + "_DIR"] = str(tmp_path / scope)
+    for name in (
+        "catalog",
+        "update",
+        "packaging_env",
+        "import_recipe",
+        "toolz",
+        "pyalpm",
+    ):
+        (consumer / (name + ".py")).write_text(
+            "raise RuntimeError('foreign module loaded')"
+        )
+    (consumer / "mise.toml").write_text(
+        f'[task_config]\nincludes=["{ROOT}/.mise/tasks"]\n[vars]\npackaging_state_lock="isolated-maintenance"\n[tasks.hold]\nlock="{{{{ vars.packaging_state_lock }}}}"\nrun="touch ready && while [ ! -f release ]; do sleep 0.02; done"\n'
+    )
+    cli = ["mise", "run", "--skip-tools"]
+    jobs = []
+    try:
+        holder = subprocess.Popen([*cli, "hold"], cwd=consumer, env=env)
+        jobs.append(holder)
+        deadline = time.monotonic() + 10
+        while not (consumer / "ready").exists():
+            assert holder.poll() is None and time.monotonic() < deadline
+            time.sleep(0.02)
+        for task in (["update", "--json", "demo"], ["aur:import", "fresh"]):
+            jobs.append(
+                subprocess.Popen(
+                    [*cli, *task],
+                    cwd=consumer,
+                    env=env,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+            )
+        time.sleep(0.3)
+        assert all(job.poll() is None for job in jobs)
+        assert not (tmp_path / "calls").exists()
+    finally:
+        (consumer / "release").touch()
+        for job in jobs:
+            try:
+                job.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                job.kill()
+                job.wait()
+    assert jobs[1].returncode == 0
+    assert jobs[1].stdout.read() == b"[]\n"
+    assert (tmp_path / "checked").is_file()
+    assert jobs[2].returncode == 0 and (tmp_path / "packages/fresh/PKGBUILD").is_file()
