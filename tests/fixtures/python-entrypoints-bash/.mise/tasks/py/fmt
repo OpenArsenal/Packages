@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+#MISE description="Format the native Python toolkit and its tests"
+#USAGE flag "--check" help="Check formatting without writing files"
+
+source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
+source "$task_lib_dir/python-env.sh"
+task::bootstrap
+python::require >/dev/null
+python::dev_tool ruff
+cd -- "$python_root"
+flags=()
+[[ "${usage_check:-false}" != true ]] || flags=(--check)
+exec "$python_venv/bin/ruff" format --no-cache --config pyproject.toml "${flags[@]}" .mise/scripts/python-ready.py .mise/scripts/planner_*.py .mise/scripts/installed_check.py tests/packaging-python

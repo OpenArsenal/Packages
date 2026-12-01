@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+#MISE description="Lint the native Python toolkit and its tests"
+
+source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
+source "$task_lib_dir/python-env.sh"
+task::bootstrap
+python::require >/dev/null
+python::dev_tool ruff
+cd -- "$python_root"
+exec "$python_venv/bin/ruff" check --no-cache --config pyproject.toml .mise/scripts/python-ready.py .mise/scripts/planner_*.py .mise/scripts/installed_check.py tests/packaging-python
