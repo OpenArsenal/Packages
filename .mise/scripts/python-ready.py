@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 2 contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check the toolkit interpreter and native binding without opening a live DB."""
 
