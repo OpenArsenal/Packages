@@ -595,9 +595,8 @@ def test_checker_ignores_consumer_python_and_will_not_provision(
     script.parent.mkdir(parents=True)
     shutil.copyfile(ROOT / ".mise/tasks/check-installed", script)
     (toolkit / ".mise/lib").mkdir()
-    shutil.copyfile(
-        ROOT / ".mise/lib/python-env.sh", toolkit / ".mise/lib/python-env.sh"
-    )
+    for name in ("python-env.sh", "packaging_env.py"):
+        shutil.copyfile(ROOT / ".mise/lib" / name, toolkit / ".mise/lib" / name)
     active = consumer / "active"
     active.mkdir()
     monkeypatch.setenv("VIRTUAL_ENV", str(active))
@@ -610,15 +609,10 @@ def test_checker_ignores_consumer_python_and_will_not_provision(
     if stale:
         (toolkit / ".venv/bin").mkdir(parents=True)
         (toolkit / ".venv/bin/python").symlink_to(consumer / "bin/python")
-        (toolkit / ".venv/.toolkit-ready").write_text("stale\n")
+        (toolkit / ".venv/.toolkit-ready").write_text('{"project_sha256": "stale"}\n')
         # The fingerprint decodes a project without using the project's Python.
         (toolkit / "pyproject.toml").write_bytes((ROOT / "pyproject.toml").read_bytes())
         (toolkit / "uv.lock").write_bytes((ROOT / "uv.lock").read_bytes())
-        target = toolkit / ".mise/scripts"
-        target.mkdir()
-        shutil.copyfile(
-            ROOT / ".mise/scripts/python-ready.py", target / "python-ready.py"
-        )
     result, trace = run("check-installed", consumer, script=script)
     assert result[0] == 1 and not result[1] and not trace
     assert b"Python environment not ready" in result[2]

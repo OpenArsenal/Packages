@@ -1,58 +1,13 @@
-#!/usr/bin/env bash
-#MISE description="Check tools used by the package workflows"
-#USAGE flag "--python" help="Check the explicitly provisioned native Python environment"
+#!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5A contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+# MISE description="Check tools used by the package workflows"
+# USAGE flag "--python" help="Check the explicitly provisioned native Python environment"
 
-source "$(dirname -- "${BASH_SOURCE[0]}")/../lib/task.sh"
+import sys
+from pathlib import Path
 
-task::bootstrap
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from packaging_env import main
 
-if [[ "${usage_python:-false}" == true ]]; then
-  source "$task_lib_dir/python-env.sh"
-  python::require
-  /usr/bin/pacman-conf RootDir DBPath
-  echo 'Host sync repositories in configuration order:'
-  /usr/bin/pacman-conf --repo-list
-  exit 0
-fi
-
-tools=(
-  arch-nspawn
-  bash
-  bsdtar
-  curl
-  findmnt
-  git
-  gpg
-  jq
-  makechrootpkg
-  makepkg
-  mkarchroot
-  nvchecker
-  paccache
-  pacman
-  pacman-conf
-  pkgctl
-  python3
-  repo-add
-  repo-remove
-  timeout
-  updpkgsums
-  vercmp
-)
-
-missing=0
-
-for tool in "${tools[@]}"; do
-  if ! command -v "$tool" >/dev/null 2>&1; then
-    printf 'Missing: %s\n' "$tool"
-    missing=1
-  fi
-done
-
-if ! task::has_root_runner; then
-  echo "Missing: sudo (needed for chroot and host pacman operations)"
-  missing=1
-fi
-
-(( missing == 0 )) || exit 1
-echo "OK"
+raise SystemExit(main("doctor"))

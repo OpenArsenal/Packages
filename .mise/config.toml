@@ -48,7 +48,7 @@ run = "bash .mise/lib/install-bats-libs.sh"
 [tasks."lint:shell"]
 description = "Run ShellCheck on packaging Bash helpers and mise task scripts (opt-in)"
 shell = "bash -o pipefail -c"
-run = "find .mise/lib .mise/tasks .mise/scripts/codec-ref.sh -type f ! -name '*.toml' -print0 | xargs -0 -r shellcheck -s bash -S warning"
+run = "bash tests/toolkit-shell-files.sh | xargs -0 -r shellcheck -s bash -S warning"
 
 [tasks.default]
 description = "List available tasks"

@@ -2,6 +2,14 @@
 # Shared test setup for the Bats suite. No Arch tooling is required.
 bats_repo_setup() {
   root="$(cd -- "$BATS_TEST_DIRNAME/../.." && pwd -P)" || return 1
+  # These two unchanged cases invoke the Bash file explicitly. Test the new
+  # executable against that frozen contract in test_entrypoints.py.
+  case "${BATS_TEST_FILENAME##*/}:${BATS_TEST_DESCRIPTION,,}" in
+    'safe-operations.bats:doctor checks jq and timeout before declaring the host ready'|\
+    'safe-operations.bats:doctor python mode fails without provisioning or using the active consumer environment')
+      root="$root/tests/fixtures/python-entrypoints-bash"
+      ;;
+  esac
   export MISE_STATE_DIR="$BATS_TEST_TMPDIR/mise-state"
   export MISE_TRUSTED_CONFIG_PATHS="$root"
   set -euo pipefail

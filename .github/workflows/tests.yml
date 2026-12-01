@@ -21,7 +21,16 @@ jobs:
           set -o pipefail
           bash -n tests/check-srcinfo.sh
           bash -n tests/bats/test_helper/common.bash
-          find .mise/lib .mise/tasks .mise/scripts/codec-ref.sh -type f ! -name '*.toml' -print0 | xargs -0 -r -n1 bash -n
+          bash tests/toolkit-shell-files.sh | xargs -0 -r -n1 bash -n
+      - name: Check the stdlib Python bootstrap
+        run: |
+          python3 -IB -c '
+          import ast
+          import sys
+          from pathlib import Path
+          for name in sys.argv[1:]:
+              ast.parse(Path(name).read_bytes(), filename=name)
+          ' .mise/lib/packaging_env.py .mise/tasks/doctor .mise/tasks/py/*
       - name: Lint Bash helpers and mise tasks with ShellCheck
         run: mise run lint:shell
       - name: Root shared tests (unit + integration)
@@ -61,7 +70,7 @@ jobs:
             useradd -m toolkit
             install -d -o toolkit -g toolkit /work
           '
-          git archive HEAD .mise pyproject.toml uv.lock tests/packaging-python tests/fixtures/planner-contract.json tests/fixtures/bash-planner.sh tests/fixtures/installed-bash |
+          git archive HEAD .mise pyproject.toml uv.lock tests/packaging-python tests/fixtures/planner-contract.json tests/fixtures/bash-planner.sh tests/fixtures/installed-bash tests/fixtures/python-entrypoints-bash |
             docker exec -i -u toolkit "$container" tar -x -C /work
           docker exec -u toolkit -w /work "$container" bash -euc '
             sha256sum uv.lock > /tmp/packaging-python-lock.sha

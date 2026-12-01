@@ -1,11 +1,12 @@
-#!/usr/bin/env bash
-#MISE description="Test the native binding against isolated package data"
+#!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5A contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+# MISE description="Test the native binding against isolated package data"
 
-source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
-source "$task_lib_dir/python-env.sh"
-task::bootstrap
-python::require >/dev/null
-python::dev_tool pytest
-cd -- "$python_root"
-python::clean env -u PYTEST_ADDOPTS -u PYTEST_PLUGINS PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
-  "$python_venv/bin/python" -IB -m pytest -c pyproject.toml -p no:cacheprovider tests/packaging-python
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+from packaging_env import main
+
+raise SystemExit(main("test"))

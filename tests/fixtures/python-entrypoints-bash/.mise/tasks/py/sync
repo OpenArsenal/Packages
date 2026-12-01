@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+#MISE description="Explicitly build a fresh toolkit Python environment from uv.lock"
+#USAGE flag "--dev" help="Include the locked lint, format, and test tools"
+
+source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
+source "$task_lib_dir/python-env.sh"
+task::bootstrap
+
+cd -- "$python_root"
+if [[ -e .venv || -L .venv ]]; then
+  echo 'Move the existing toolkit .venv aside before provisioning a fresh environment.' >&2
+  exit 1
+fi
+mkdir -- .venv.setup || { echo 'Python setup is already running, or left .venv.setup after interruption.' >&2; exit 1; }
+trap 'rmdir -- .venv.setup' EXIT
+if [[ -e .venv || -L .venv ]]; then
+  echo 'The toolkit .venv appeared during setup. Stop and inspect it before retrying.' >&2
+  exit 1
+fi
+
+before="$(python::fingerprint)"
+uv="$(mise -C "$python_root" which uv --tool aqua:astral-sh/uv)" || {
+  echo 'Install the pinned uv from the toolkit checkout with mise install aqua:astral-sh/uv.' >&2
+  exit 1
+}
+"$uv" --version
+[[ -x /usr/bin/ninja ]] || { echo 'Missing native prerequisite: distro ninja.' >&2; exit 1; }
+
+groups=()
+[[ "${usage_dev:-false}" != true ]] || groups=(--group dev)
+# Never reuse a wheel compiled against another native stack, or discover an
+# active environment, user uv settings, compiler, or pkg-config from a consumer.
+env -i PATH=/usr/bin:/bin HOME="$HOME" XDG_CONFIG_HOME="$python_root/.venv.setup" \
+  UV_PROJECT_ENVIRONMENT="$python_venv" "$uv" sync --locked --no-cache \
+  --python /usr/bin/python --no-managed-python --no-python-downloads "${groups[@]}"
+python::binding
+[[ "$before" == "$(python::fingerprint)" ]] || { echo 'Python or native inputs changed during setup.' >&2; exit 1; }
+printf '%s\n' "$before" > "$python_venv/.toolkit-ready"
