@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+#MISE description="Check upstream versions of installed local packages (read-only)"
+#USAGE flag "--strict" help="Fail if any upstream check is unavailable or unknown"
+
+set -euo pipefail
+
+strict="${usage_strict:-false}"
+
+for tool in pacman nvchecker jq vercmp timeout python3; do
+  command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
+done
+root="${PKGBUILDS_ROOT:-${MISE_CONFIG_ROOT:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)}}"
+source_dir="${PACKAGES_DIR:-$root/packages}"
+# A typo or inaccessible source directory must not become a successful
+# zero-package report, even when --strict is requested.
+if [[ ! -d "$source_dir" || ! -r "$source_dir" || ! -x "$source_dir" ]]; then
+  echo "error: package source directory does not exist or is inaccessible: $source_dir" >&2
+  exit 1
+fi
+source_dir="$(cd -- "$source_dir" && pwd -P)" || {
+  echo "error: unable to resolve package source directory: $source_dir" >&2
+  exit 1
+}
+installed="$(pacman -Q)" || exit 1
+declare -A versions=() rows=() counts=()
+while read -r name version; do
+  [[ -n "$name" ]] || continue
+  versions["$name"]="$version"
+done <<< "$installed"
+
+umask 077
+work="$(mktemp -d)"
+clear_progress() { if [[ -t 2 ]]; then printf '\r\033[2K' >&2; fi; }
+trap 'clear_progress; rm -rf -- "$work"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# Authentication is configured locally, not fetched on each task invocation.
+auth=()
+if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+  quoted_token="$(printf '%s' "$GITHUB_TOKEN" | jq -Rs .)" || exit 1
+  printf '[keys]\n"github.com" = %s\n' "$quoted_token" > "$work/keys.toml"
+  auth=(--keyfile "$work/keys.toml")
+fi
+
+record() {
+  local status="$1" name="$2" detail="$3"
+  if [[ -n "${GITHUB_TOKEN:-}" ]]; then detail="${detail//"$GITHUB_TOKEN"/[REDACTED]}"; fi
+  counts[$status]=$(( ${counts[$status]:-0} + 1 ))
+  rows[$status]+="  $name: $detail"$'\n'
+}
+
+stateless_config() {
+  sed -E '/^[[:space:]]*(oldver|newver)[[:space:]]*=/d' "$1" >"$2" || return 1
+  # Check that no alternate TOML spelling survives and no unrelated value changed.
+  python3 -I -c 'import sys, tomllib
+with open(sys.argv[1], "rb") as source, open(sys.argv[2], "rb") as candidate:
+    original = tomllib.load(source)
+    filtered = tomllib.load(candidate)
+options = original.get("__config__", {})
+if not isinstance(options, dict):
+    sys.exit(1)
+for key in ("oldver", "newver"):
+    options.pop(key, None)
+sys.exit(original != filtered)' "$1" "$2" 2>/dev/null
+}
+
+compare() {
+  local name="$1" current="$2" latest="$3" commit order
+  current="${current#*:}"
+  current="${current%-*}"
+  status=unknown
+  if [[ "$latest" =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ ]]; then
+    commit="$current"
+    [[ "$current" =~ (\.g|\+)([[:xdigit:]]{7,64})$ ]] && commit="${BASH_REMATCH[2]}"
+    if [[ "$commit" =~ ^[[:xdigit:]]{7,64}$ ]]; then
+      status=different-commit
+      [[ "${latest,,}" == "${commit,,}"* ]] && status=current
+    fi
+    return 0
+  fi
+  latest="${latest#v}"
+  # This recipe stores the NCCL tag revision separately from pkgver.
+  [[ "$name" == nccl-cuda12 ]] && latest="${latest%-*}"
+  if [[ "$current" =~ ^[0-9]+([._+][[:alnum:]]+)*$ && "$latest" =~ ^[0-9]+([._+][[:alnum:]]+)*$ && ! "$current" =~ \.r[0-9]+ ]]; then
+    # A comparator error means the upstream status is unknown; it must not
+    # abort a read-only, non-strict report or suppress its warning summary.
+    if ! order="$(vercmp "$current" "$latest")"; then
+      return 0
+    fi
+    case "$order" in
+      -1) status=outdated ;;
+      0) status=current ;;
+      1) status=newer ;;
+    esac
+  fi
+}
+
+checked=0
+shopt -s nullglob
+for srcinfo in "$source_dir"/*/.SRCINFO; do
+  names=()
+  base=""
+  while read -r key equals value; do
+    case "$key" in
+      pkgbase) base="$value" ;;
+      pkgname) [[ -n "${versions[$value]:-}" ]] && names+=("$value") ;;
+    esac
+  done < "$srcinfo"
+  [[ ${#names[@]} -gt 0 ]] || continue
+  checked=$((checked + ${#names[@]}))
+  directory="${srcinfo%/*}"
+  config="$directory/.nvchecker.toml"
+  [[ -f "$config" ]] || config="$directory/nvchecker.toml"
+  if [[ ! -f "$config" ]]; then
+    for name in "${names[@]}"; do record skipped "$name" 'no nvchecker config'; done
+    continue
+  fi
+
+  # Keep checks read-only even for configs that normally write version-state files.
+  if ! stateless_config "$config" "$work/config.toml"; then
+    for name in "${names[@]}"; do record warning "$name" 'unable to make nvchecker config read-only'; done
+    continue
+  fi
+  if [[ -t 2 ]]; then printf '\r\033[2KChecking %s…' "${names[0]}" >&2; fi
+  result=0
+  (cd -- "$directory" && timeout --kill-after=1s 30s nvchecker --logger json --failures --tries 1 \
+    "${auth[@]}" -c "$work/config.toml") > "$work/log" 2>&1 || result=$?
+  clear_progress
+
+  if [[ $result != 0 ]]; then
+    case "$result" in
+      124|137) reason='upstream timed out after 30s' ;;
+      *)
+        if grep -Eqi 'rate.?limit' "$work/log"; then
+          reason='GitHub rate limit reached; set GITHUB_TOKEN in .env or retry later'
+        else
+          reason="$(jq -Rrs '[split("\n")[] | fromjson? | objects | select(.level == "error") | .event | strings] | unique | join("; ")' "$work/log")" || reason=''
+          reason="${reason:-nvchecker exited $result; check the package config or upstream}"
+        fi
+        ;;
+    esac
+    for name in "${names[@]}"; do record warning "$name" "$reason"; done
+    continue
+  fi
+
+  for name in "${names[@]}"; do
+    latest="$(jq -Rrs --arg name "$name" --arg base "$base" '
+      [split("\n")[] | fromjson? | objects | select(.event == "updated" or .event == "up-to-date")]
+      | (map(select(.name == $name))[0] // map(select(.name == $base))[0]
+         // (if length == 1 then .[0] else null end))
+      | .version | strings
+    ' "$work/log")" || latest=''
+    if [[ -z "$latest" ]]; then
+      record warning "$name" 'no unambiguous upstream version returned'
+      continue
+    fi
+    compare "$name" "${versions[$name]}" "$latest"
+    if [[ -n "${GITHUB_TOKEN:-}" && "$latest" == *"$GITHUB_TOKEN"* ]]; then
+      latest="${latest//"$GITHUB_TOKEN"/[REDACTED]}"
+    elif [[ "$latest" =~ ^[[:xdigit:]]{40,64}$ ]]; then
+      latest="${latest:0:12}"
+    fi
+    detail="${versions[$name]} -> $latest"
+    if [[ "$status" == unknown ]]; then
+      record warning "$name" "unsupported comparison ($detail)"
+    else
+      record "$status" "$name" "$detail"
+    fi
+  done
+done
+
+printf 'Checked %s installed local package(s).\n' "$checked"
+for status in outdated different-commit newer; do
+  if [[ -n "${rows[$status]:-}" ]]; then
+    printf '\n%s (%s):\n%s' "${status^}" "${counts[$status]}" "${rows[$status]}"
+  fi
+done
+printf '\nCurrent: %s\n' "${counts[current]:-0}"
+for status in skipped warning; do
+  if [[ -n "${rows[$status]:-}" ]]; then
+    title=Skipped
+    [[ "$status" == warning ]] && title=Warnings
+    printf '\n%s (%s):\n%s' "$title" "${counts[$status]}" "${rows[$status]}"
+  fi
+done
+if [[ "$strict" == true && ( ${counts[warning]:-0} -gt 0 || ${counts[skipped]:-0} -gt 0 ) ]]; then exit 1; fi

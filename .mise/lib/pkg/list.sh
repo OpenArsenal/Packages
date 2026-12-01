@@ -34,13 +34,20 @@ pkg::load_requested() {
   [[ -z "$entries" ]] || mapfile -t outvar <<<"$entries"
 }
 
+pkg::selection_query() {
+  local diagnostics
+  # libalpm can log an inspection failure even when pacman returns 0.
+  diagnostics="$(LC_ALL=C "$@" 2>&1 >&3)" || return 1
+  [[ -z "$diagnostics" ]]
+} 3>&1
+
 pkg::pacman_info_value() {
   local mode="$1"
   local target="$2"
   local field="$3"
   local info
 
-  info="$(LC_ALL=C pacman "-${mode}i" "$target" 2>/dev/null)" || return 1
+  info="$(pkg::selection_query pacman "-${mode}i" -- "$target")" || return 1
 
   awk -F ':' -v field="$field" '
     {
@@ -56,6 +63,22 @@ pkg::pacman_info_value() {
   ' <<<"$info"
 }
 
+pkg::selection_descriptor_complete() {
+  local descriptor="$1" name="$2" version="$3"
+  [[ -f "$descriptor" && -r "$descriptor" ]] || return 1
+
+  # Assert the stanzas that pacman needs for provenance. The local cache can
+  # synthesize Name and Version from the directory even if desc omits them.
+  LC_ALL=C PKG_NAME="$name" PKG_VERSION="$version" awk '
+    BEGIN { RS = ""; FS = "\n" }
+    $1 !~ /^%[A-Z0-9_]+%$/ || NF < 2 || index($0, sprintf("%c", 0)) { bad = 1 }
+    $1 == "%NAME%" && (NF != 2 || $2 != ENVIRON["PKG_NAME"] || ++names != 1) { bad = 1 }
+    $1 == "%VERSION%" && (NF != 2 || $2 != ENVIRON["PKG_VERSION"] || ++versions != 1) { bad = 1 }
+    $1 == "%PACKAGER%" && (NF != 2 || $2 !~ /[^[:space:]]/ || ++packagers != 1) { bad = 1 }
+    END { exit (bad || names != 1 || versions != 1 || packagers != 1) }
+  ' "$descriptor"
+}
+
 pkg::installed_selected() {
   local packages_dir="$1"
   local repo_name="$2"
@@ -68,7 +91,7 @@ pkg::installed_selected() {
   }
 
   local repo_listing listed_repo name version
-  repo_listing="$(LC_ALL=C pacman -Sl -- "$repo_name" 2>/dev/null)" || {
+  repo_listing="$(pkg::selection_query pacman -Sl -- "$repo_name")" || {
     echo "error: pacman repository unavailable: $repo_name" >&2
     echo "       configure and refresh the repository before selecting installed packages" >&2
     return 1
@@ -96,16 +119,21 @@ pkg::installed_selected() {
 
   local pkg_dir output outputs candidate candidate_id exact_dir
   local installed_packager repo_packager
-  local covered installed_names
+  local covered installed_rows extra dbpath='' descriptor
 
-  installed_names="$(pacman -Qq)" || {
+  installed_rows="$(pkg::selection_query pacman -Q)" || {
     echo "error: unable to list installed packages" >&2
     return 1
   }
 
-  while IFS= read -r name; do
-    [[ -n "$name" ]] && installed["$name"]=1
-  done <<<"$installed_names"
+  while read -r name version extra; do
+    [[ -n "$name" ]] || continue
+    if [[ -z "$version" || -n "$extra" || "$name" == */* || "$version" == */* || -n "${installed[$name]+x}" ]]; then
+      echo 'error: invalid installed package listing' >&2
+      return 1
+    fi
+    installed["$name"]="$version"
+  done <<<"$installed_rows"
 
   shopt -s nullglob
 
@@ -135,16 +163,27 @@ pkg::installed_selected() {
   for output in "${!output_dir_ids[@]}"; do
     [[ -n "${installed[$output]+x}" && -n "${published[$output]+x}" ]] || continue
 
+    if [[ -z "$dbpath" ]]; then
+      if ! dbpath="$(pkg::selection_query pacman-conf DBPath)" || [[ "$dbpath" != /* || "$dbpath" == *$'\n'* ]]; then
+        echo 'error: unable to resolve pacman DBPath' >&2
+        return 1
+      fi
+    fi
+    descriptor="${dbpath%/}/local/$output-${installed[$output]}/desc"
+    if ! pkg::selection_descriptor_complete "$descriptor" "$output" "${installed[$output]}"; then
+      echo "error: incomplete installed package descriptor: $output" >&2
+      return 1
+    fi
     installed_packager="$(pkg::pacman_info_value Q "$output" Packager)" || {
       echo "error: unable to read installed package metadata: $output" >&2
       return 1
     }
-    [[ -n "$installed_packager" ]] || {
+    [[ -n "$installed_packager" && "$installed_packager" != None ]] || {
       echo "error: missing packager in installed package metadata: $output" >&2
       return 1
     }
 
-    if ! repo_packager="$(pkg::pacman_info_value S "$repo_name/$output" Packager)" || [[ -z "$repo_packager" ]]; then
+    if ! repo_packager="$(pkg::pacman_info_value S "$repo_name/$output" Packager)" || [[ -z "$repo_packager" || "$repo_packager" == None ]]; then
       echo "error: unable to read repository package metadata: $repo_name/$output" >&2
       return 1
     fi

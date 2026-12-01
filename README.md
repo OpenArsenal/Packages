@@ -117,7 +117,11 @@ mise run pkg:select-installed
 mise run pkg:build-selected
 ```
 
-`pkg:select-installed` requires the repository to be configured and available to the host's pacman installation. Check a selection's build order with `mise run pkg:plan` (without a package argument).
+`pkg:select-installed` requires the repository to be configured and available to
+the host's pacman installation. If it cannot inspect a candidate's local
+package metadata completely, it stops without replacing the saved selection.
+Check a selection's build order with `mise run pkg:plan` (without a package
+argument).
 
 ### Check upstream updates
 
@@ -224,6 +228,11 @@ If a forced import or recipe update reports a retained recovery copy, stop other
 For chroot maintenance, use `mise run chroot:update` to provision/update it. `mise run chroot:destroy` removes **only** the configured disposable build chroot, not the published repository.
 
 Run `mise tasks` to see the full command list, including `aur:import` and `check-installed`.
+`check-installed` is read-only and uses the toolkit's explicitly provisioned
+[Python environment](docs/packaging-toolkit-roadmap.md#phase-2-handoff--native-python-environment).
+It does not provision Python or fall back to Bash. Use `--strict` to fail on
+skipped or unknown checks. `pkg:select-installed` still uses the native Bash
+task and does not require this environment.
 
 ## Tests and contributions
 

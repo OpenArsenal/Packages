@@ -6,6 +6,9 @@
 setup() {
   load 'test_helper/common'
   bats_repo_setup
+  # These Ubuntu-compatible assertions exercise the frozen Bash behavior.
+  # Native Python CI replays the public task against the same oracle.
+  checker_reference="$root/tests/fixtures/installed-bash/.mise/tasks/check-installed"
 }
 
 @test "Package update rejects invalid selections and preserves quoted package boundaries through mise" {
@@ -153,16 +156,16 @@ MOCK
 exit 124
 MOCK
   chmod +x "$tmp/bin/"*
-  output="$(usage_strict=false bash "$root/.mise/tasks/check-installed")" || fail 'non-strict check failed on a skip'
+  output="$(usage_strict=false bash "$checker_reference")" || fail 'non-strict check failed on a skip'
   [[ "$output" == *'Skipped (1)'* && "$output" == *'no nvchecker config'* ]] || fail 'missing skipped summary'
-  if output="$(usage_strict=true bash "$root/.mise/tasks/check-installed")"; then
+  if output="$(usage_strict=true bash "$checker_reference")"; then
     fail 'strict check accepted a skipped package'
   fi
   [[ "$output" == *'Skipped (1)'* ]] || fail 'strict check omitted skipped package'
   printf '[sample]\nsource = "github"\n' >"$tmp/packages/sample/.nvchecker.toml"
-  output="$(usage_strict=false bash "$root/.mise/tasks/check-installed")" || fail 'non-strict check failed on a warning'
+  output="$(usage_strict=false bash "$checker_reference")" || fail 'non-strict check failed on a warning'
   [[ "$output" == *'Warnings (1)'* ]] || fail 'upstream timeout warning was not counted'
-  if usage_strict=true bash "$root/.mise/tasks/check-installed" >"$tmp/log" 2>&1; then
+  if usage_strict=true bash "$checker_reference" >"$tmp/log" 2>&1; then
     fail 'strict check accepted an upstream timeout'
   fi
   echo 'PASS strict_skipped (missing config and timeout only fail in strict mode)'
@@ -210,7 +213,7 @@ MOCK
   chmod +x "$tmp/bin/"*
 
   printf '[__config__]\n"newver" = "%s/state"\n[sample]\nsource = "github"\n' "$tmp" >"$config"
-  if usage_strict=true bash "$root/.mise/tasks/check-installed" >"$tmp/log" 2>&1; then
+  if usage_strict=true bash "$checker_reference" >"$tmp/log" 2>&1; then
     fail 'strict check accepted an unsanitized state path'
   fi
   grep -Fq 'unable to make nvchecker config read-only' "$tmp/log" || fail 'read-only refusal missing diagnostic'
@@ -218,13 +221,13 @@ MOCK
 
   printf '[__config__]\nnewver = "%s/state"\n[sample]\nsource = "github"\n' "$tmp" >"$config"
   for mode in ok fail; do
-    UPSTREAM_MODE="$mode" bash "$root/.mise/tasks/check-installed" >"$tmp/log" 2>&1 ||
+    UPSTREAM_MODE="$mode" bash "$checker_reference" >"$tmp/log" 2>&1 ||
       fail 'non-strict check failed instead of reporting an upstream warning'
     grep -Fq '[REDACTED]' "$tmp/log" || fail 'warning did not redact the fixture token'
     ! grep -Fq "$GITHUB_TOKEN" "$tmp/log" || fail 'warning disclosed the fixture token'
     [[ ! -e "$tmp/state-written" && "$(cat "$tmp/keyfile-mode")" == 600 ]] || fail 'check did not isolate state or token'
   done
-  PACMAN_EMPTY=true bash "$root/.mise/tasks/check-installed" >"$tmp/log" 2>&1 || fail 'empty installed list caused an error'
+  PACMAN_EMPTY=true bash "$checker_reference" >"$tmp/log" 2>&1 || fail 'empty installed list caused an error'
   grep -Fq 'Checked 0 installed local package(s).' "$tmp/log" || fail 'empty installed list showed phantom packages'
   )
 }
@@ -395,14 +398,14 @@ printf '%s\n' '-1'
 MOCK
   chmod +x "$tmp/bin/"*
 
-  VERCMP_MODE=fail usage_strict=false bash "$root/.mise/tasks/check-installed" >"$tmp/log" 2>&1 ||
+  VERCMP_MODE=fail usage_strict=false bash "$checker_reference" >"$tmp/log" 2>&1 ||
     fail "non-strict check aborted after comparator failure: $(cat "$tmp/log")"
   grep -Fq 'Warnings (1):' "$tmp/log" ||
     fail 'failed version comparison was not reported as a warning'
   grep -Fq 'unsupported comparison' "$tmp/log" ||
     fail 'failed version comparison was not labeled unknown'
 
-  if VERCMP_MODE=fail usage_strict=true bash "$root/.mise/tasks/check-installed" >"$tmp/log" 2>&1; then
+  if VERCMP_MODE=fail usage_strict=true bash "$checker_reference" >"$tmp/log" 2>&1; then
     fail 'strict installed version check accepted unknown comparison'
   else
     [[ "$?" -eq 1 ]] || fail 'strict mode did not return its usual warning status'
@@ -410,7 +413,7 @@ MOCK
   grep -Fq 'Warnings (1):' "$tmp/log" ||
     fail 'strict mode lost the failed comparison warning'
 
-  VERCMP_MODE=ok usage_strict=true bash "$root/.mise/tasks/check-installed" >"$tmp/log" 2>&1 ||
+  VERCMP_MODE=ok usage_strict=true bash "$checker_reference" >"$tmp/log" 2>&1 ||
     fail "valid comparator was rejected: $(cat "$tmp/log")"
   grep -Fq 'Outdated (1):' "$tmp/log" ||
     fail 'valid version comparison no longer classified outdated packages'
@@ -498,7 +501,7 @@ MOCK
     for mode in false true; do
       rm -f "$tmp/pacman-called"
       if PACKAGES_DIR="$sources" usage_strict="$mode" \
-        bash "$root/.mise/tasks/check-installed" >"$tmp/log" 2>&1; then
+        bash "$checker_reference" >"$tmp/log" 2>&1; then
         fail "check-installed accepted invalid sources (strict=$mode): $sources"
       else
         rc=$?
@@ -512,7 +515,7 @@ MOCK
   done
 
   PACKAGES_DIR="$tmp/empty sources" usage_strict=true \
-    bash "$root/.mise/tasks/check-installed" >"$tmp/log" 2>&1 ||
+    bash "$checker_reference" >"$tmp/log" 2>&1 ||
     fail "valid empty source directory was rejected: $(cat "$tmp/log")"
   grep -Fq 'Checked 0 installed local package(s).' "$tmp/log" ||
     fail 'valid empty source directory no longer reports zero checked packages'

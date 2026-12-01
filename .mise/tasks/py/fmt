@@ -10,4 +10,4 @@ python::dev_tool ruff
 cd -- "$python_root"
 flags=()
 [[ "${usage_check:-false}" != true ]] || flags=(--check)
-exec "$python_venv/bin/ruff" format --no-cache --config pyproject.toml "${flags[@]}" .mise/scripts/python-ready.py .mise/scripts/planner_*.py tests/packaging-python
+exec "$python_venv/bin/ruff" format --no-cache --config pyproject.toml "${flags[@]}" .mise/scripts/python-ready.py .mise/scripts/planner_*.py .mise/scripts/installed_check.py tests/packaging-python

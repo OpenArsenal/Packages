@@ -477,12 +477,138 @@ also passed. The checkout stayed clean without creating a virtual
 environment or calling any guarded system or provisioning command.
 This is local validation. No branch or CI run was published.
 
-### Phase 4 prerequisites
+### Phase 4 handoff — installed version reporting
 
-Keep the Phase 3 consumer contract, scoped license, and lock guarantees
-as the baseline. Establish parity for installed and metadata consumers
-independently before migrating them. Phase 4 requires separate approval
-and has not started.
+Phase 4 starts from `9652473cc91473f7a46c1caf77722e5586812f70`.
+The [frozen Bash tasks](../tests/fixtures/installed-bash/) were captured
+before implementing either candidate. The checker replay compares the
+new public task with the reference on the same isolated consumer inputs.
+It covers split output and first-event precedence, duplicate and malformed
+events, strict and non-strict reports, the NCCL tag exception and Git
+commits, private token and config modes, state-write refusal, timeout
+escalation, process and group signals, and TTY progress. Early source
+errors and valid empty results are separate cases. Tests compare stdout,
+stderr and status, normalize only invocation-specific diagnostic
+provenance, and check native command arguments and recipe working
+directories. Hypothesis tests ensure later events cannot replace the
+first match or collapse duplicate recipe rows.
+
+- **Migrated `check-installed` reporting.** The
+  [Bash task](../.mise/tasks/check-installed) still owns recipe discovery,
+  the checked local-only `pacman -Q` input, the native `nvchecker`/GNU
+  `timeout` launch, terminal progress, and cleanup traps. It never runs
+  `makepkg`. [`installed_check.py`](../.mise/scripts/installed_check.py)
+  decodes each log once, groups its events in encounter order with Toolz,
+  uses the native `pyalpm.vercmp` comparator for supported releases, and
+  groups ordered immutable report rows with curried `groupby` and
+  `valmap`. The module also verifies the private stateless config using
+  `tomllib` before nvchecker can read it. The checker does not open sync
+  databases or trust stores. No planner, update or repository policy is
+  shared and no dependency or lockfile changed.
+- **Corrected `pkg:select-installed` and kept its Bash mapper and writer.**
+  Native pacman can return success when libalpm logs a failed descriptor
+  read. It can also print a plausible Packager for a descriptor that
+  omitted identity or ended in a truncated field. The approved
+  correction requires clean native status and diagnostics. For an
+  actual output present in both the local inventory and the named sync
+  repo, it checks the matching local descriptor under the effective
+  `pacman-conf DBPath`. The check asserts framing and single Name,
+  Version, and Packager stanzas without sourcing metadata or deriving
+  package facts from the file. Pacman remains the source of those
+  facts. Its `None` display placeholder is not evidence of provenance.
+  A missing, unreadable, corrupt, or incomplete relevant descriptor
+  fails before preview or replacement, leaving the prior selection's
+  bytes and mode unchanged. A genuine package miss is still a nonmatch.
+  The associative-key order, repository-directory order, preview bytes,
+  same-directory writer, and resource lock are unchanged.
+- **Deferred the structured selection adapter after requalification.**
+  The pinned binding can return the same name, version, and Packager
+  for both complete and silently truncated descriptors. It returns a
+  cache entry with a null Packager even when the local descriptor is
+  missing. Neither a successful cache lookup nor library diagnostics
+  reliably establish completeness. An adapter would still need the
+  local descriptor check and a checked, trust-preserving named-sync
+  read. A second read path did not earn its complexity. No package
+  database framework, trust machinery, or Python runtime was added to
+  selection. Native fixtures replay valid cases against the frozen Bash
+  task, and separately assert the approved refusal cases.
+- **Intentional compatibility change.** `check-installed` now requires
+  the explicitly provisioned toolkit-owned Python environment. Missing
+  and stale environments fail before installed inspection with the
+  existing readiness diagnostic. The task ignores foreign environments,
+  never provisions, and does not fall back to Bash. The
+  `pacman`, `nvchecker` and `timeout` command requirements remain.
+  `jq` remains a dependency of the frozen oracle in native CI only as
+  far as this task is concerned.
+
+Consumer repositories still own configuration, recipes and resource
+paths. The checker is still repository-local policy that consumers may
+exclude or override through native mise includes. A fixture invokes it
+via an include from a different config and invocation directory with a
+foreign Python environment. The selection resource lock and
+`repo:maintain` chain are unchanged and retain the previous cross-invocation
+regressions. No production chroot, package database, repo, or trust store
+was changed. The new Python module and applicable test harness use the
+[scoped GPL terms](packaging-toolkit-license.md).
+
+The original checker migration added 279 and removed 126 production
+lines, net +153. The bounded follow-up adds three lines to the Python
+module, making the checker 282 added and 126 removed, net +156. The
+selection safety correction adds 48 and removes nine, net +39.
+Including the two lint/format task updates, the total production diff
+under `.mise` adds 332 and removes 137 lines, net +195. Frozen oracles,
+tests, CI, and documentation are counted separately.
+
+The original strict synthetic workload (nine installed recipe rows,
+five mocked upstream calls) traced **30 task-boundary external launches
+in Bash and 23 after migration**, including both readiness checks.
+The original median was **0.556 s in Bash and 1.097 s in Python** over
+nine alternating runs on CachyOS. The count excludes forked shell
+internals and commands inside the fixture upstream process.
+
+The fixture started 15 Python interpreters, including both readiness
+checks. Plain startup measured 9.9 ms median. The fingerprint and binding
+checks measured 36.8 ms and 69.2 ms median. There is one checked native `pacman -Q`
+read, not one per recipe. Import tracing found that keyfile and config
+invocations were paying about 19 ms just to import Toolz. Move that
+import to the event and report paths only. A separate nine-run paired
+replay, with identical report bytes and statuses, measured 1.101 s
+eager versus **0.920 s** with deferred imports. The count stayed at
+23. Both readiness checks, the native read scope, and signal
+boundary are unchanged. This mocked workload contains no network
+latency and is not faster than Bash.
+
+Validation passed on isolated Arch and CachyOS with CPython 3.14.10,
+the unchanged pyalpm and Toolz pins, and each distro's libalpm. The
+full native suite passed 177 tests on each, including Phase 3's existing
+trust fixtures. Ruff lint and format passed on both. A fresh checkout of
+the baseline with the candidate applied passed guarded `test:all`
+without a toolkit venv or production command invocation. It ran 72
+shared Bats cases, 16 package regressions, and eight contract unit
+tests. Package contracts verified 153 recipes, 166 source checksums,
+22 install hooks, and 33 launchers. ShellCheck, Bash syntax, actionlint,
+mise validation at both scopes, and `git diff --check` passed. The lock
+hash was unchanged. Final Ponytail Review retained the existing
+native process and file boundaries and rejected further shared
+abstractions until two consumers need them.
+
+Roll back the checker by reverting its signed routing commit and keeping
+the frozen tests. It is read-only. The selection safety correction is
+independently reversible, but its predecessor can overwrite a saved
+selection on incomplete inspection. Revert that correction only as an
+explicit decision, and use a known-good copy to recover any previously
+replaced file. Git does not restore mutable selection bytes.
+
+#### Phase 5 prerequisites
+
+Phase 5 has not started. Obtain approval before changing recipe update,
+codec, or import paths. Retain their native tools and independent
+behavioral references, including exact-dependency deferrals, VCS rebuild
+advice, file modes, and paired-file recovery. Do not carry the installed
+comparison policy into release or VCS updates. Any future installed
+selection cutover needs independent evidence of complete, read-only
+native facts against the already approved corrected contract.
+Confirm contributor rights before publication.
 
 ## Architectural decisions
 
