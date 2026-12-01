@@ -491,7 +491,7 @@ first match or collapse duplicate recipe rows.
   [Bash task](../.mise/tasks/check-installed) still owns recipe discovery,
   the checked local-only `pacman -Q` input, the native `nvchecker`/GNU
   `timeout` launch, terminal progress, and cleanup traps. It never runs
-  `makepkg`. [`installed_check.py`](../.mise/scripts/installed_check.py)
+  `makepkg`. [`installed_check.py`](../.mise/lib/pkg/installed_check.py)
   decodes each log once, groups its events in encounter order with Toolz,
   uses the native `pyalpm.vercmp` comparator for supported releases, and
   groups ordered immutable report rows with curried `groupby` and
@@ -716,6 +716,105 @@ do not edit a readiness stamp to bypass the check. Git does not reverse
 ignored environment or external filesystem changes. Verify contributor
 rights before publication. See the [licensing scope](packaging-toolkit-license.md).
 
+## Phase 5B handoff — installed workflows and small tasks
+
+Four public mise file tasks now dispatch into toolkit-relative Python modules.
+The Phase 5A reference is `dec493f78b599d13c3dade08aead07a42ee7668a`.
+The executable task files retain their flags, aliases and mise resource locks.
+Three use isolated distro Python and its standard library before provisioning.
+Only the checker needs the toolkit environment.
+
+| Task | Implementation and acceptance evidence |
+| --- | --- |
+| `repo:config` | `.mise/lib/repo/config.py` reads the consumer's three configuration values. Reference replay covers exact stanza bytes and each missing-variable diagnostic. Independent mise consumers supply their own names, paths and signature policies. |
+| `pkg:clean` | `.mise/lib/pkg/clean.py` collects all candidate log directories before printing or deleting. Open directory descriptors, inode checks and directory-relative recursive removal confine deletion when a recipe path is replaced. Tests compare preview, force, empty scans and permission errors, interrupt discovery and replace a scanned parent with an external symlink. An unreadable unrelated directory also aborts the full scan and preserves every log. |
+| `check-installed` | `.mise/lib/packaging_env.py` checks prerequisites and leases the toolkit environment, then executes `.mise/lib/pkg/installed_check.py` once. The worker discovers existing `.SRCINFO`, reads checked `pacman -Q` output, and keeps immutable report rows in memory. Toolz indexes events and groups rows. pyalpm compares versions. GNU timeout and nvchecker still run per eligible recipe. Tests cover first-event and split-output behavior, NCCL policy, strict status, token redaction, private files, state-write safeguards, TTY output, real escalation, INT/TERM and cleanup. A directory at `.SRCINFO` emits the reference read diagnostic and scanning continues. An unreadable or dangling metadata file fails the check. |
+| `pkg:select-installed` | `.mise/lib/pkg/installed_selection.py` indexes actual `pkgname` declarations per recipe, then checks named repository membership, descriptor completeness and exact packager equality. It uses checked `pacman` queries and resolves the local DBPath through `pacman-conf`. Only selection retains the existing `makepkg --printsrcinfo` fallback. Tests cover invalid descriptors, partial native results, named repositories, empty lists, destination modes, interrupted replacement and symlinks. |
+
+**Approved selection change.** Each recipe counts once per declared output.
+Check all relevant provenance before deciding or writing. Unique qualifying
+outputs select recipes first. Visit shared qualifying outputs in ascending
+filesystem-byte order and skip any already covered. Prefer an exact-name
+directory only among the recipes that declare the output. Otherwise warn.
+Emit selected directories in recipe traversal order. In the overlapping
+`affine` and `affine-git` fixture, Phase 5A selected the latter and Phase 5B
+selects the former. Native query order, the first failing descriptor, and
+the order and suppression of ambiguity warnings follow the approved rule.
+A failed inspection preserves saved bytes and mode. Apply stages in the
+destination directory with private permissions and atomically replaces the
+directory entry, including a valid symlink. Preview does no writing.
+
+**Independent evidence.** The frozen Phase 5A task and policy blobs live in
+`tests/fixtures/phase5a-installed/`. The earlier independent Bash oracles still
+exercise the Phase 4 reporting contract and descriptor safety correction.
+The initial reference run passed 37 cases. Before public dispatch the checker
+passed 15 focused parity cases and selection passed 27 cases. Bats continues
+to invoke the public task for selection end-to-end. In-process Bash function
+and external-tool fault injection retain test-only references. Python tests
+inject faults at the new scan and replacement boundaries. A separate mise
+consumer holds its resource lock while both the cleaner and selector queue,
+then verifies both completed against its own files. The checkout lease also
+protects the active checker from an environment rebuild.
+
+**Checker benchmark.** On the same seven-recipe fixture on CachyOS, nine
+alternating pairs ran the Phase 5A executable and the new executable with
+the same installed data, fake token, five fixture timeout/nvchecker runs and
+strict report. Every run matched stdout, stderr and exit status. Median
+elapsed time fell from 1.040 s to 0.489 s (53%). A separate Linux process
+trace counted 56 successful execs before and 26 after, including the task,
+interpreter dispatch and fixture wrappers. The number of reporting-worker
+invocations fell from 13 to one. Both versions performed one installed query
+and five upstream checks. Earlier Phase 4 counts measured task-boundary
+commands and used a different counting method. Live upstream latency will
+affect end-to-end runtime.
+
+**Size and remaining Bash.** Against Phase 5A, rename-aware Git line counts
+under `.mise/` are 650 added and 417 removed, net **+233**. Production
+Bash decreased by 380 physical lines and Python increased by 613. Fixtures,
+tests, CI and documentation are outside these counts. The checker rows file,
+per-recipe interpreter dispatch, Bash selection query/mapper/writer and four
+substantive Bash task bodies have been retired.
+
+| Retained Bash | Production callers or owning workflow |
+| --- | --- |
+| `pkg/list.sh` request-file reader | `pkg:plan`, `pkg:build-selected`, `pkg:update`. These tasks parse an existing list of requests. |
+| `repo/config.sh` stanza helper | `chroot::enable_repo` in `chroot.sh` writes repository stanzas during chroot setup. |
+| `python-env.sh` | `pkg/planner.sh` launches the planner for `pkg:plan`, `pkg:build` and `pkg:build-selected`. |
+| Remaining Bash task files (13) and their task, package, repository and chroot helpers | `aur:import`, `pkg:update`, `pkg:plan`, `pkg:build`, `pkg:build-selected`, `repo:create`, `repo:refresh-sync`, `repo:update`, `repo:clean`, `repo:prune`, `chroot:create`, `chroot:update`, `chroot:destroy`. |
+| `.mise/scripts/codec-ref.sh` | The Chromium and Vivaldi FFmpeg `update-ffmpeg-ref.sh` entrypoints dispatch to this resolver. Planner, codec and version helpers remain under `.mise/scripts/` for their owning phases. |
+
+**Final validation.** The offline native suite passed all 215 pytest cases
+on Arch (83.33 s) and CachyOS (78.60 s), including Hypothesis properties,
+independent consumers, native package databases, timeout escalation, failure
+recovery, trusted imports and resource locks. Each run passed Ruff lint and
+format checks, native readiness and the lockfile digest check. The guarded
+clean-checkout suite passed 72 shared and 16 package Bats cases, 8 package
+contract unit tests, and contracts over 153 recipes, 166 checksums, 22 install
+hook references and 33 launchers. Bash syntax, ShellCheck, actionlint, mise
+2026.11.14 validation in both scopes (30 and 32 tasks) and `git diff --check`
+passed. The clean checkout required no virtual environment. The native
+command guard recorded no host operation. All package sources and runtime
+dependencies stayed outside the change.
+
+**Licensing and rollback.** The four entrypoints, their Python libraries and
+applicable tests use the established GPL-3.0-or-later scope. Existing attribution
+and frozen Bash source licenses are retained. Confirm rights for Phase 5B
+before publication. See the [licensing scope](packaging-toolkit-license.md).
+
+Use signed reverts in reverse dependency order for integration follow-ups
+and affected task commits. Keep the test-only oracles available for replay.
+Reverting selection restores the Phase 5A descriptor safeguards and original
+ambiguity behavior. Reverting the checker restores the Bash driver and its
+matching Python module together. Git cannot recover deleted logs or an
+earlier user selection. Restore those separately from a known backup.
+
+**Phase 6 prerequisites.** Begin from an approved, merged Phase 5B baseline
+in a fresh branch and thread. Capture independent references for recipe
+updates, codec updates and AUR imports, including their public entrypoints,
+dry runs, network-failure fixtures, native arguments, locking, recovery
+copies and paired recipe/metadata replacement. Preserve package runtime
+boundaries and qualify each workflow before removing its Bash implementation.
+
 ## Architectural decisions
 
 - **Functional Core, Imperative Shell.** Keep package facts, policy inputs, decisions, and errors explicit. Use typed functions with deterministic outputs and immutable values where practical. The imperative shell owns the CLI, filesystem, subprocesses, network, package database reads, logging, and exit status. Pass snapshots into the core. Inject an explicit version comparator when the core needs one so tests can supply their own; the Arch adapter uses `pyalpm.vercmp`. Avoid global mutable state, inheritance, and unnecessary objects or frameworks.
@@ -753,7 +852,7 @@ Keep `.mise/config.toml`, the thin file tasks, and `packages/mise.toml` for orch
 | **3 — Dependency planner** | **MIGRATE** planning behind `pkg:plan`, `pkg:build`, and `pkg:build-selected`. **KEEP** native build, chroot, and publication steps. Index candidates and explicit provider tiers with `groupby` and stable `unique`; use `pipe` for staged input normalization and native comparison/satisfaction at the Arch boundary. | Verify runtime, locking, and GPL gates. For identical snapshots, compare Bash and Python plans, status, and observable diagnostics. Cover epoch/pkgver/pkgrel, architecture-qualified and split metadata, versioned/unversioned aliases, force-selected providers, old and planned replacements, missing dependencies, cycles, and deterministic tie order. Preview or comparison runs must not build or publish. |
 | **4 — Installed and metadata consumers** | **EVALUATE MIGRATE** `pkg:select-installed`, `check-installed`, and shared metadata reads. Query local and sync metadata via pyalpm instead of parsing pacman stdout. Use `groupby` for output-to-recipe mapping and `pipe`/`valmap` for filtering and comparison. **KEEP** existing upstream check tools. | Preserve exact repository and packager matching, ambiguous and missing output policy, Git commit versus version handling, strict status and redaction, and atomic selection writes. Test custom repositories, config Includes, RootDir, and DBPath. |
 | **5A — Python entrypoints and setup** | Direct file tasks for `doctor` and `py:*`. Move the readiness probe into `.mise/lib/`. Check existing environments, and rebuild only on explicit request with backup and checkout-scoped exclusion. | Run at mise 2026.11.14. Verify direct and included entrypoints, nested tasks and local overrides, foreign environments, native readiness, interrupted rebuild recovery, and concurrent exclusion. |
-| **5B — Installed workflows and small tasks** | Finish the installed checker orchestration and move qualified selection and small toolkit tasks. Move the checker Python implementation to `.mise/lib/` when its task cuts over. Keep native boundaries where they still provide needed completeness or behavior. | Preserve corrected descriptor safety, valid ordering and selection publication, nvchecker subprocess/signal contracts, and flags. Remove each obsolete production shell implementation after independent parity. |
+| **5B — Installed workflows and small tasks** | Completed the checker, installed selection, cleaner and repository formatter cutovers under `.mise/lib/`. See the [Phase 5B handoff](#phase-5b-handoff--installed-workflows-and-small-tasks). Keep native boundaries where they still provide needed completeness or behavior. | Preserve corrected descriptor safety, valid ordering and selection publication, nvchecker subprocess/signal contracts, and flags. Remove each obsolete production shell implementation after independent parity. |
 | **6 — Recipes, codecs and AUR imports** | Move `pkg:update`, shared codec logic, and `aur:import` policy and recovery to Python. Let `nvchecker`, `pkgctl`, `makepkg`, checksum tools, and Git do their jobs. | Diff expected `PKGBUILD` and `.SRCINFO` outputs. Inject stage, validation, rename, and rollback failures. Preserve originals or recovery paths and preserve modes. |
 | **7 — Repository reads and maintenance** | Python inspection and plans for `repo:update`, `repo:clean`, `repo:prune`, and small repo tasks. Use read-only native facts where qualified. Keep native write utilities and declarative `repo:maintain`. | Compare previews, planned mutations, native arguments and order, and exit status. Reject corrupt databases, partial scans, and unsafe paths before writes. Verify signing, reachability, retention, and locks in fixtures. |
 | **8 — Chroots and builds** | Move chroot/configuration and build orchestration to Python. Move planner internals under `.mise/lib/` when build callers cut over. Leave distro chroot, package manager, build and signing responsibilities with native commands. | Test no-work and read-only previews, after-plan setup, cancellation, failure propagation, path confinement, publication ordering, native invocation, and resource locking. |

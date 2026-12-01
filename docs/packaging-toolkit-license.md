@@ -4,17 +4,19 @@ The pyalpm-linked bootstrap and readiness probe at `.mise/lib/packaging_env.py`,
 the combined Phase 3 planner (`.mise/scripts/planner_cli.py` and
 `.mise/scripts/planner_core.py`), and their applicable Python tests and
 test harness under `tests/packaging-python/` use `GPL-3.0-or-later`.
-The Phase 4 checker at `.mise/scripts/installed_check.py` and the
+The Phase 4 checker at `.mise/lib/pkg/installed_check.py` and the
 applicable Python tests and fixture harness for installed consumers
 also use `GPL-3.0-or-later`. `tests/fixtures/planner-contract.json` is
 covered as planner test data. The Phase 5A Python entrypoints and environment
 tests also use `GPL-3.0-or-later`. The probe retains
 its Phase 2 copyright notice alongside the Phase 5A notice.
 The covered Python files carry the SPDX license identifier and the
-applicable Phase 2, Phase 3, Phase 4, or Phase 5A contributors’ copyright
-notice. Thin Python mise entrypoints dispatch into the stdlib bootstrap.
-The remaining Shell tasks invoke the readiness probe, planner, and installed
-checker as separate processes and do not load the binding. The frozen Bash
+applicable contributors’ copyright notices. Phase 5B extends this scope to
+the four Python task entrypoints, the installed selection and cleanup modules
+in `.mise/lib/pkg/`, the repository formatter in `.mise/lib/repo/`, and their
+Python tests. The installed checker retains its Phase 4 attribution. The
+remaining Bash planner callers invoke the readiness probe and planner as
+separate processes. The frozen Bash
 test oracles retain the original Bash code's licensing.
 The full license text is in [LICENSES/GPL-3.0-or-later.txt](../LICENSES/GPL-3.0-or-later.txt).
 

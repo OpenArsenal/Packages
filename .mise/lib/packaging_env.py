@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 2 contributors
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5A contributors
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5B contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Toolkit-owned Python environment. The bootstrap needs only the stdlib."""
 
