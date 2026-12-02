@@ -58,18 +58,15 @@ def remove_archives(fd, root, plans, inspected, check, *, quiet):
                     )
             generation = os.fstat(fd).st_ctime_ns
             check()
-            for name in pinned:
-                try:
-                    entry(fd, name)
-                except FileNotFoundError:
-                    continue
-                raise ValueError(f"prune candidate reappeared: {root / name}")
             for archive, reason, members in plans:
                 if not quiet:
                     print(f"Removing {reason} archive: {root / archive}", flush=True)
                 for name in members:
-                    if os.fstat(fd).st_ctime_ns != generation or not os.path.samestat(
-                        root.stat(), os.fstat(fd)
+                    # A competing creation can share the directory's last timestamp.
+                    if (
+                        os.fstat(fd).st_ctime_ns != generation
+                        or not os.path.samestat(root.stat(), os.fstat(fd))
+                        or not pinned.keys().isdisjoint(os.listdir(fd))
                     ):
                         raise ValueError(
                             f"repository changed during prune removal: {root}"

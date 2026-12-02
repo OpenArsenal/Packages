@@ -1114,6 +1114,14 @@ Final Ponytail Review followed the native callers and capture recovery
 through the full diff. It identified the replacement window after the
 first unlink, now covered by a synchronized regression in `29429ccc`.
 
+Hosted Arch CI subsequently reproduced a same-timestamp directory change
+after the first unlink. Before each destructive unlink, prune now also reads
+the live directory through its pinned descriptor and checks every captured
+name for reappearance. This costs one directory listing per unlink during
+apply. The regression recreates a later signature while the directory clock
+stays on one tick. Prune stops before deleting the next archive, restores its
+bytes and retains the captured signature alongside the competing live entry.
+
 Five untraced runs per implementation and case alternated execution order
 using fresh contract fixtures on CachyOS. Elapsed time includes process
 startup and environment readiness. A separate trace counted successful
@@ -1134,10 +1142,11 @@ elapsed time. These small fixtures measure task startup alongside useful work.
 ### Retirement, licensing and Phase 8
 
 The production diff under `.mise/lib`, `.mise/tasks` and `.mise/scripts`
-adds 977 lines and removes 1,009, for **32 fewer lines**. Counting a task
+adds 974 lines and removes 1,009, for **35 fewer lines** after the hosted CI
+correction (32 fewer at the original qualified head). Counting a task
 language change as a complete replacement gives 961 Bash lines removed and
-8 added (1,611 → 658), and 981 Python lines added and 60 removed
-(4,133 → 5,054). Test oracles and qualification code are excluded.
+8 added (1,611 → 658), and 978 Python lines added and 60 removed
+(4,133 → 5,051). Test oracles and qualification code are excluded.
 
 No production callers remain for `repo.sh`, `repo/{config,inspect,update}.sh`
 or `pkg/metadata.sh`. Frozen callers and their source dependencies live

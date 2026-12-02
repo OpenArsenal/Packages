@@ -4,6 +4,7 @@ import os
 import sys
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -97,7 +98,7 @@ def test_replacement_after_first_deletion_retains_remaining_capture(
 ):
     repo = tmp_path / "repo"
     repo.mkdir()
-    for name in (ORPHAN, OLD):
+    for name in (ORPHAN, OLD, OLD + ".sig"):
         (repo / name).write_text(name)
     deleted = threading.Barrier(2, timeout=10)
     replaced = threading.Barrier(2, timeout=10)
@@ -111,12 +112,24 @@ def test_replacement_after_first_deletion_retains_remaining_capture(
 
     def compete():
         deleted.wait()
-        (repo / OLD).write_text("competing")
+        (repo / (OLD + ".sig")).write_text("competing")
         replaced.wait()
 
     monkeypatch.setattr(capture.os, "unlink", intercept)
     worker = threading.Thread(target=compete)
     fd = os.open(repo, os.O_DIRECTORY)
+    fstat = os.fstat
+
+    # Two directory changes can share a timestamp. Keep the writer and unlink real.
+    def same_tick(handle):
+        info = fstat(handle)
+        if handle == fd:
+            return SimpleNamespace(
+                st_dev=info.st_dev, st_ino=info.st_ino, st_ctime_ns=1
+            )
+        return info
+
+    monkeypatch.setattr(capture.os, "fstat", same_tick)
     try:
         inspected = {n: capture.stamp(capture.entry(fd, n)) for n in os.listdir(fd)}
         worker.start()
@@ -124,7 +137,7 @@ def test_replacement_after_first_deletion_retains_remaining_capture(
             capture.remove_archives(
                 fd,
                 repo,
-                [(ORPHAN, "unindexed", [ORPHAN]), (OLD, "old", [OLD])],
+                [(ORPHAN, "unindexed", [ORPHAN]), (OLD, "old", [OLD, OLD + ".sig"])],
                 inspected,
                 lambda: None,
                 quiet=True,
@@ -133,6 +146,7 @@ def test_replacement_after_first_deletion_retains_remaining_capture(
     finally:
         os.close(fd)
     assert not (repo / ORPHAN).exists()
-    assert (repo / OLD).read_text() == "competing"
-    (saved,) = repo.glob(".prune-*/" + OLD)
-    assert saved.read_text() == OLD and str(saved) in capsys.readouterr().err
+    assert (repo / OLD).read_text() == OLD
+    assert (repo / (OLD + ".sig")).read_text() == "competing"
+    (saved,) = repo.glob(".prune-*/" + OLD + ".sig")
+    assert saved.read_text() == OLD + ".sig" and str(saved) in capsys.readouterr().err
