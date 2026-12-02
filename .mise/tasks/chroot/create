@@ -1,10 +1,14 @@
-#!/usr/bin/env bash
-#MISE lock="{{ vars.packaging_state_lock }}"
-#MISE description="Provision the clean package-build chroot"
-#MISE hide=true
+#!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 8 contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+# MISE lock="{{ vars.packaging_state_lock }}"
+# MISE description="Provision the clean package-build chroot"
+# MISE hide=true
 
-source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
-source "$task_lib_dir/chroot.sh"
+import sys
+from pathlib import Path
 
-task::bootstrap
-chroot::create
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+from chroot import main
+
+raise SystemExit(main("create"))
