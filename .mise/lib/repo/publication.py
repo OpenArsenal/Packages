@@ -45,19 +45,23 @@ class Archive:
     version: str
 
 
-def identity(path, cwd=None):
+def identity(path, cwd=None, *, strict=False):
     result = subprocess.run(
         ["pacman", "-Qp", "--", path],
         cwd=cwd,
         stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
+        stderr=subprocess.PIPE if strict else subprocess.DEVNULL,
         check=False,
     )
-    if result.returncode:
+    if result.returncode or (strict and result.stderr):
         raise ValueError(
             f"unable to {'inspect matching archive' if cwd else 'read package metadata'}: {path}"
         )
-    fields = re.fullmatch(r"(\S+)\s+(\S+)", os.fsdecode(result.stdout).rstrip("\n"))
+    output = os.fsdecode(result.stdout)
+    if strict:
+        fields = re.fullmatch(rf"({NAME.pattern})[ \t]+([^\s/\x00]+)\n?", output)
+    else:
+        fields = re.fullmatch(r"(\S+)\s+(\S+)", output.rstrip("\n"))
     if not fields:
         raise ValueError(
             f"invalid metadata for {'matching archive: ' if cwd else ''}{path}"
