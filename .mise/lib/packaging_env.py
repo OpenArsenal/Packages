@@ -436,7 +436,11 @@ def dev_task(root: Path, operation: str, fd: int) -> int:
             ".mise/tasks/check-installed",
             ".mise/tasks/pkg/clean",
             ".mise/tasks/pkg/select-installed",
-            ".mise/tasks/repo/config",
+            *sorted(
+                path
+                for path in (root / ".mise/tasks/repo").iterdir()
+                if path.suffix != ".toml"
+            ),
             "tests/packaging-python",
         ]
     os.chdir(root)

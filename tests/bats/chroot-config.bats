@@ -19,7 +19,6 @@ setup() {
   pacman_conf="$CHROOT_DIR/root/etc/pacman.conf"
 
   source "$root/.mise/lib/task.sh"
-  source "$root/.mise/lib/repo/config.sh"
   source "$root/.mise/lib/chroot.sh"
   # Exercise the real file rewrite without requiring root or Arch tooling.
   task::run_root() { "$@"; }

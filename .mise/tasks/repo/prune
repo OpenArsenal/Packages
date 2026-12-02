@@ -1,12 +1,12 @@
 #!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 7 contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-#MISE lock="{{ vars.packaging_state_lock }}"
-#MISE description="Prune old versions and archives no longer indexed by the repository"
-#USAGE flag "-q --quiet" help="Do not print removed orphan archive names"
-#USAGE flag "-d --dry-run" help="Preview removals"
-#USAGE flag "-k --keep <count>" help="Versions to keep per indexed package" default="2"
-#USAGE flag "-a --min-atime <age>" help="Only remove old versions unused for this long" required=#false
+# MISE lock="{{ vars.packaging_state_lock }}"
+# MISE description="Prune old versions and archives no longer indexed by the repository"
+# USAGE flag "-q --quiet" help="Do not print removed orphan archive names"
+# USAGE flag "-d --dry-run" help="Preview removals"
+# USAGE flag "-k --keep <count>" help="Versions to keep per indexed package" default="2"
+# USAGE flag "-a --min-atime <age>" help="Only remove old versions unused for this long" required=#false
 
 import sys
 from pathlib import Path

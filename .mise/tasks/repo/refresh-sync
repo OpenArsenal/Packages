@@ -1,8 +1,8 @@
 #!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 7 contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-#MISE lock="{{ vars.packaging_state_lock }}"
-#MISE description="Refresh the host pacman sync database for the published repository"
+# MISE lock="{{ vars.packaging_state_lock }}"
+# MISE description="Refresh the host pacman sync database for the published repository"
 
 import sys
 from pathlib import Path

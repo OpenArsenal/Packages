@@ -6,6 +6,13 @@
 setup() {
   load 'test_helper/common'
   bats_repo_setup
+  # These cases inject Bash functions and emulate the original bsdtar CLI.
+  # The Python workers replay the public contracts in the native suite.
+  oracle="$root/tests/fixtures/phase7-repo"
+  fixture="$BATS_TEST_TMPDIR/consumer"
+  mkdir "$fixture"
+  printf '[task_config]\nincludes=["%s/.mise/tasks"]\n[vars]\npackaging_state_lock="openarsenal-packaging-state"\n' "$oracle" >"$fixture/mise.toml"
+  export MISE_TRUSTED_CONFIG_PATHS="$fixture:$oracle"
 }
 
 @test "Pruning preserves indexed archives and refuses unreadable databases" {
@@ -56,7 +63,7 @@ MOCK
     "$REPO_DIR/orphan-1-1-x86_64.pkg.tar.zst" "$REPO_DIR/orphan-1-1-x86_64.pkg.tar.zst.sig"
 
   for mode in list-fail list-partial-fail extract-fail extract-partial-fail missing-filename; do
-    if BSDTAR_MODE="$mode" bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1; then
+    if BSDTAR_MODE="$mode" bash "$oracle/.mise/tasks/repo/prune" >"$tmp/log" 2>&1; then
       fail "prune succeeded after $mode"
     fi
     [[ -f "$REPO_DIR/kept-1-1-x86_64.pkg.tar.zst" && -f "$REPO_DIR/orphan-1-1-x86_64.pkg.tar.zst" ]] || fail "prune deleted archives after $mode"
@@ -64,12 +71,12 @@ MOCK
     [[ ! -e "$tmp/paccache-called" ]] || fail "paccache ran after $mode"
   done
 
-  if BSDTAR_MODE=ok PACCACHE_MODE=fail bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1; then
+  if BSDTAR_MODE=ok PACCACHE_MODE=fail bash "$oracle/.mise/tasks/repo/prune" >"$tmp/log" 2>&1; then
     fail 'prune succeeded after paccache failed'
   fi
   [[ -f "$REPO_DIR/orphan-1-1-x86_64.pkg.tar.zst" ]] || fail 'paccache failure removed orphan'
 
-  BSDTAR_MODE=ok bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 || fail "successful prune failed: $(cat "$tmp/log")"
+  BSDTAR_MODE=ok bash "$oracle/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 || fail "successful prune failed: $(cat "$tmp/log")"
   [[ -f "$REPO_DIR/kept-1-1-x86_64.pkg.tar.zst" && -f "$REPO_DIR/kept-1-1-x86_64.pkg.tar.zst.sig" ]] || fail 'prune removed indexed package'
   [[ ! -e "$REPO_DIR/orphan-1-1-x86_64.pkg.tar.zst" && ! -e "$REPO_DIR/orphan-1-1-x86_64.pkg.tar.zst.sig" ]] || fail 'prune did not remove orphan'
   [[ -f "$tmp/paccache-called" ]] || fail 'paccache not called on success'
@@ -77,16 +84,16 @@ MOCK
     touch "$REPO_DIR/kept-${ver}-1-x86_64.pkg.tar.zst" "$REPO_DIR/kept-${ver}-1-x86_64.pkg.tar.zst.sig"
   done
 
-  BSDTAR_MODE=ok usage_dry_run=true bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 || fail 'prune dry-run failed'
+  BSDTAR_MODE=ok usage_dry_run=true bash "$oracle/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 || fail 'prune dry-run failed'
   grep -q 'kept-0-1-x86_64.pkg.tar.zst' "$tmp/log" || fail 'old archive missing from dry-run'
   ! grep -q 'kept-1-1-x86_64.pkg.tar.zst' "$tmp/log" || fail 'published archive listed for deletion'
   [[ -f "$REPO_DIR/kept-0-1-x86_64.pkg.tar.zst" ]] || fail 'dry-run deleted archive'
 
-  INSPECT_MODE=failed bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 || fail 'unreadable archive should be left alone'
+  INSPECT_MODE=failed bash "$oracle/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 || fail 'unreadable archive should be left alone'
   [[ -f "$REPO_DIR/kept-0-1-x86_64.pkg.tar.zst" && -f "$REPO_DIR/kept-0-1-x86_64.pkg.tar.zst.sig" ]] ||
     fail 'retention pruning removed an unreadable archive or its signature'
 
-  BSDTAR_MODE=ok bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 || fail 'version retention prune failed'
+  BSDTAR_MODE=ok bash "$oracle/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 || fail 'version retention prune failed'
   [[ ! -e "$REPO_DIR/kept-0-1-x86_64.pkg.tar.zst" && ! -e "$REPO_DIR/kept-0-1-x86_64.pkg.tar.zst.sig" ]] || fail 'old unindexed version not removed'
   for ver in 1 2 3; do
     [[ -f "$REPO_DIR/kept-${ver}-1-x86_64.pkg.tar.zst" && -f "$REPO_DIR/kept-${ver}-1-x86_64.pkg.tar.zst.sig" ]] || fail "published or newer archive deleted: $ver"
@@ -99,7 +106,7 @@ MOCK
   (
   tmp="$(mktemp -d)"
   trap 'rm -rf -- "$tmp"' EXIT
-  source "$root/.mise/lib/repo/update.sh"
+  source "$oracle/.mise/lib/repo/update.sh"
   repo-add() {
     if [[ "$1" == --help ]]; then echo '--wait-for-lock'; return 0; fi
     printf '%s\n' "$*" >"$tmp/repo-add-args"
@@ -155,7 +162,7 @@ MOCK
   chmod +x "$tmp/bin/"*
 
   for sources in "$tmp/missing" "$tmp/empty"; do
-    if PACKAGES_DIR="$sources" bash "$root/.mise/tasks/repo/clean" >"$tmp/log" 2>&1; then
+    if PACKAGES_DIR="$sources" bash "$oracle/.mise/tasks/repo/clean" >"$tmp/log" 2>&1; then
       fail "cleanup accepted a missing or empty source directory: $sources"
     fi
     [[ ! -e "$tmp/removed" ]] || fail 'cleanup modified repository with no recipes'
@@ -164,7 +171,7 @@ MOCK
   mkdir -p "$tmp/empty/kept"
   touch "$tmp/empty/kept/PKGBUILD"
   printf 'pkgbase = kept\n\tpkgname = kept\n' >"$tmp/empty/kept/.SRCINFO"
-  PACKAGES_DIR="$tmp/empty" bash "$root/.mise/tasks/repo/clean" >"$tmp/log" 2>&1 || fail "valid cleanup failed: $(cat "$tmp/log")"
+  PACKAGES_DIR="$tmp/empty" bash "$oracle/.mise/tasks/repo/clean" >"$tmp/log" 2>&1 || fail "valid cleanup failed: $(cat "$tmp/log")"
   [[ ! -e "$tmp/removed" ]] || fail 'cleanup removed a referenced package'
   grep -q 'already matches' "$tmp/log" || fail 'cleanup did not recognize a matching repository'
 
@@ -174,7 +181,7 @@ MOCK
     else
       printf 'pkgbase = kept\n\tpkgver = 1\n' >"$tmp/empty/kept/.SRCINFO"
     fi
-    if PACKAGES_DIR="$tmp/empty" usage_dry_run=true bash "$root/.mise/tasks/repo/clean" >"$tmp/log" 2>&1; then
+    if PACKAGES_DIR="$tmp/empty" usage_dry_run=true bash "$oracle/.mise/tasks/repo/clean" >"$tmp/log" 2>&1; then
       fail "cleanup accepted $mode .SRCINFO"
     fi
     grep -Fq "$tmp/empty/kept" "$tmp/log" || fail "missing offending path for $mode"
@@ -224,19 +231,19 @@ MOCK
   chmod +x "$tmp/bin/"*
 
   for mode in list-fail list-partial-fail extract-fail extract-partial-fail; do
-    if BSDTAR_MODE="$mode" bash "$root/.mise/tasks/repo/clean" >"$tmp/log" 2>&1; then
+    if BSDTAR_MODE="$mode" bash "$oracle/.mise/tasks/repo/clean" >"$tmp/log" 2>&1; then
       fail "cleanup accepted failed database reader: $mode"
     fi
     [[ ! -e "$tmp/removed" ]] || fail "cleanup modified DB after $mode"
     ! grep -q 'already matches' "$tmp/log" || fail "cleanup reported success after $mode"
   done
 
-  usage_dry_run=true bash "$root/.mise/tasks/repo/clean" >"$tmp/log" 2>&1 || fail 'cleanup dry-run failed'
+  usage_dry_run=true bash "$oracle/.mise/tasks/repo/clean" >"$tmp/log" 2>&1 || fail 'cleanup dry-run failed'
   [[ "$(cat "$tmp/log")" == stale ]] || fail 'cleanup dry-run listed unexpected entries'
   [[ ! -e "$tmp/removed" ]] || fail 'cleanup dry-run modified database'
   for mode in legacy modern; do
     rm -f "$tmp/removed"
-    REMOVE_MODE="$mode" bash "$root/.mise/tasks/repo/clean" >"$tmp/log" 2>&1 ||
+    REMOVE_MODE="$mode" bash "$oracle/.mise/tasks/repo/clean" >"$tmp/log" 2>&1 ||
       fail "cleanup failed with $mode repo-remove: $(cat "$tmp/log")"
     [[ "$(cat "$tmp/removed")" == "$REPO_DB"$'\n'stale ]] ||
       fail "cleanup did not remove only stale entry with $mode repo-remove"
@@ -251,7 +258,7 @@ MOCK
   trap 'rm -rf -- "$tmp"' EXIT
   source "$root/tests/fixtures/phase6-maintenance/.mise/lib/spec.sh"
   source "$root/tests/fixtures/phase6-maintenance/.mise/lib/repo/inspect.sh"
-  source "$root/.mise/lib/repo/update.sh"
+  source "$oracle/.mise/lib/repo/update.sh"
 
   pacman() {
     [[ "$1" == -Qp && "$2" == -- ]] || return 2
@@ -303,7 +310,7 @@ MOCK
   tmp="$(mktemp -d)"
   trap 'rm -rf -- "$tmp"' EXIT
   touch "$tmp/demo-1.pkg.tar.zst"
-  source "$root/.mise/lib/repo/update.sh"
+  source "$oracle/.mise/lib/repo/update.sh"
 
   repo::match_package_archives() {
     printf '%s\n' "$tmp/demo-1.pkg.tar.zst"
@@ -340,7 +347,7 @@ MOCK
   tmp="$(mktemp -d)"
   trap 'rm -rf -- "$tmp"' EXIT
   touch "$tmp/one-1-1-any.pkg.tar.zst" "$tmp/two-1-1-any.pkg.tar.zst"
-  source "$root/.mise/lib/repo/update.sh"
+  source "$oracle/.mise/lib/repo/update.sh"
   pacman() { printf '%s 1-1\n' "${3##*/}"; }
   repo::add_archives() { touch "$tmp/published"; }
   sort() {
@@ -363,7 +370,7 @@ MOCK
   tmp="$(mktemp -d)"
   trap 'rm -rf -- "$tmp"' EXIT
   touch "$tmp/demo-1.pkg.tar.zst" "$tmp/demo-2.pkg.tar.zst"
-  source "$root/.mise/lib/repo/update.sh"
+  source "$oracle/.mise/lib/repo/update.sh"
 
   repo::match_package_archives() {
     printf '%s\n' "$tmp/demo-1.pkg.tar.zst" "$tmp/demo-2.pkg.tar.zst"
@@ -414,7 +421,7 @@ MOCK
   trap 'rm -rf -- "$tmp"' EXIT
   mkdir -p "$tmp/repo"
   touch "$tmp/repo/demo-1-1-x86_64.pkg.tar.zst" "$tmp/repo/demo-2-1-x86_64.pkg.tar.zst"
-  source "$root/.mise/lib/repo/update.sh"
+  source "$oracle/.mise/lib/repo/update.sh"
 
   pacman() {
     [[ "$1" == -Qp && "$2" == -- ]] || return 2
@@ -545,7 +552,7 @@ exit 78
 MOCK
     chmod +x "$tmp/bin/$command"
   done
-  if (cd "$root" && mise run repo:update --dry-run --refresh-sync) >"$tmp/log" 2>&1; then
+  if (cd "$fixture" && mise run repo:update --dry-run --refresh-sync) >"$tmp/log" 2>&1; then
     fail 'preview unexpectedly found a repository to inspect'
   fi
   grep -Fq "unable to enumerate package archives in $REPO_DIR" "$tmp/log" || fail "unexpected preview error: $(cat "$tmp/log")"
@@ -586,7 +593,7 @@ MOCK
   printf '#!/usr/bin/env bash\nexit 0\n' >"$tmp/bin/paccache"
   chmod +x "$tmp/bin/"*
 
-  cd "$root"
+  cd "$fixture"
   mise run repo:update >"$tmp/writer.log" 2>&1 & writer=$!
   for ((i=0; i<400; i++)); do
     [[ ! -e "$tmp/held" ]] || break
@@ -661,7 +668,7 @@ MOCK
   chmod +x "$tmp/bin/"*
 
   for mode in incomplete balanced-count duplicate-file; do
-    if DB_MODE="$mode" bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1; then
+    if DB_MODE="$mode" bash "$oracle/.mise/tasks/repo/prune" >"$tmp/log" 2>&1; then
       fail "pruning accepted $mode repository metadata"
     fi
     grep -Eq 'incomplete repository package metadata|duplicate published archive filename' "$tmp/log" ||
@@ -670,7 +677,7 @@ MOCK
     [[ -f "$kept" && -f "$damaged" && -f "$damaged.sig" ]] || fail 'pruning deleted an archive after invalid metadata'
   done
 
-  DB_MODE=ok bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 ||
+  DB_MODE=ok bash "$oracle/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 ||
     fail "complete repository database was rejected: $(cat "$tmp/log")"
   [[ -f "$tmp/paccache-called" && -f "$kept" && -f "$damaged" && -f "$damaged.sig" ]] ||
     fail 'valid database did not preserve published archives'
@@ -717,7 +724,7 @@ MOCK
   chmod +x "$tmp/bin/"*
 
   # A missing DB must not turn every candidate into an unindexed archive.
-  if bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1; then
+  if bash "$oracle/.mise/tasks/repo/prune" >"$tmp/log" 2>&1; then
     fail 'pruning accepted a missing repository database'
   fi
   grep -Fq 'refusing to prune without a readable repository database' "$tmp/log" ||
@@ -727,7 +734,7 @@ MOCK
 
   # An existing but empty index provides no authority to delete archives.
   touch "$REPO_DB"
-  if DB_MODE=empty bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1; then
+  if DB_MODE=empty bash "$oracle/.mise/tasks/repo/prune" >"$tmp/log" 2>&1; then
     fail 'pruning accepted a database with no indexed packages'
   fi
   grep -Fq 'refusing to prune without indexed packages' "$tmp/log" ||
@@ -736,7 +743,7 @@ MOCK
     fail 'pruning touched archives or invoked paccache with an empty index'
 
   # With usable metadata, pruning should still clean genuinely unindexed archives.
-  DB_MODE=valid bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 ||
+  DB_MODE=valid bash "$oracle/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 ||
     fail "valid repository pruning failed: $(cat "$tmp/log")"
   [[ -e "$tmp/paccache-called" && ! -e "$archive" && ! -e "$archive.sig" ]] ||
     fail 'valid pruning did not remove the unindexed archive and signature'
@@ -788,7 +795,7 @@ MOCK
   # outside alias *into* the repository can be advertised by basename.
   for archive in "$outside" "$escaped" "$nested" "$inbound"; do
     rm -f "$tmp/repo-add-args"
-    if usage_package="$archive" bash "$root/.mise/tasks/repo/update" >"$tmp/log" 2>&1; then
+    if usage_package="$archive" bash "$oracle/.mise/tasks/repo/update" >"$tmp/log" 2>&1; then
       fail "repo:update published an unavailable archive: $archive"
     fi
     grep -Fq 'copy the archive into' "$tmp/log" ||
@@ -799,7 +806,7 @@ MOCK
       fail "repo-add was called before rejecting $archive"
 
     if usage_package="$archive" usage_dry_run=true \
-        bash "$root/.mise/tasks/repo/update" >"$tmp/log" 2>&1; then
+        bash "$oracle/.mise/tasks/repo/update" >"$tmp/log" 2>&1; then
       fail "repo:update dry-run advertised an unavailable archive: $archive"
     fi
     cmp -s "$REPO_DB" "$tmp/original.db" ||
@@ -811,7 +818,7 @@ MOCK
   # The normal publishing workflow still succeeds for an archive actually
   # located alongside the served repository database.
   printf 'served archive\n' >"$local_archive"
-  usage_package="$local_archive" bash "$root/.mise/tasks/repo/update" >"$tmp/log" 2>&1 ||
+  usage_package="$local_archive" bash "$oracle/.mise/tasks/repo/update" >"$tmp/log" 2>&1 ||
     fail "repo:update rejected an in-repository archive: $(cat "$tmp/log")"
   [[ -f "$tmp/repo-add-args" ]] || fail 'repo-add did not publish a valid local archive'
   grep -Fxq -- "$local_archive" "$tmp/repo-add-args" ||
@@ -883,7 +890,7 @@ printf 'intermediate-1-1-any.pkg.tar.gz\n'
 MOCK
   chmod +x "$tmp/bin/"*
 
-  usage_package="$alias" bash "$root/.mise/tasks/repo/update" >"$tmp/log" 2>&1 ||
+  usage_package="$alias" bash "$oracle/.mise/tasks/repo/update" >"$tmp/log" 2>&1 ||
     fail "could not publish internal alias: $(cat "$tmp/log")"
   [[ "$(cat "$REPO_DB")" == "${alias##*/}" ]] ||
     fail 'published repository database did not record the alias basename'
@@ -893,7 +900,7 @@ MOCK
   local name
   for name in no-longer-indexed demo; do
     rm -f "$tmp/paccache-called"
-    BACKING_PKG_NAME="$name" usage_keep=0 bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 ||
+    BACKING_PKG_NAME="$name" usage_keep=0 bash "$oracle/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 ||
       fail "prune --keep 0 failed after publication ($name): $(cat "$tmp/log")"
     [[ -e "$tmp/paccache-called" ]] || fail 'prune did not evaluate candidates'
     [[ -L "$alias" && -f "$archive" && -f "$archive.sig" ]] ||
@@ -909,7 +916,7 @@ MOCK
   rm -f "$alias"
   ln -s "$archive" "$hop"
   ln -s "$hop" "$alias"
-  BACKING_PKG_NAME=demo usage_keep=0 bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 ||
+  BACKING_PKG_NAME=demo usage_keep=0 bash "$oracle/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 ||
     fail "prune rejected valid multi-hop alias: $(cat "$tmp/log")"
   [[ -L "$alias" && -L "$hop" && -f "$archive" ]] ||
     fail 'prune broke a multi-hop published symlink'
@@ -920,7 +927,7 @@ MOCK
   # asking paccache for candidate removals, not partially delete anything.
   rm -f "$archive" "$tmp/paccache-called"
   printf 'must survive failed preflight\n' >"$stale"
-  if usage_keep=0 bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1; then
+  if usage_keep=0 bash "$oracle/.mise/tasks/repo/prune" >"$tmp/log" 2>&1; then
     fail 'prune accepted a broken published symlink'
   fi
   grep -Fq 'cannot resolve published archive symlink' "$tmp/log" ||
@@ -957,7 +964,7 @@ printf '%s\n' "$@" >"$TEST_TMP/paccache-args"
 MOCK
   chmod +x "$tmp/bin/"*
 
-  (cd "$root" && mise run repo:prune --keep 5 --min-atime 7d --dry-run) >"$tmp/log" 2>&1 ||
+  (cd "$fixture" && mise run repo:prune --keep 5 --min-atime 7d --dry-run) >"$tmp/log" 2>&1 ||
     fail "mise rejected named prune retention flags: $(cat "$tmp/log")"
   [[ -f "$tmp/paccache-args" ]] || fail 'prune parser never invoked paccache'
   grep -Fxq -- '-k' "$tmp/paccache-args" || fail 'paccache missing -k flag'
@@ -966,7 +973,7 @@ MOCK
   grep -Fxq -- '7d' "$tmp/paccache-args" || fail 'paccache missing requested minimum access age'
 
   rm -f "$tmp/paccache-args"
-  (cd "$root" && mise run repo:prune --dry-run) >"$tmp/log" 2>&1 ||
+  (cd "$fixture" && mise run repo:prune --dry-run) >"$tmp/log" 2>&1 ||
     fail "default prune CLI invocation failed: $(cat "$tmp/log")"
   grep -Fxq -- '2' "$tmp/paccache-args" ||
     fail 'default retention count no longer reaches paccache'

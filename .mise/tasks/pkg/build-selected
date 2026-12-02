@@ -4,7 +4,6 @@
 #USAGE flag "--force" help="Rebuild explicitly selected packages even if the same version is already published"
 
 source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
-source "$task_lib_dir/repo.sh"
 source "$task_lib_dir/chroot.sh"
 source "$task_lib_dir/pkg.sh"
 

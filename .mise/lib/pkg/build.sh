@@ -100,10 +100,10 @@ pkg::build_plan() {
     fi
   done
 
-  if [[ "$published" == "true" ]] && declare -F repo::refresh_sync_db >/dev/null 2>&1; then
+  if [[ "$published" == "true" ]]; then
     : "${REPO_NAME:?REPO_NAME not set}"
 
-    if ! repo::refresh_sync_db "$REPO_NAME"; then
+    if ! "$task_lib_dir/../tasks/repo/refresh-sync"; then
       echo "error: packages were published, but the host sync database refresh failed" >&2
       return 1
     fi

@@ -1,14 +1,14 @@
 #!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 7 contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-#MISE lock="{{ vars.packaging_state_lock }}"
-#MISE description="Update the repository database"
-#USAGE flag "--new" help="Only add packages not already present"
-#USAGE flag "--prevent-downgrade" help="Skip if a newer version already exists"
-#USAGE flag "--include-sigs" help="Include package signatures"
-#USAGE flag "--refresh-sync" help="Refresh the host pacman sync database"
-#USAGE flag "-d --dry-run" help="Print selected package archives without changing the database"
-#USAGE arg "[package]" help="Package name, archive path, or glob"
+# MISE lock="{{ vars.packaging_state_lock }}"
+# MISE description="Update the repository database"
+# USAGE flag "--new" help="Only add packages not already present"
+# USAGE flag "--prevent-downgrade" help="Skip if a newer version already exists"
+# USAGE flag "--include-sigs" help="Include package signatures"
+# USAGE flag "--refresh-sync" help="Refresh the host pacman sync database"
+# USAGE flag "-d --dry-run" help="Print selected package archives without changing the database"
+# USAGE arg "[package]" help="Package name, archive path, or glob"
 
 import sys
 from pathlib import Path
