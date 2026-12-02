@@ -1169,6 +1169,8 @@ planner frame, marker and split-output contract, native publication order,
 separate host/chroot configuration, trust checks, locks, recovery and
 disposable native qualification.
 
+The [Phase 8 reference results and proposed cutover](phase8-build-chroot.md) are ready for plan review.
+
 ## Architectural decisions
 
 - **Functional Core, Imperative Shell.** Keep package facts, policy inputs, decisions, and errors explicit. Use typed functions with deterministic outputs and immutable values where practical. The imperative shell owns the CLI, filesystem, subprocesses, network, package database reads, logging, and exit status. Pass snapshots into the core. Inject an explicit version comparator when the core needs one so tests can supply their own; the Arch adapter uses `pyalpm.vercmp`. Avoid global mutable state, inheritance, and unnecessary objects or frameworks.

@@ -1,0 +1,319 @@
+{
+  "pkg:plan": {
+    "name": "pkg:plan",
+    "description": "Show the local package build order without building",
+    "aliases": [],
+    "depends": [],
+    "hide": false,
+    "lock": [
+      "fixture-lock"
+    ],
+    "usage_spec": {
+      "name": "pkg:plan",
+      "bin": "pkg:plan",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "[--force] [package]",
+        "subcommands": {},
+        "args": [
+          {
+            "name": "package",
+            "usage": "[package]",
+            "help": "Package name or directory; omit to use PACKAGES_FILE",
+            "help_first_line": "Package name or directory; omit to use PACKAGES_FILE",
+            "required": false,
+            "double_dash": "Optional",
+            "hide": false
+          }
+        ],
+        "flags": [
+          {
+            "name": "force",
+            "usage": "--force",
+            "help": "Plan explicitly selected packages even if the same version is already published",
+            "help_first_line": "Plan explicitly selected packages even if the same version is already published",
+            "short": [],
+            "long": [
+              "force"
+            ],
+            "hide": false,
+            "global": false
+          }
+        ],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Show the local package build order without building",
+        "name": "pkg:plan",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "about": "Show the local package build order without building",
+      "unknown_flags": null
+    },
+    "dir": "recipe",
+    "source": ".mise/tasks/pkg/plan",
+    "confirm": null
+  },
+  "pkg:build": {
+    "name": "pkg:build",
+    "description": "Build one package and its local dependencies",
+    "aliases": [],
+    "depends": [],
+    "hide": false,
+    "lock": [
+      "fixture-lock"
+    ],
+    "usage_spec": {
+      "name": "pkg:build",
+      "bin": "pkg:build",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "[--force] [package]",
+        "subcommands": {},
+        "args": [
+          {
+            "name": "package",
+            "usage": "[package]",
+            "help": "Package name or directory; defaults to the invocation directory",
+            "help_first_line": "Package name or directory; defaults to the invocation directory",
+            "required": false,
+            "double_dash": "Optional",
+            "hide": false
+          }
+        ],
+        "flags": [
+          {
+            "name": "force",
+            "usage": "--force",
+            "help": "Rebuild the selected package even if the same version is already published",
+            "help_first_line": "Rebuild the selected package even if the same version is already published",
+            "short": [],
+            "long": [
+              "force"
+            ],
+            "hide": false,
+            "global": false
+          }
+        ],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Build one package and its local dependencies",
+        "name": "pkg:build",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "about": "Build one package and its local dependencies",
+      "unknown_flags": null
+    },
+    "dir": "recipe",
+    "source": ".mise/tasks/pkg/build",
+    "confirm": null
+  },
+  "pkg:build-selected": {
+    "name": "pkg:build-selected",
+    "description": "Build packages from PACKAGES_FILE and their local dependencies",
+    "aliases": [],
+    "depends": [],
+    "hide": false,
+    "lock": [
+      "fixture-lock"
+    ],
+    "usage_spec": {
+      "name": "pkg:build-selected",
+      "bin": "pkg:build-selected",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "[--force]",
+        "subcommands": {},
+        "args": [],
+        "flags": [
+          {
+            "name": "force",
+            "usage": "--force",
+            "help": "Rebuild explicitly selected packages even if the same version is already published",
+            "help_first_line": "Rebuild explicitly selected packages even if the same version is already published",
+            "short": [],
+            "long": [
+              "force"
+            ],
+            "hide": false,
+            "global": false
+          }
+        ],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Build packages from PACKAGES_FILE and their local dependencies",
+        "name": "pkg:build-selected",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "about": "Build packages from PACKAGES_FILE and their local dependencies",
+      "unknown_flags": null
+    },
+    "dir": ".",
+    "source": ".mise/tasks/pkg/build-selected",
+    "confirm": null
+  },
+  "chroot:create": {
+    "name": "chroot:create",
+    "description": "Provision the clean package-build chroot",
+    "aliases": [],
+    "depends": [],
+    "hide": true,
+    "lock": [
+      "fixture-lock"
+    ],
+    "usage_spec": {
+      "name": "chroot:create",
+      "bin": "chroot:create",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "",
+        "subcommands": {},
+        "args": [],
+        "flags": [],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Provision the clean package-build chroot",
+        "name": "chroot:create",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "unknown_flags": null
+    },
+    "dir": ".",
+    "source": ".mise/tasks/chroot/create",
+    "confirm": null
+  },
+  "chroot:update": {
+    "name": "chroot:update",
+    "description": "Update the pristine package-build chroot",
+    "aliases": [],
+    "depends": [
+      "chroot:create"
+    ],
+    "hide": false,
+    "lock": [
+      "fixture-lock"
+    ],
+    "usage_spec": {
+      "name": "chroot:update",
+      "bin": "chroot:update",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "",
+        "subcommands": {},
+        "args": [],
+        "flags": [],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Update the pristine package-build chroot",
+        "name": "chroot:update",
+        "aliases": [],
+        "hidden_aliases": [],
+        "before_help_long": "- Depends: chroot:create",
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "unknown_flags": null
+    },
+    "dir": ".",
+    "source": ".mise/tasks/chroot/update",
+    "confirm": null
+  },
+  "chroot:destroy": {
+    "name": "chroot:destroy",
+    "description": "Destroy the clean package-build chroot",
+    "aliases": [],
+    "depends": [],
+    "hide": true,
+    "lock": [
+      "fixture-lock"
+    ],
+    "usage_spec": {
+      "name": "chroot:destroy",
+      "bin": "chroot:destroy",
+      "cmd": {
+        "full_cmd": [],
+        "usage": "",
+        "subcommands": {},
+        "args": [],
+        "flags": [],
+        "mounts": [],
+        "unknown_flags": null,
+        "hide": false,
+        "args_override_self": true,
+        "help": "Destroy the clean package-build chroot",
+        "name": "chroot:destroy",
+        "aliases": [],
+        "hidden_aliases": [],
+        "examples": [],
+        "headings": []
+      },
+      "config": {
+        "props": {},
+        "sources": {},
+        "files": []
+      },
+      "usage": "",
+      "complete": {},
+      "unknown_flags": null
+    },
+    "dir": ".",
+    "source": ".mise/tasks/chroot/destroy",
+    "confirm": "{ message = \"Delete the configured build chroot?\", default = \"no\" }"
+  }
+}

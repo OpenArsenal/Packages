@@ -1,0 +1,128 @@
+#!/usr/bin/python3 -IB
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 8 contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Model only native effects inside the disposable resource tree."""
+
+import io
+import json
+import os
+import shutil
+import sys
+import tarfile
+from pathlib import Path
+
+root = Path(os.environ["RESOURCE"]).resolve(strict=True)
+repo = root / "repo"
+chroot = root / "build root"
+db = repo / "local.db"
+case = os.environ["CASE"]
+cmd = Path(sys.argv[0]).name
+args = sys.argv[1:]
+with (root.parent / "calls").open("a") as log:
+    print(json.dumps([cmd, str(Path.cwd()), *args]), file=log)
+
+if cmd == "mise":
+    assert args in (["run", "repo:create"], ["run", "chroot:create"])
+    os.execv(os.environ["FIXTURE_MISE"], ["mise", *args])
+elif cmd == "sort":
+    assert args == ["-uV"]
+    os.execv("/usr/bin/sort", ["sort", *args])
+elif cmd == "sudo":
+    assert args[0] in ("mkdir", "rm", "install", "pacman", "mkarchroot", "arch-nspawn")
+    if case == "denied":
+        print("sudo: fixture authorization denied", file=sys.stderr)
+        sys.exit(1)
+    os.execv(root.parent / "bin" / args[0], args)
+elif cmd == "mkdir":
+    target = Path(args[-1])
+    assert target.resolve().is_relative_to(root)
+    target.mkdir(parents=True, exist_ok=True)
+elif cmd == "rm":
+    if args[:3] == ["-rf", "--one-file-system", "--"]:
+        assert args[3:] == [str(chroot)] and not chroot.is_symlink()
+        shutil.rmtree(chroot)
+    else:
+        assert args[0] == "-f"
+        for value in args[1:]:
+            if value == "--":
+                continue
+            path = Path(value)
+            assert path.resolve().is_relative_to(root)
+            path.unlink(missing_ok=True)
+elif cmd == "install":
+    if args[0] == "-d":
+        assert args[-1] == str(repo)
+        repo.mkdir(mode=0o775)
+        repo.chmod(0o775)
+    else:
+        conf = chroot / "root/etc/pacman.conf"
+        assert args[:2] == ["-m", "0644"] and args[-1] == str(conf)
+        assert Path(args[-2]).resolve().parent == root / "tmp"
+        if case == "after-publish" and db.exists():
+            sys.exit(42)
+        conf.write_bytes(Path(args[-2]).read_bytes())
+        conf.chmod(0o644)
+elif cmd == "id":
+    print("fixture")
+elif cmd == "findmnt":
+    if case == "mount-error":
+        print("/")
+        sys.exit(47)
+    if args[-1] == "TARGET":
+        print("/")
+        if case == "mounted":
+            print(str(chroot / "mounted dir").replace(" ", r"\x20"))
+    else:
+        print("rw,nosuid" if case == "nosuid" else "rw")
+elif cmd == "pacman-conf":
+    if args == ["DBPath"]:
+        print(root / "host")
+    elif args == ["RootDir"]:
+        print(root)
+    elif args == ["Architecture"]:
+        print("x86_64")
+    elif args == ["SigLevel"]:
+        print("DatabaseNever")
+    elif args == ["--repo-list"]:
+        pass
+    else:
+        assert args == ["--config", str(root / "custom.conf")]
+        print("[options]\nArchitecture = x86_64\n[fixture-core]")
+elif cmd == "mkarchroot":
+    assert args[2] == str(chroot / "root")
+    (chroot / "root/etc").mkdir(parents=True)
+elif cmd == "arch-nspawn":
+    assert args == [str(chroot / "root"), "pacman", "-Syu", "--noconfirm"]
+elif cmd == "makechrootpkg":
+    assert Path(os.environ["PKGDEST"]) == repo
+    assert Path(os.environ["LOGDEST"]) == Path.cwd() / "logs"
+    outputs = ["consumer"] if Path.cwd().name == "client space" else ["dep", "dep-doc"]
+    for name in outputs:
+        if name == "dep-doc" and case == "missing-split":
+            continue
+        (repo / f"{name}-1-1-any.pkg.tar.gz").write_text(name)
+elif cmd == "pacman":
+    if args[:2] == ["-Qp", "--"]:
+        name, ver, rel, _ = Path(args[-1]).name.rsplit("-", 3)
+        print(name, f"{ver}-{rel}")
+    else:
+        assert args in (["-Si", "cachyos-keyring"], ["-Sy", "--noconfirm"])
+elif cmd == "bsdtar":
+    assert args == ["-cf", "-", "--format=pax", f"@{db}"]
+    os.execv("/usr/bin/bsdtar", [cmd, *args])
+elif cmd == "repo-add":
+    if args == ["--help"]:
+        print("--wait-for-lock")
+    else:
+        assert args[:2] == ["--wait-for-lock", str(db)]
+        with tarfile.open(db, "a" if db.exists() else "w") as stream:
+            for value in args[2:]:
+                path = Path(value)
+                assert path.parent == repo
+                name = path.read_text()
+                data = f"%NAME%\n{name}\n\n%VERSION%\n1-1\n\n%FILENAME%\n{path.name}\n".encode()
+                member = tarfile.TarInfo(f"{name}/desc")
+                member.size = len(data)
+                stream.addfile(member, io.BytesIO(data))
+else:
+    raise AssertionError(cmd)
