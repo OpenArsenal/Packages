@@ -56,11 +56,24 @@ def remove_archives(fd, root, plans, inspected, check, *, quiet):
                     raise ValueError(
                         f"prune candidate replaced during capture: {root / name}"
                     )
+            generation = os.fstat(fd).st_ctime_ns
             check()
+            for name in pinned:
+                try:
+                    entry(fd, name)
+                except FileNotFoundError:
+                    continue
+                raise ValueError(f"prune candidate reappeared: {root / name}")
             for archive, reason, members in plans:
                 if not quiet:
                     print(f"Removing {reason} archive: {root / archive}", flush=True)
                 for name in members:
+                    if os.fstat(fd).st_ctime_ns != generation or not os.path.samestat(
+                        root.stat(), os.fstat(fd)
+                    ):
+                        raise ValueError(
+                            f"repository changed during prune removal: {root}"
+                        )
                     if stamp(entry(held, name))[:-1] != stamp(pinned[name])[:-1]:
                         raise ValueError(
                             f"captured entry changed: {captured_path(name)}"

@@ -90,3 +90,49 @@ def test_concurrent_capture_keeps_competing_bytes(tmp_path, monkeypatch, capsys,
             assert recovery.read_text() == name and str(recovery) in messages
     else:
         assert (repo / ORPHAN).read_text() == ORPHAN
+
+
+def test_replacement_after_first_deletion_retains_remaining_capture(
+    tmp_path, monkeypatch, capsys
+):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for name in (ORPHAN, OLD):
+        (repo / name).write_text(name)
+    deleted = threading.Barrier(2, timeout=10)
+    replaced = threading.Barrier(2, timeout=10)
+    unlink = os.unlink
+
+    def intercept(name, **kwargs):
+        unlink(name, **kwargs)
+        if name == ORPHAN:
+            deleted.wait()
+            replaced.wait()
+
+    def compete():
+        deleted.wait()
+        (repo / OLD).write_text("competing")
+        replaced.wait()
+
+    monkeypatch.setattr(capture.os, "unlink", intercept)
+    worker = threading.Thread(target=compete)
+    fd = os.open(repo, os.O_DIRECTORY)
+    try:
+        inspected = {n: capture.stamp(capture.entry(fd, n)) for n in os.listdir(fd)}
+        worker.start()
+        with pytest.raises(ValueError, match="repository changed"):
+            capture.remove_archives(
+                fd,
+                repo,
+                [(ORPHAN, "unindexed", [ORPHAN]), (OLD, "old", [OLD])],
+                inspected,
+                lambda: None,
+                quiet=True,
+            )
+        worker.join(10)
+    finally:
+        os.close(fd)
+    assert not (repo / ORPHAN).exists()
+    assert (repo / OLD).read_text() == "competing"
+    (saved,) = repo.glob(".prune-*/" + OLD)
+    assert saved.read_text() == OLD and str(saved) in capsys.readouterr().err
