@@ -6,7 +6,6 @@
 #USAGE arg "[package]" help="Package name or directory; defaults to the invocation directory"
 
 source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
-source "$task_lib_dir/repo.sh"
 source "$task_lib_dir/chroot.sh"
 source "$task_lib_dir/pkg.sh"
 

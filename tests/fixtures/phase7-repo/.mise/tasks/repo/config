@@ -1,0 +1,12 @@
+#!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5B contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+# MISE description="Print the pacman.conf stanza for this repository"
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib/repo"))
+from config import main
+
+raise SystemExit(main())

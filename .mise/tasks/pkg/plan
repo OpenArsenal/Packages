@@ -6,7 +6,6 @@
 #USAGE arg "[package]" help="Package name or directory; omit to use PACKAGES_FILE"
 
 source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
-source "$task_lib_dir/repo.sh"
 source "$task_lib_dir/pkg.sh"
 
 task::bootstrap

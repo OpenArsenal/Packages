@@ -94,7 +94,10 @@ chroot::enable_repo() {
   fi
 
   printf '\n' >>"$tmp"
-  repo::pacman_stanza "$REPO_NAME" "$REPO_DIR" "$REPO_SIG_LEVEL" >>"$tmp"
+  if ! "$task_lib_dir/../tasks/repo/config" >>"$tmp"; then
+    rm -f -- "$tmp"
+    return 1
+  fi
 
   if ! task::run_root install -m 0644 "$tmp" "$pacman_conf"; then
     rm -f "$tmp"

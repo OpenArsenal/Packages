@@ -1002,6 +1002,173 @@ separate authorization. Repository read and mutation orchestration, build
 and chroot policy, alternative GnuPG trust layouts, production builds and
 publication remain deferred.
 
+## Phase 7 handoff — Python repository inspection and maintenance
+
+Phase 7 started at `6a1ccc72` (PR #78). Five repository task files now dispatch
+to Python under [.mise/lib/repo](../.mise/lib/repo/). The public task names,
+flags, help, aliases, and lock names match the frozen reference. The native
+mise definition still runs update → clean → prune → host sync refresh.
+
+### Published records and native operations
+
+`records.py` opens the configured `REPO_DB` through bsdtar and reads its
+PAX output as a stream. Each package directory must have one regular
+`desc` member with its own name and version. The reader drains the stream,
+checks the producer exit status and checks the database identity before
+returning an ordered tuple. Each immutable package carries its optional
+filename and its own ordered provides. This preserves duplicate identities,
+versions and provider ownership until the consumer applies its policy.
+Tests cover uncompressed tar, gzip, bzip2, xz and zstd. An absent database
+can represent an unpublished repository. A broken link or invalid database
+fails inspection.
+
+| Consumer | Inputs, decisions and native boundary |
+| --- | --- |
+| Planner and recipe updater | Both project the checked records directly in Python. The planner keeps package/version rows and provider/owner pairs. The updater groups versions and aliases for its own dependency policy. The Phase 3 trust adapter and Phase 6 read-only native dependency probe retain their existing boundaries. |
+| `repo:create` and `repo:config` | Isolated distro Python checks writability or formats explicit repository configuration. Creation uses the calling owner and group and privileged `install -d -m 0775` when needed. |
+| `repo:update` | Validate selected archive identities with `pacman -Qp`, group by package, select the newest with `pyalpm.vercmp`, then validate destinations and the published database. Preview prints the selected paths. Apply runs `repo-add` with the original flag order, optional embedded signatures and help-probed lock support. |
+| Private build publication | The Bash build loop passes its recipe and pre-build marker to the Python worker. Every declared split output needs exactly one matching archive newer than that marker. Every selected target must resolve inside the served directory. A stale, missing, ambiguous or invalid output blocks the entire invocation of `repo-add`. |
+| `repo:clean` | Resolve actual outputs from each recipe's `.SRCINFO` or a successful `makepkg --printsrcinfo`. Compare the complete catalog with published names. Preview lists sorted stale names. Apply passes those names and the explicit database to `repo-remove`, with lock support probed through help. A missing database is a no-op. A missing, empty or failed catalog cannot authorize removal. |
+| `repo:prune` | Require a nonempty index, one valid filename per member, and unique package names and archive filenames. Protect the indexed filenames, each in-repository symlink hop and backing file, and their adjacent signatures and signature chains. Native `paccache -d -v` supplies retention candidates using the requested count and optional access age. Python validates the output, inspects candidate identities, filters protected names and deduplicates the removal plan. Default apply, quiet and preview retain their public meanings. |
+| `repo:refresh-sync` | Resolve the effective host DBPath with `pacman-conf DBPath`. Invalidate exactly the configured name's `.db`, `.db.sig`, `.files` and `.files.sig` under its validated sync directory. Run privileged `pacman -Sy --noconfirm` only after invalidation succeeds. A refresh failure is reported even if invalidation already succeeded. |
+
+### Approved differences from the Bash reference
+
+1. Each database member must independently supply complete fields. Aggregate counts across members can conceal a missing record. Tests also inject a failed producer after a complete-looking archive.
+2. Standalone update checks the entire nonempty plan before provisioning. The frozen empty-apply case now exits with failure and leaves the missing directory absent. Preview has no provisioning or publication side effects.
+3. Prune checks native retention output through its summary and final status. Missing entries, duplicate candidates, unsafe paths, inconsistent counts or signature lists, ambiguous nested matches and native diagnostics abort the batch.
+4. Prune pins candidate identities and the repository directory. Replacement or disappearance detected during execution stops further deletion. Barrier tests replace a pathname during capture, switch a repository symlink, and recreate a candidate after the first actual unlink.
+5. Recovery preserves captured entries when identity or destination is uncertain. The tests check the saved bytes, diagnostic paths and competing entries. Earlier completed deletions remain effective.
+6. An unreadable or unreliable unindexed archive now fails the **whole** prune inspection. Preview and apply name the failed archive. Tests place an unreadable or corrupt archive beside a valid orphan, retention candidate and signature, and inject malformed, partial and warning-producing native reads. Inspection failure preserves the complete fixture.
+
+### Recovery and cooperating locks
+
+Prune opens the physical repository directory and captures the planned entries
+in a private mode-0700 directory on the same filesystem. It verifies captured
+identities before unlinking. On failure it attempts to link each verified
+remaining entry back to an empty original name without overwriting a competing
+entry. If it cannot restore safely, stderr gives the retained path. After a
+hard interruption, inspect `.prune-*/` in the physical repository.
+
+Stop competing writers before recovery. Preserve the capture, compare its
+original basenames, package identities and signatures with the current index
+and any replacement at the destination. Restore verified entries to vacant
+names. Recover any already deleted bytes from a known backup. Run prune in
+preview before resuming maintenance. After a failed host refresh, correct the
+reported configuration or native failure and retry the host refresh. A code
+rollback uses signed reverts in reverse dependency order. Recover repository
+and cache state separately.
+
+The approved environment prerequisite applies to `repo:update`, `repo:clean`,
+`repo:prune` and hence `repo:maintain`. Explicitly provision the existing
+toolkit environment using `mise run py:sync`. The first maintenance child checks
+readiness before it can mutate. A missing or stale environment, incompatible
+native fingerprint, or busy checkout produces an actionable failure.
+`repo:create`, `repo:config` and `repo:refresh-sync` use isolated distro Python.
+Workers resolve imports relative to the trusted toolkit and take the existing
+shared checkout lease through their final native invocation.
+
+The outer mise resource lock spans all four children, including the final
+host refresh. Independent consumers sharing any repository, chroot or host
+state must use the same lock identity and mise lock domain, including when
+paths are symlink aliases. A disjoint consumer with a separate identity ran
+while a same-identity consumer waited. The checkout lease spans each managed
+worker. Between children, environment replacement can acquire the checkout
+lease. The next managed worker repeats readiness checks and stops the sequence
+on failure. Previous successful stages retain their effects. The resource
+lock coordinates participating processes. An external writer with equivalent
+filesystem access can bypass it, including access to a private capture.
+
+### Independent qualification and measurements
+
+Commit `c5c2ae33` froze the original Bash and recorded 18 independent cases
+before cutover. Both implementations replay those cases against separate
+disposable fixtures. Seventeen candidate cases match stdout, stderr, status,
+native arguments and working directory, and resulting bytes, modes and links.
+The eighteenth checks the approved empty-apply change. All 21 public
+task/scope metadata and help comparisons passed at root, package and
+independent-consumer scope. [Frozen references](../tests/fixtures/phase7-repo/)
+and [candidate regression tests](../tests/packaging-python/).
+
+Offline, unprivileged native runs passed **422 tests on Arch** (238.11 s) and
+**422 on CachyOS** (228.03 s). Both used distro CPython 3.14.10, pyalpm 0.12.0,
+distinct libalpm builds and native paccache 1.13.1. The signed-publication
+fixture generated a disposable key, embedded detached signatures using
+repo-add, removed the stale database entry with repo-remove, and verified the
+package signatures. Failure injection uses guarded commands for privileged
+cache updates. Both runs exercised the actual Phase 6 kernel write-denial
+tests, passed Ruff lint and formatting, and verified both dependency-file
+digests. Qualification used disposable repositories, databases and trust
+directories.
+
+The guarded clean checkout at `e5efdfa0` passed 72 shared Bats tests, eight
+contract unit tests and 16 package Bats tests. It checked 153 recipes, 166
+local source checksums, 22 install hook references and 33 launchers. The
+checkout stayed clean, the toolkit environment remained absent, and the
+host-command guard recorded zero calls.
+
+ShellCheck, Bash syntax, actionlint and the CI Python 3.11 syntax check
+passed. Both mise 2026.11.14 and 2026.12.0 validated 30 root tasks and 32
+package-scope tasks. The pinned uv 0.13.10 verified the lockfile offline.
+Final Ponytail Review followed the native callers and capture recovery
+through the full diff. It identified the replacement window after the
+first unlink, now covered by a synchronized regression in `29429ccc`.
+
+Hosted Arch CI subsequently reproduced a same-timestamp directory change
+after the first unlink. Before each destructive unlink, prune now also reads
+the live directory through its pinned descriptor and checks every captured
+name for reappearance. This costs one directory listing per unlink during
+apply. The regression recreates a later signature while the directory clock
+stays on one tick. Prune stops before deleting the next archive, restores its
+bytes and retains the captured signature alongside the competing live entry.
+
+Five untraced runs per implementation and case alternated execution order
+using fresh contract fixtures on CachyOS. Elapsed time includes process
+startup and environment readiness. A separate trace counted successful
+program executions. The last column counts calls at the indicated tool
+boundaries, including fixture replacements for system commands.
+
+| Fixture | Bash median, ms | Python median, ms | Executions, Bash → Python | Selected tool calls, Bash → Python |
+| --- | ---: | ---: | ---: | --- |
+| Create existing directory | 4.75 | 59.50 | 3 → 2 | None |
+| Host refresh | 148.27 | 137.21 | 10 → 7 | Both used pacman-conf ×1, sudo ×2, rm ×1, pacman ×1 |
+| Update preview | 68.59 | 332.91 | 13 → 8 | pacman 2 → 2, sort 2 → 1, bsdtar 0 → 1 |
+| Clean preview | 37.80 | 479.84 | 10 → 5 | sort 2 → 0, bsdtar 2 → 1 |
+| Prune preview | 327.41 | 933.21 | 11 → 7 | paccache 1 → 1, pacman 1 → 1, bsdtar 2 → 1, rm 1 → 0 |
+
+Every fixture used fewer executions. Four of the five had higher median
+elapsed time. These small fixtures measure task startup alongside useful work.
+
+### Retirement, licensing and Phase 8
+
+The production diff under `.mise/lib`, `.mise/tasks` and `.mise/scripts`
+adds 974 lines and removes 1,009, for **35 fewer lines** after the hosted CI
+correction (32 fewer at the original qualified head). Counting a task
+language change as a complete replacement gives 961 Bash lines removed and
+8 added (1,611 → 658), and 978 Python lines added and 60 removed
+(4,133 → 5,051). Test oracles and qualification code are excluded.
+
+No production callers remain for `repo.sh`, `repo/{config,inspect,update}.sh`
+or `pkg/metadata.sh`. Frozen callers and their source dependencies live
+under tests. Remaining Bash in the counted production directories consists of
+the three chroot tasks and `chroot.sh`, the two build tasks and plan task,
+`pkg.sh` and its build/list/planner helpers, the planner environment bridge,
+shared `task.sh` and the Bats library installer. Build calls the private
+Python publication operation and the host refresh entrypoint. Chroot setup
+calls the repository configuration formatter.
+
+The new Python modules, entrypoints and tests carry scoped GPL-3.0-or-later
+notices. Package-specific files, upstream licenses, the Phase 6 trust adapter,
+`pyproject.toml` and `uv.lock` are unchanged. Contributor distribution
+rights require maintainer confirmation before publication.
+[Toolkit licensing scope](packaging-toolkit-license.md).
+
+Phase 8 requires a reviewed and merged Phase 7 baseline, a separate branch
+and thread, and frozen build/chroot references. Carry forward the checked
+planner frame, marker and split-output contract, native publication order,
+separate host/chroot configuration, trust checks, locks, recovery and
+disposable native qualification.
+
 ## Architectural decisions
 
 - **Functional Core, Imperative Shell.** Keep package facts, policy inputs, decisions, and errors explicit. Use typed functions with deterministic outputs and immutable values where practical. The imperative shell owns the CLI, filesystem, subprocesses, network, package database reads, logging, and exit status. Pass snapshots into the core. Inject an explicit version comparator when the core needs one so tests can supply their own; the Arch adapter uses `pyalpm.vercmp`. Avoid global mutable state, inheritance, and unnecessary objects or frameworks.
@@ -1020,10 +1187,10 @@ Keep `.mise/config.toml`, the thin file tasks, and `packages/mise.toml` for orch
 | Finding | Severity at audit | Resolution or next gate |
 | --- | --- | --- |
 | Syntax/lint failures could be missed in CI. Clean checkout exposed two ignored Windscribe install hooks required by the recipes. | High | Fixed pipeline failure propagation in [CI](../.github/workflows/tests.yml). Tracked both checksum-pinned hooks with exact exceptions in [packages/.gitignore](../packages/.gitignore). |
-| Chroot deletion and pacman sync refresh used privileged paths. Repository preview could provision state. | High | Confined destructive targets to validated paths, resolved effective DBPath, propagated failures, and kept previews read-only. See [chroot.sh](../.mise/lib/chroot.sh), [repo/update.sh](../.mise/lib/repo/update.sh), and [safe-operations tests](../tests/bats/safe-operations.bats). |
+| Chroot deletion and pacman sync refresh used privileged paths. Repository preview could provision state. | High | Confined destructive targets to validated paths, resolved effective DBPath, propagated failures, and kept previews read-only. See [chroot.sh](../.mise/lib/chroot.sh), [repository publication](../.mise/lib/repo/publication.py), and [safe-operations tests](../tests/bats/safe-operations.bats). |
 | Selection and metadata scans could accept partial results, mishandle selection arguments, or discover invalid input after work began. | High | Reject incomplete scans and metadata, validate selections up front, preserve argument boundaries and saved selection files, and plan before privileged setup. See [pkg/list.sh](../.mise/lib/pkg/list.sh), [pkg/update](../.mise/tasks/pkg/update), and [file-scan tests](../tests/bats/file-scans.bats). |
 | Forced imports and recipe/codec updates could lose originals on a failed replacement or interrupted rollback. | High | Stage and validate replacements first, recover originals or retain and report recovery copies, including both codec files when necessary. See [aur/import](../.mise/tasks/aur/import), [pkg/update.sh](../.mise/lib/pkg/update.sh), and [codec-sync tests](../tests/bats/codec-sync.bats). |
-| Publication, reconciliation, and pruning could operate on malformed or incomplete archive/index data. Symlink targets needed protection. | High | Validate complete plans before mutation, propagate scan/tool failures, refuse unsafe or inconsistent archive/index state, honor a symlinked repo root, and protect indexed archives/targets. See [repo/inspect.sh](../.mise/lib/repo/inspect.sh), [repo/prune](../.mise/tasks/repo/prune), and [repo maintenance tests](../tests/bats/repo-maintenance.bats). |
+| Publication, reconciliation, and pruning could operate on malformed or incomplete archive/index data. Symlink targets needed protection. | High | Validate complete plans before mutation, propagate scan/tool failures, refuse unsafe or inconsistent archive/index state, honor a symlinked repo root, and protect indexed archives/targets. See [published records](../.mise/lib/repo/records.py), [repo/prune](../.mise/tasks/repo/prune), and [repo maintenance tests](../tests/bats/repo-maintenance.bats). |
 | Installed version checks could write or report uncertainty as freshness, and upstream diagnostic output could leak. | High | Make checks read-only, validate state paths, redact untrusted source output, and fail strict checks on unknown results. See [check-installed](../.mise/tasks/check-installed) and [package metadata tests](../tests/bats/package-metadata.bats). |
 | Comparison errors could affect planning, and tests could pick up the host sync database. | High | Fail closed on malformed comparisons and isolate fixtures from host database state. See [resolver.sh](../.mise/lib/pkg/resolver.sh) and [build planning tests](../tests/bats/build-planning.bats). |
 | Concurrent cooperating mutators could interleave reads and writes. | High | Use one mise lock for coupled state, including the full `repo:maintain` sequence. See [mise config](../.mise/config.toml) and the cross-invocation test in [repo maintenance](../tests/bats/repo-maintenance.bats). |
@@ -1041,7 +1208,7 @@ Keep `.mise/config.toml`, the thin file tasks, and `packages/mise.toml` for orch
 | **5A — Python entrypoints and setup** | Direct file tasks for `doctor` and `py:*`. Move the readiness probe into `.mise/lib/`. Check existing environments, and rebuild only on explicit request with backup and checkout-scoped exclusion. | Run at mise 2026.11.14. Verify direct and included entrypoints, nested tasks and local overrides, foreign environments, native readiness, interrupted rebuild recovery, and concurrent exclusion. |
 | **5B — Installed workflows and small tasks** | Completed the checker, installed selection, cleaner and repository formatter cutovers under `.mise/lib/`. See the [Phase 5B handoff](#phase-5b-handoff--installed-workflows-and-small-tasks). Keep native boundaries where they still provide needed completeness or behavior. | Preserve corrected descriptor safety, valid ordering and selection publication, nvchecker subprocess/signal contracts, and flags. Remove each obsolete production shell implementation after independent parity. |
 | **6 — Recipes, codecs and AUR imports** | Move `pkg:update`, shared codec logic, and `aur:import` policy and recovery to Python. Let `nvchecker`, `pkgctl`, `makepkg`, checksum tools, and Git do their jobs. | Diff expected `PKGBUILD` and `.SRCINFO` outputs. Inject stage, validation, rename, and rollback failures. Preserve originals or recovery paths and preserve modes. |
-| **7 — Repository reads and maintenance** | Python inspection and plans for `repo:update`, `repo:clean`, `repo:prune`, and small repo tasks. Use read-only native facts where qualified. Keep native write utilities and declarative `repo:maintain`. | Compare previews, planned mutations, native arguments and order, and exit status. Reject corrupt databases, partial scans, and unsafe paths before writes. Verify signing, reachability, retention, and locks in fixtures. |
+| **7 — Repository reads and maintenance** | Five Python repository tasks, one checked published-record reader, native writes and declarative maintenance. | See the [Phase 7 handoff](#phase-7-handoff--python-repository-inspection-and-maintenance) for parity, safety corrections, recovery, native qualification and measured costs. |
 | **8 — Chroots and builds** | Move chroot/configuration and build orchestration to Python. Move planner internals under `.mise/lib/` when build callers cut over. Leave distro chroot, package manager, build and signing responsibilities with native commands. | Test no-work and read-only previews, after-plan setup, cancellation, failure propagation, path confinement, publication ordering, native invocation, and resource locking. |
 | **9 — Bash retirement and shared distribution** | Retire the last substantive toolkit-owned Bash and obsolete bridges. Keep verified package and test exceptions. Qualify versioned toolkit inclusion against a second independent consumer before proposing a separate distribution. Do not publish venvs. | Clean consumer checkouts load a pinned toolkit without forks or global environment changes. Verify deployment and rollback, trust and locking, interpreter compatibility, and distribution rights. |
 

@@ -25,6 +25,9 @@ from catalog import Recipe, Requirement, candidate_index, parse_recipe, parse_sp
 from native_probe import InspectionError, inspect_target
 from staging import stage_recipe
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "repo"))
+from records import read_packages
+
 
 def commit_names(directory):
     with (Path(directory) / ".nvchecker.toml").open("rb") as stream:
@@ -268,45 +271,18 @@ def version_order(left: str, right: str, comparator: Callable = pyalpm.vercmp) -
 def published_versions(database: str) -> dict[str, list[str]]:
     versions = {}
     aliases = {}
-    if not database or not Path(database).exists():
+    if not database:
         return {}
-    try:
-        entries = subprocess.check_output(
-            ["bsdtar", "-tf", database], stderr=subprocess.DEVNULL
-        ).splitlines()
-        desc = [name for name in entries if name.endswith(b"/desc")]
-        if not desc:
-            return {}
-        data = subprocess.check_output(
-            ["bsdtar", "-xOf", database, *desc], stderr=subprocess.DEVNULL
-        )
-    except subprocess.CalledProcessError as exc:
-        raise ValueError(f"unable to inspect repository database: {database}") from exc
-    records = os.fsdecode(data).split("%NAME%\n")[1:]
-    try:
-        if len(records) != len(desc):
-            raise ValueError
-        for record in records:
-            lines = record.splitlines()
-            name = lines[0]
-            version = lines[lines.index("%VERSION%") + 1]
-            if not re.fullmatch(
-                r"[a-zA-Z0-9_@+][a-zA-Z0-9._@+-]*", name
-            ) or not re.fullmatch(r"[^\s/]+", version):
-                raise ValueError
-            if name not in versions or version_order(version, versions[name]) == 1:
-                versions[name] = version
-            if "%PROVIDES%" in lines:
-                for line in lines[lines.index("%PROVIDES%") + 1 :]:
-                    if not line or line.startswith("%"):
-                        break
-                    req = parse_spec(line)
-                    if req.version:
-                        aliases.setdefault(req.name, []).append(req.version)
-    except (IndexError, ValueError) as exc:
-        raise ValueError(
-            f"incomplete repository package metadata in: {database}"
-        ) from exc
+    for package in read_packages(Path(database)):
+        if (
+            package.name not in versions
+            or version_order(package.version, versions[package.name]) == 1
+        ):
+            versions[package.name] = package.version
+        for raw in package.provides:
+            req = parse_spec(raw)
+            if req.version:
+                aliases.setdefault(req.name, []).append(req.version)
     for name, version in versions.items():
         aliases.setdefault(name, []).insert(0, version)
     return aliases

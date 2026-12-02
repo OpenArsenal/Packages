@@ -24,6 +24,13 @@ importer under `.mise/lib/aur/`, their entrypoints and their Python tests.
 The relocated public trust helper retains its Phase 3 notice. The two
 package-local codec forwarding scripts carry the toolkit license. Package
 recipes, patches and application runtime files retain their own terms.
+Phase 7 extends the toolkit scope to the repository record reader, creation,
+host refresh, publication, reconciliation, pruning and capture modules in
+`.mise/lib/repo/`, their Python entrypoints and their Python tests. The
+Phase 7 native-command fixture carries its own toolkit SPDX notice. Copies
+of earlier source under `tests/fixtures/phase7-repo/` retain their original
+licensing and notices. The snapshot's Python formatter retains its Phase 5B
+attribution.
 The full license text is in [LICENSES/GPL-3.0-or-later.txt](../LICENSES/GPL-3.0-or-later.txt).
 
 This is not a repository-wide license. It does not change the license of

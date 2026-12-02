@@ -1,0 +1,4 @@
+Copied from 6a1ccc7282a03169f16b2e94f467dd9ec7a725ef before implementation.
+The repo task files, repo libraries and sourced package/task helpers are
+byte-for-byte Git blobs. observations.json records the separate streams,
+status, calls and resulting resources from test_repo_contract.py.

@@ -1,80 +1,15 @@
-#!/usr/bin/env bash
-#MISE lock="{{ vars.packaging_state_lock }}"
-#MISE description="Remove database entries for packages no longer defined in packages/"
-#USAGE flag "-d --dry-run" help="Print stale database package names without changing the database"
-#USAGE flag "--refresh-sync" help="Refresh the host pacman sync database after changes"
+#!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 7 contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+# MISE lock="{{ vars.packaging_state_lock }}"
+# MISE description="Remove database entries for packages no longer defined in packages/"
+# USAGE flag "-d --dry-run" help="Print stale database package names without changing the database"
+# USAGE flag "--refresh-sync" help="Refresh the host pacman sync database after changes"
 
-source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
-source "$task_lib_dir/repo.sh"
-source "$task_lib_dir/pkg.sh"
+import sys
+from pathlib import Path
 
-task::bootstrap
-task::require_env PACKAGES_DIR REPO_DB REPO_NAME
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+from packaging_env import package_worker
 
-if [[ ! -e "$REPO_DB" ]]; then
-  echo "Repository database does not exist yet: $REPO_DB"
-  exit 0
-fi
-
-[[ -d "$PACKAGES_DIR" && -r "$PACKAGES_DIR" ]] || {
-  echo "error: package source directory missing or unreadable: $PACKAGES_DIR" >&2
-  exit 1
-}
-
-declare -A desired=()
-found_recipe=false
-shopt -s nullglob
-
-for pkg_dir in "$PACKAGES_DIR"/*; do
-  [[ -f "$pkg_dir/PKGBUILD" ]] || continue
-  found_recipe=true
-  if ! outputs="$(pkg::metadata_outputs "$pkg_dir")" || [[ -z "$outputs" ]]; then
-    echo "error: missing or unreadable package outputs: $pkg_dir" >&2
-    exit 1
-  fi
-
-  while IFS= read -r output; do
-    [[ -n "$output" ]] && desired["$output"]=1
-  done <<<"$outputs"
-done
-
-shopt -u nullglob
-
-[[ "$found_recipe" == true ]] || {
-  echo "error: no PKGBUILD recipes found in: $PACKAGES_DIR" >&2
-  exit 1
-}
-
-db_names="$(repo::db_packages "$REPO_DB" | sort -u)" || {
-  echo "error: unable to read repository database: $REPO_DB" >&2
-  exit 1
-}
-
-declare -a stale=()
-while IFS= read -r pkg_name; do
-  [[ -n "$pkg_name" ]] || continue
-  [[ -n "${desired[$pkg_name]+x}" ]] || stale+=("$pkg_name")
-done <<<"$db_names"
-
-if [[ "${#stale[@]}" -eq 0 ]]; then
-  echo "Repository database already matches packages/."
-  exit 0
-fi
-
-if [[ "${usage_dry_run:-false}" == "true" ]]; then
-  printf '%s\n' "${stale[@]}"
-  exit 0
-fi
-
-echo "Removing stale repository entries:"
-printf '  %s\n' "${stale[@]}"
-# Older pacman versions interpret unknown options as the database path.
-remove_help="$(repo-remove --help 2>&1 || true)"
-remove_args=()
-[[ "$remove_help" == *"--wait-for-lock"* ]] && remove_args+=(--wait-for-lock)
-repo-remove "${remove_args[@]}" "$REPO_DB" "${stale[@]}"
-repo::index_reset
-
-if [[ "${usage_refresh_sync:-false}" == "true" ]]; then
-  repo::refresh_sync_db "$REPO_NAME"
-fi
+raise SystemExit(package_worker("repo/reconcile.py"))

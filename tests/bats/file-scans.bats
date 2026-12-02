@@ -81,7 +81,7 @@ exec /usr/bin/find "$@"
 MOCK
   chmod +x "$tmp/bin/"*
 
-  if SCAN_MODE=partial bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1; then
+  if SCAN_MODE=partial bash "$root/tests/fixtures/phase7-repo/.mise/tasks/repo/prune" >"$tmp/log" 2>&1; then
     fail 'repository pruning accepted a partial archive scan'
   fi
   [[ -f "$orphan" && -f "$orphan.sig" ]] ||
@@ -89,14 +89,14 @@ MOCK
   grep -Fq 'unable to enumerate repository archives' "$tmp/log" ||
     fail 'failed archive scan did not explain the error'
 
-  SCAN_MODE=ok bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 ||
+  SCAN_MODE=ok bash "$root/tests/fixtures/phase7-repo/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 ||
     fail "valid repository prune failed: $(cat "$tmp/log")"
   [[ ! -e "$orphan" && ! -e "$orphan.sig" ]] ||
     fail 'valid repository prune left unindexed archive or signature'
 
   touch "$orphan" "$orphan.sig"
   ln -s "$REPO_DIR" "$tmp/repo-link"
-  REPO_DIR="$tmp/repo-link" SCAN_MODE=ok bash "$root/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 ||
+  REPO_DIR="$tmp/repo-link" SCAN_MODE=ok bash "$root/tests/fixtures/phase7-repo/.mise/tasks/repo/prune" >"$tmp/log" 2>&1 ||
     fail "prune through the configured repository symlink failed: $(cat "$tmp/log")"
   [[ ! -e "$orphan" && ! -e "$orphan.sig" ]] ||
     fail 'prune skipped archive inspection through a configured repository symlink'

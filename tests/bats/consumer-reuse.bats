@@ -6,6 +6,15 @@ setup() {
   bats_repo_setup
   toolkit="$BATS_TEST_TMPDIR/fixture-toolkit"
   bats_task_toolkit "$toolkit"
+  # The fake planner interpreter in this Ubuntu fixture cannot load pyalpm.
+  # Replay its Bash publication contract here. test_repo_lock.py exercises
+  # the leased workers and nested mise calls against independent consumers.
+  local reference="$root/tests/fixtures/phase7-repo/.mise"
+  cp "$reference/tasks/repo/"{update,clean,prune} "$toolkit/.mise/tasks/repo/"
+  cp "$reference/lib/pkg/"{metadata,build}.sh "$toolkit/.mise/lib/pkg/"
+  cp "$reference/lib/repo/"*.sh "$toolkit/.mise/lib/repo/"
+  cp "$reference/lib/"{pkg,repo}.sh "$toolkit/.mise/lib/"
+  printf '\nsource "$task_lib_dir/repo.sh"\n' >>"$toolkit/.mise/lib/pkg.sh"
   export MISE_TRUSTED_CONFIG_PATHS="$BATS_TEST_TMPDIR"
   export MISE_CONFIG_DIR="$BATS_TEST_TMPDIR/mise-config"
   export MISE_CACHE_DIR="$BATS_TEST_TMPDIR/mise-cache"

@@ -1,26 +1,19 @@
-#!/usr/bin/env bash
-#MISE lock="{{ vars.packaging_state_lock }}"
-#MISE description="Update the repository database"
-#USAGE flag "--new" help="Only add packages not already present"
-#USAGE flag "--prevent-downgrade" help="Skip if a newer version already exists"
-#USAGE flag "--include-sigs" help="Include package signatures"
-#USAGE flag "--refresh-sync" help="Refresh the host pacman sync database"
-#USAGE flag "-d --dry-run" help="Print selected package archives without changing the database"
-#USAGE arg "[package]" help="Package name, archive path, or glob"
+#!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 7 contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+# MISE lock="{{ vars.packaging_state_lock }}"
+# MISE description="Update the repository database"
+# USAGE flag "--new" help="Only add packages not already present"
+# USAGE flag "--prevent-downgrade" help="Skip if a newer version already exists"
+# USAGE flag "--include-sigs" help="Include package signatures"
+# USAGE flag "--refresh-sync" help="Refresh the host pacman sync database"
+# USAGE flag "-d --dry-run" help="Print selected package archives without changing the database"
+# USAGE arg "[package]" help="Package name, archive path, or glob"
 
-source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
-source "$task_lib_dir/repo.sh"
+import sys
+from pathlib import Path
 
-task::bootstrap
-task::require_env REPO_DIR REPO_DB
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+from packaging_env import package_worker
 
-if [[ "${usage_dry_run:-false}" != "true" ]]; then
-  repo::create_dir "$REPO_DIR"
-fi
-
-repo::update_db   "$REPO_DIR"   "$REPO_DB"   "${usage_package:-}"   "${usage_new:-false}"   "${usage_prevent_downgrade:-false}"   "${usage_include_sigs:-false}"   "${usage_dry_run:-false}"
-
-if [[ "${usage_refresh_sync:-false}" == "true" && "${usage_dry_run:-false}" != "true" ]]; then
-  task::require_env REPO_NAME
-  repo::refresh_sync_db "$REPO_NAME"
-fi
+raise SystemExit(package_worker("repo/publication.py"))
