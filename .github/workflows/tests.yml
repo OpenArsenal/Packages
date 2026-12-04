@@ -31,7 +31,8 @@ jobs:
           for name in sys.argv[1:]:
               ast.parse(Path(name).read_bytes(), filename=name, feature_version=(3, 11))
           ' .mise/lib/packaging_env.py .mise/tasks/doctor .mise/tasks/py/* \
-            .mise/tasks/check-installed .mise/tasks/pkg/{clean,select-installed} .mise/tasks/repo/{config,create,refresh-sync,clean,update,prune} \
+            .mise/tasks/chroot/* .mise/lib/chroot.py .mise/lib/pkg/{build_task,request_file}.py \
+            .mise/tasks/check-installed .mise/tasks/pkg/{build,build-selected,plan,clean,select-installed} .mise/tasks/repo/{config,create,refresh-sync,clean,update,prune} \
             .mise/lib/pkg/{clean,installed_selection,codec,staging}.py .mise/lib/repo/{config,host}.py \
             .mise/tasks/aur/import .mise/lib/aur/import_recipe.py
       - name: Lint Bash helpers and mise tasks with ShellCheck
