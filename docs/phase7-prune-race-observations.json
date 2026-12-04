@@ -1,0 +1,222 @@
+{
+  "btrfs": {
+    "test_concurrent_capture_keeps_competing_bytes[collision]": {
+      "initial": {
+        "real repo": "/",
+        "real repo/demo-0-1-any.pkg.tar.zst": "demo-0-1-any.pkg.tar.zst",
+        "real repo/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "real repo/demo-1-1-any.pkg.tar.zst": "demo-1-1-any.pkg.tar.zst",
+        "real repo/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst",
+        "repo": "link: <case>/real repo"
+      },
+      "exception": "prune candidate replaced during capture: <case>/repo/demo-0-1-any.pkg.tar.zst",
+      "diagnostic": "",
+      "final": {
+        "real repo": "/",
+        "real repo/.prune-debac7f9c53a46207f6c75d6": "/",
+        "real repo/.prune-debac7f9c53a46207f6c75d6/demo-0-1-any.pkg.tar.zst": "competing",
+        "real repo/.prune-debac7f9c53a46207f6c75d6/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst",
+        "real repo/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "real repo/demo-1-1-any.pkg.tar.zst": "demo-1-1-any.pkg.tar.zst",
+        "real repo/orphan-1-1-any.pkg.tar.zst": "new orphan",
+        "repo": "link: <case>/real repo"
+      },
+      "pytest_status": 1
+    },
+    "test_concurrent_capture_keeps_competing_bytes[disappear]": {
+      "initial": {
+        "real repo": "/",
+        "real repo/demo-0-1-any.pkg.tar.zst": "demo-0-1-any.pkg.tar.zst",
+        "real repo/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "real repo/demo-1-1-any.pkg.tar.zst": "demo-1-1-any.pkg.tar.zst",
+        "real repo/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst",
+        "repo": "link: <case>/real repo"
+      },
+      "exception": "[Errno 2] No such file or directory: 'demo-0-1-any.pkg.tar.zst' -> 'demo-0-1-any.pkg.tar.zst'",
+      "diagnostic": "",
+      "final": {
+        "moved": "demo-0-1-any.pkg.tar.zst",
+        "real repo": "/",
+        "real repo/.prune-707aee4d1944ea0816560bb2": "/",
+        "real repo/.prune-707aee4d1944ea0816560bb2/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst",
+        "real repo/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "real repo/demo-1-1-any.pkg.tar.zst": "demo-1-1-any.pkg.tar.zst",
+        "repo": "link: <case>/real repo"
+      },
+      "pytest_status": 1
+    },
+    "test_concurrent_capture_keeps_competing_bytes[replace]": {
+      "initial": {
+        "real repo": "/",
+        "real repo/demo-0-1-any.pkg.tar.zst": "demo-0-1-any.pkg.tar.zst",
+        "real repo/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "real repo/demo-1-1-any.pkg.tar.zst": "demo-1-1-any.pkg.tar.zst",
+        "real repo/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst",
+        "repo": "link: <case>/real repo"
+      },
+      "exception": "prune candidate replaced during capture: <case>/repo/demo-0-1-any.pkg.tar.zst",
+      "diagnostic": "",
+      "final": {
+        "real repo": "/",
+        "real repo/.prune-472ebf13681e16627e56e32a": "/",
+        "real repo/.prune-472ebf13681e16627e56e32a/demo-0-1-any.pkg.tar.zst": "competing",
+        "real repo/.prune-472ebf13681e16627e56e32a/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst",
+        "real repo/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "real repo/demo-1-1-any.pkg.tar.zst": "demo-1-1-any.pkg.tar.zst",
+        "repo": "link: <case>/real repo"
+      },
+      "pytest_status": 1
+    },
+    "test_concurrent_capture_keeps_competing_bytes[root]": {
+      "initial": {
+        "real repo": "/",
+        "real repo/demo-0-1-any.pkg.tar.zst": "demo-0-1-any.pkg.tar.zst",
+        "real repo/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "real repo/demo-1-1-any.pkg.tar.zst": "demo-1-1-any.pkg.tar.zst",
+        "real repo/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst",
+        "repo": "link: <case>/real repo"
+      },
+      "exception": "root changed",
+      "diagnostic": "",
+      "final": {
+        "outside": "/",
+        "outside/demo-0-1-any.pkg.tar.zst": "outside",
+        "real repo": "/",
+        "real repo/.prune-050eb020c62e89a4a8dd6c42": "/",
+        "real repo/.prune-050eb020c62e89a4a8dd6c42/demo-0-1-any.pkg.tar.zst": "demo-0-1-any.pkg.tar.zst",
+        "real repo/.prune-050eb020c62e89a4a8dd6c42/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "real repo/.prune-050eb020c62e89a4a8dd6c42/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst",
+        "real repo/demo-1-1-any.pkg.tar.zst": "demo-1-1-any.pkg.tar.zst",
+        "repo": "link: <case>/outside"
+      },
+      "pytest_status": 1
+    },
+    "test_replacement_after_first_deletion_retains_remaining_capture": {
+      "initial": {
+        "repo": "/",
+        "repo/demo-0-1-any.pkg.tar.zst": "demo-0-1-any.pkg.tar.zst",
+        "repo/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "repo/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst"
+      },
+      "exception": "repository changed during prune removal: <case>/repo",
+      "diagnostic": "",
+      "final": {
+        "repo": "/",
+        "repo/.prune-16dd1b0604fa2f79711356a5": "/",
+        "repo/.prune-16dd1b0604fa2f79711356a5/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "repo/demo-0-1-any.pkg.tar.zst.sig": "competing"
+      },
+      "pytest_status": 1
+    }
+  },
+  "tmpfs": {
+    "test_concurrent_capture_keeps_competing_bytes[collision]": {
+      "initial": {
+        "real repo": "/",
+        "real repo/demo-0-1-any.pkg.tar.zst": "demo-0-1-any.pkg.tar.zst",
+        "real repo/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "real repo/demo-1-1-any.pkg.tar.zst": "demo-1-1-any.pkg.tar.zst",
+        "real repo/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst",
+        "repo": "link: <case>/real repo"
+      },
+      "exception": "prune candidate replaced during capture: <case>/repo/demo-0-1-any.pkg.tar.zst",
+      "diagnostic": "retained prune recovery entry: <case>/real repo/.prune-5d6d5c5ec86a93cfd370c1a3/demo-0-1-any.pkg.tar.zst (identity uncertain)\nretained prune recovery entry: <case>/real repo/.prune-5d6d5c5ec86a93cfd370c1a3/orphan-1-1-any.pkg.tar.zst ([Errno 17] File exists: 'orphan-1-1-any.pkg.tar.zst' -> 'orphan-1-1-any.pkg.tar.zst')\n",
+      "final": {
+        "real repo": "/",
+        "real repo/.prune-5d6d5c5ec86a93cfd370c1a3": "/",
+        "real repo/.prune-5d6d5c5ec86a93cfd370c1a3/demo-0-1-any.pkg.tar.zst": "competing",
+        "real repo/.prune-5d6d5c5ec86a93cfd370c1a3/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst",
+        "real repo/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "real repo/demo-1-1-any.pkg.tar.zst": "demo-1-1-any.pkg.tar.zst",
+        "real repo/orphan-1-1-any.pkg.tar.zst": "new orphan",
+        "repo": "link: <case>/real repo"
+      },
+      "pytest_status": 0
+    },
+    "test_concurrent_capture_keeps_competing_bytes[disappear]": {
+      "initial": {
+        "real repo": "/",
+        "real repo/demo-0-1-any.pkg.tar.zst": "demo-0-1-any.pkg.tar.zst",
+        "real repo/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "real repo/demo-1-1-any.pkg.tar.zst": "demo-1-1-any.pkg.tar.zst",
+        "real repo/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst",
+        "repo": "link: <case>/real repo"
+      },
+      "exception": "[Errno 2] No such file or directory: 'demo-0-1-any.pkg.tar.zst' -> 'demo-0-1-any.pkg.tar.zst'",
+      "diagnostic": "",
+      "final": {
+        "moved": "demo-0-1-any.pkg.tar.zst",
+        "real repo": "/",
+        "real repo/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "real repo/demo-1-1-any.pkg.tar.zst": "demo-1-1-any.pkg.tar.zst",
+        "real repo/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst",
+        "repo": "link: <case>/real repo"
+      },
+      "pytest_status": 0
+    },
+    "test_concurrent_capture_keeps_competing_bytes[replace]": {
+      "initial": {
+        "real repo": "/",
+        "real repo/demo-0-1-any.pkg.tar.zst": "demo-0-1-any.pkg.tar.zst",
+        "real repo/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "real repo/demo-1-1-any.pkg.tar.zst": "demo-1-1-any.pkg.tar.zst",
+        "real repo/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst",
+        "repo": "link: <case>/real repo"
+      },
+      "exception": "prune candidate replaced during capture: <case>/repo/demo-0-1-any.pkg.tar.zst",
+      "diagnostic": "retained prune recovery entry: <case>/real repo/.prune-cac73f00a7c0162ed54190d2/demo-0-1-any.pkg.tar.zst (identity uncertain)\n",
+      "final": {
+        "real repo": "/",
+        "real repo/.prune-cac73f00a7c0162ed54190d2": "/",
+        "real repo/.prune-cac73f00a7c0162ed54190d2/demo-0-1-any.pkg.tar.zst": "competing",
+        "real repo/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "real repo/demo-1-1-any.pkg.tar.zst": "demo-1-1-any.pkg.tar.zst",
+        "real repo/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst",
+        "repo": "link: <case>/real repo"
+      },
+      "pytest_status": 0
+    },
+    "test_concurrent_capture_keeps_competing_bytes[root]": {
+      "initial": {
+        "real repo": "/",
+        "real repo/demo-0-1-any.pkg.tar.zst": "demo-0-1-any.pkg.tar.zst",
+        "real repo/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "real repo/demo-1-1-any.pkg.tar.zst": "demo-1-1-any.pkg.tar.zst",
+        "real repo/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst",
+        "repo": "link: <case>/real repo"
+      },
+      "exception": "root changed",
+      "diagnostic": "retained prune recovery entry: <case>/real repo/.prune-e009e833d9d6a543240fca60/demo-0-1-any.pkg.tar.zst.sig (identity uncertain)\nretained prune recovery entry: <case>/real repo/.prune-e009e833d9d6a543240fca60/demo-0-1-any.pkg.tar.zst (identity uncertain)\nretained prune recovery entry: <case>/real repo/.prune-e009e833d9d6a543240fca60/orphan-1-1-any.pkg.tar.zst (identity uncertain)\n",
+      "final": {
+        "outside": "/",
+        "outside/demo-0-1-any.pkg.tar.zst": "outside",
+        "real repo": "/",
+        "real repo/.prune-e009e833d9d6a543240fca60": "/",
+        "real repo/.prune-e009e833d9d6a543240fca60/demo-0-1-any.pkg.tar.zst": "demo-0-1-any.pkg.tar.zst",
+        "real repo/.prune-e009e833d9d6a543240fca60/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "real repo/.prune-e009e833d9d6a543240fca60/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst",
+        "real repo/demo-1-1-any.pkg.tar.zst": "demo-1-1-any.pkg.tar.zst",
+        "repo": "link: <case>/outside"
+      },
+      "pytest_status": 0
+    },
+    "test_replacement_after_first_deletion_retains_remaining_capture": {
+      "initial": {
+        "repo": "/",
+        "repo/demo-0-1-any.pkg.tar.zst": "demo-0-1-any.pkg.tar.zst",
+        "repo/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "repo/orphan-1-1-any.pkg.tar.zst": "orphan-1-1-any.pkg.tar.zst"
+      },
+      "exception": "repository changed during prune removal: <case>/repo",
+      "diagnostic": "retained prune recovery entry: <case>/repo/.prune-707c47c9185b36833b0cb754/demo-0-1-any.pkg.tar.zst.sig ([Errno 17] File exists: 'demo-0-1-any.pkg.tar.zst.sig' -> 'demo-0-1-any.pkg.tar.zst.sig')\n",
+      "final": {
+        "repo": "/",
+        "repo/.prune-707c47c9185b36833b0cb754": "/",
+        "repo/.prune-707c47c9185b36833b0cb754/demo-0-1-any.pkg.tar.zst.sig": "demo-0-1-any.pkg.tar.zst.sig",
+        "repo/demo-0-1-any.pkg.tar.zst": "demo-0-1-any.pkg.tar.zst",
+        "repo/demo-0-1-any.pkg.tar.zst.sig": "competing"
+      },
+      "pytest_status": 0
+    }
+  }
+}
