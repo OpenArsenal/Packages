@@ -12,10 +12,10 @@ import pytest
 from planner_reference import CASES, ROOT, bash_result, inputs
 from test_native import snapshot
 
-SCRIPT = ROOT / ".mise/scripts/planner_cli.py"
+SCRIPT = ROOT / ".mise/lib/pkg/planner_cli.py"
 sys.path.insert(0, str(SCRIPT.parent))
 
-from planner_cli import native_availability, produce
+from planner_cli import native_availability
 from planner_core import Diagnostic, Failure
 
 
@@ -187,7 +187,14 @@ def test_preview_uses_trusted_toolkit_and_skips_unneeded_host(tmp_path):
         "PACKAGES_DIR": str(recipes),
         "REPO_DB": str(work / "repo.db"),
     }
-    flags = [sys.executable, "-IB", SCRIPT, "preview", "true", *case["selected"]]
+    flags = [
+        sys.executable,
+        "-IB",
+        SCRIPT.with_name("build.py"),
+        "plan",
+        "true",
+        *case["selected"],
+    ]
     result = subprocess.run(
         flags, env=env, cwd=invocation, capture_output=True, check=False
     )
@@ -196,15 +203,6 @@ def test_preview_uses_trusted_toolkit_and_skips_unneeded_host(tmp_path):
         os.fsencode(case["stdout"].replace("{root}", str(recipes))),
         b"",
     )
-
-
-def test_producer_framing_preserves_path_bytes():
-    paths = ("/path with space", "/tab\t/newline\n/undecodable-\udcff")
-    assert (
-        produce(paths, "paths")
-        == b"/path with space\0/tab\t/newline\n/undecodable-\xff\0\0"
-    )
-    assert produce((), "paths") == b"\0"
 
 
 def build_invocation(tmp_path):
@@ -248,14 +246,14 @@ def test_production_build_refuses_unready_toolkit(tmp_path, missing):
     ):
         destination = toolkit / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / relative, destination)
+        shutil.copy2(ROOT / relative, destination)
     if not missing:
         venv = toolkit / ".venv"
         (venv / "bin").mkdir(parents=True)
         (venv / "bin/python").symlink_to("/usr/bin/python")
         (venv / ".toolkit-ready").write_text('{"project_sha256": "stale fixture"}\n')
     result = subprocess.run(
-        ["bash", toolkit / ".mise/tasks/pkg/build"],
+        [toolkit / ".mise/tasks/pkg/build"],
         cwd=tmp_path,
         env=env,
         capture_output=True,
@@ -271,11 +269,11 @@ def test_production_build_refuses_unready_toolkit(tmp_path, missing):
 
 def test_production_build_hands_off_a_valid_native_plan(tmp_path):
     env, package, calls = build_invocation(tmp_path)
-    # Exercise the real NUL producer and Bash reader. The setup guard exits
+    # Exercise the complete typed plan and its executor. The setup guard exits
     # before even repo:create can touch the fixture's resources.
     env["usage_package"] = str(package)
     result = subprocess.run(
-        ["bash", ROOT / ".mise/tasks/pkg/build"],
+        [ROOT / ".mise/tasks/pkg/build"],
         cwd=tmp_path,
         env=env,
         capture_output=True,
@@ -300,7 +298,7 @@ def test_production_build_cannot_provision_after_unsupported_trust(tmp_path):
     wrapper.chmod(0o700)
     env["FIXTURE_CONF"] = str(conf)
     result = subprocess.run(
-        ["bash", ROOT / ".mise/tasks/pkg/build"],
+        [ROOT / ".mise/tasks/pkg/build"],
         cwd=tmp_path,
         env=env,
         capture_output=True,
@@ -334,7 +332,14 @@ def test_cli_against_bash_reference(case, tmp_path):
         "PLANNER_FIXTURE_CONFIG": str(conf),
     }
     force = str(case.get("force", False)).lower()
-    flags = [sys.executable, "-IB", SCRIPT, "preview", force, *case["selected"]]
+    flags = [
+        sys.executable,
+        "-IB",
+        SCRIPT.with_name("build.py"),
+        "plan",
+        force,
+        *case["selected"],
+    ]
     current = subprocess.run(
         flags, env=env, cwd=tmp_path, capture_output=True, text=True, check=False
     )

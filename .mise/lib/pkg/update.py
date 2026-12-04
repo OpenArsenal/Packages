@@ -23,6 +23,7 @@ import pyalpm
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from catalog import Recipe, Requirement, candidate_index, parse_recipe, parse_spec
 from native_probe import InspectionError, inspect_target
+from request_file import read_requested
 from staging import stage_recipe
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "repo"))
@@ -175,28 +176,7 @@ def selected(root: str, selection: str, explicit: str) -> list[Path]:
         if not names:
             raise ValueError("no package names supplied")
     else:
-        file = Path(selection)
-        if os.path.isfile(selection):
-            try:
-                lines = file.read_bytes().split(b"\n")
-            except OSError:
-                raise ValueError(
-                    f"unable to read package selection: {selection}"
-                ) from None
-            names = [
-                os.fsdecode(name)
-                for line in lines
-                if (name := line.split(b"#", 1)[0].strip())
-            ]
-        elif (
-            not os.path.lexists(selection)
-            and file.parent.is_dir()
-            and os.access(file.parent, os.X_OK)
-            and not selection.endswith("/")
-        ):
-            names = []
-        else:
-            raise ValueError(f"invalid package selection file: {selection}")
+        names = read_requested(selection)
     dirs = []
     if names:
         physical = Path(root).resolve(strict=True)

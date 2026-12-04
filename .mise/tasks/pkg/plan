@@ -1,27 +1,16 @@
-#!/usr/bin/env bash
-#MISE lock="{{ vars.packaging_state_lock }}"
-#MISE description="Show the local package build order without building"
-#MISE dir="{{cwd}}"
-#USAGE flag "--force" help="Plan explicitly selected packages even if the same version is already published"
-#USAGE arg "[package]" help="Package name or directory; omit to use PACKAGES_FILE"
+#!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 8 contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+# MISE lock="{{ vars.packaging_state_lock }}"
+# MISE description="Show the local package build order without building"
+# MISE dir="{{cwd}}"
+# USAGE flag "--force" help="Plan explicitly selected packages even if the same version is already published"
+# USAGE arg "[package]" help="Package name or directory; omit to use PACKAGES_FILE"
 
-source "$(dirname -- "${BASH_SOURCE[0]}")/../../lib/task.sh"
-source "$task_lib_dir/pkg.sh"
+import sys
+from pathlib import Path
 
-task::bootstrap
-task::require_env PACKAGES_DIR PACKAGES_FILE REPO_DIR
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+from pkg.build_task import main
 
-declare -a requested=()
-
-if [[ -n "${usage_package:-}" ]]; then
-  requested=("${usage_package}")
-else
-  pkg::load_requested "$PACKAGES_FILE" requested
-fi
-
-[[ "${#requested[@]}" -gt 0 ]] || {
-  echo "No packages requested." >&2
-  exit 1
-}
-
-pkg::planner preview "${usage_force:-false}" "${requested[@]}"
+raise SystemExit(main("plan"))

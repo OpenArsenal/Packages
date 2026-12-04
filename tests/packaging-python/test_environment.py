@@ -4,6 +4,7 @@
 import fcntl
 import json
 import os
+import select
 import shutil
 import signal
 import subprocess
@@ -278,32 +279,106 @@ def test_nonregular_readiness_stamp_is_not_read(toolkit):
     assert not (toolkit / "uv-called").exists()
 
 
-def test_active_shell_consumer_blocks_rebuild(toolkit):
-    shutil.copytree(ROOT / ".venv", toolkit / ".venv", symlinks=True)
-    with subprocess.Popen(
-        [
-            "/bin/bash",
-            "-ec",
-            (
-                'source "$1/.mise/lib/python-env.sh"; python::require > /dev/null; '
-                'printf "holding\\n"; read -r release'
-            ),
-            "bash",
-            toolkit,
-        ],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        cwd=toolkit.parent,
-    ) as active:
-        try:
-            assert active.stdout.readline() == b"holding\n", active.stderr.read()
-            result = task(toolkit, "py/sync", usage_rebuild="true")
-            assert result.returncode == 1 and b"environment busy" in result.stderr
-        finally:
-            active.communicate(b"release\n", timeout=10)
-    assert not (toolkit / "uv-called").exists()
-    assert not list(toolkit.glob(".venv-backup.*"))
+@pytest.mark.parametrize("outcome", ["success", "failure", "interrupt"])
+def test_build_lease_blocks_rebuild_until_worker_exits(toolkit, tmp_path, outcome):
+    from test_build_chroot_contract import prepare
+
+    env_dir = toolkit / ".venv"
+    shutil.copytree(ROOT / ".venv", env_dir, symlinks=True)
+    sentinel = env_dir / "untouched"
+    sentinel.write_bytes(b"original")
+    stamp = env_dir / ".toolkit-ready"
+    original = (env_dir.stat().st_ino, stamp.read_bytes(), sentinel.stat().st_ino)
+    dest = tmp_path / "consumer"
+    args, env, cwd = prepare("pkg:build", "explicit", dest, toolkit)
+    native = dest / "bin/makechrootpkg"
+    # Stop inside the first native build, after both nested setup tasks exit.
+    mock = native.with_name("native") / native.name
+    mock.parent.mkdir()
+    native.rename(mock)
+    native.write_text("""#!/usr/bin/python3 -IB
+import os, sys
+from pathlib import Path
+here = Path(__file__).parent
+if Path.cwd().name == "library":
+    (here / "ready").write_text(str(os.getppid()))
+    if (here / "release").open("rb", buffering=0).read(4) == b"fail":
+        sys.exit(47)
+os.execv(here / "native/makechrootpkg", sys.argv)
+""")
+    native.chmod(0o755)
+    ready = native.parent / "ready"
+    gate = native.parent / "release"
+    os.mkfifo(ready)
+    os.mkfifo(gate)
+    fd = os.open(ready, os.O_RDWR | os.O_NONBLOCK)
+    # Opening both ends also bounds cleanup if the worker exits before release.
+    release = os.open(gate, os.O_RDWR)
+    try:
+        with subprocess.Popen(
+            [env["FIXTURE_MISE"], *args[1:]],
+            cwd=cwd,
+            env=env,
+            start_new_session=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        ) as process:
+            try:
+                assert select.select([fd], [], [], 30)[0], (
+                    "native build failed to reach barrier"
+                )
+                worker = int(os.read(fd, 128))
+                if outcome == "success":
+                    # A second mise invocation uses the same consumer lock.
+                    waiting = subprocess.run(
+                        [
+                            env["FIXTURE_MISE"],
+                            "run",
+                            "--lock-timeout",
+                            "1s",
+                            "pkg:plan",
+                        ],
+                        cwd=cwd,
+                        env=env,
+                        capture_output=True,
+                        timeout=15,
+                        check=False,
+                    )
+                    assert (
+                        waiting.returncode != 0 and b"lock" in waiting.stderr.lower()
+                    ), waiting.stderr
+                busy = task(toolkit, "py/sync", usage_rebuild="true")
+                assert busy.returncode == 1 and b"environment busy" in busy.stderr
+                assert original == (
+                    env_dir.stat().st_ino,
+                    stamp.read_bytes(),
+                    sentinel.stat().st_ino,
+                )
+                assert not (toolkit / "uv-called").exists()
+                assert not list(toolkit.glob(".venv-backup.*"))
+                if outcome == "interrupt":
+                    os.kill(worker, signal.SIGTERM)
+                else:
+                    os.write(release, b"fail" if outcome == "failure" else b"go")
+                _, err = process.communicate(timeout=30)
+            finally:
+                if process.poll() is None:
+                    os.killpg(process.pid, signal.SIGKILL)
+                    process.wait()
+    finally:
+        os.close(fd)
+        os.close(release)
+    if outcome == "success":
+        assert process.returncode == 0, err
+        assert '"-Sy", "--noconfirm"' in (dest / "calls").read_text()
+    else:
+        assert process.returncode != 0
+        assert "repo-add" not in (dest / "calls").read_text()
+    assert not list((dest / "resource/tmp").iterdir())
+    rebuilt = task(toolkit, "py/sync", usage_rebuild="true", usage_dev="true")
+    assert rebuilt.returncode == 0, rebuilt.stderr
+    (saved,) = toolkit.glob(".venv-backup.*/.venv/untouched")
+    assert saved.read_bytes() == b"original" and not sentinel.exists()
 
 
 @pytest.mark.parametrize("terminate", [False, True])

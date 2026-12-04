@@ -90,7 +90,7 @@ def snapshot(resource):
     return files
 
 
-def observe(task, case, dest, toolkit):
+def prepare(task, case, dest, toolkit):
     assert os.geteuid() != 0, "run native fixtures as an unprivileged user"
     resource = dest / "resource"
     repo = resource / "repo"
@@ -204,6 +204,12 @@ def observe(task, case, dest, toolkit):
         args.append("--force")
     if task in ("pkg:build", "pkg:plan") and case not in ("cwd", "file", "empty-file"):
         args.append("unknown" if case == "invalid" else str(consumer))
+    return args, env, consumer
+
+
+def observe(task, case, dest, toolkit):
+    args, env, consumer = prepare(task, case, dest, toolkit)
+    resource = Path(env["RESOURCE"])
     before = snapshot(resource)
     command = [env["FIXTURE_MISE"], *args[1:]]
     if case == "enter":
