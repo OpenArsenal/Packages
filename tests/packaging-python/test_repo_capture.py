@@ -17,6 +17,20 @@ OLD = "demo-0-1-any.pkg.tar.zst"
 ORPHAN = "orphan-1-1-any.pkg.tar.zst"
 
 
+def assert_recovery(repo, diagnostics, expected):
+    retained = {path for path in repo.glob(".prune-*/*")}
+    reported = []
+    for line in diagnostics.splitlines():
+        prefix = "retained prune recovery entry: "
+        assert line.startswith(prefix)
+        path = Path(line.removeprefix(prefix).split(" (", 1)[0])
+        assert path in retained
+        assert path.read_bytes() == expected[path.name]
+        reported.append(path)
+    assert sorted(reported) == sorted(retained)
+    assert sorted(path.name for path in retained) == sorted(expected)
+
+
 @pytest.mark.parametrize("race", ["replace", "disappear", "collision", "root"])
 def test_concurrent_capture_keeps_competing_bytes(tmp_path, monkeypatch, capsys, race):
     repo = tmp_path / "real repo"
@@ -75,22 +89,21 @@ def test_concurrent_capture_keeps_competing_bytes(tmp_path, monkeypatch, capsys,
     assert not worker.is_alive()
     assert (repo / KEEP).read_text() == KEEP
     if race != "root":
-        assert (repo / (OLD + ".sig")).exists()
-    messages = capsys.readouterr().err
+        assert (repo / (OLD + ".sig")).read_bytes() == (OLD + ".sig").encode()
+    expected = {}
     if race in ("replace", "collision"):
-        (recovery,) = repo.glob(".prune-*/" + OLD)
-        assert str(recovery) in messages and recovery.read_text() == "competing"
+        expected[OLD] = b"competing"
     if race == "collision":
-        (recovery,) = repo.glob(".prune-*/" + ORPHAN)
-        assert str(recovery) in messages and recovery.read_text() == ORPHAN
-        assert (repo / ORPHAN).read_text() == "new orphan"
+        expected[ORPHAN] = ORPHAN.encode()
+        assert (repo / ORPHAN).read_bytes() == b"new orphan"
     elif race == "root":
-        assert (tmp_path / "outside" / OLD).read_text() == "outside"
-        for name in (OLD, OLD + ".sig", ORPHAN):
-            (recovery,) = repo.glob(".prune-*/" + name)
-            assert recovery.read_text() == name and str(recovery) in messages
+        assert (tmp_path / "outside" / OLD).read_bytes() == b"outside"
+        expected = {name: name.encode() for name in (OLD, OLD + ".sig", ORPHAN)}
     else:
-        assert (repo / ORPHAN).read_text() == ORPHAN
+        assert (repo / ORPHAN).read_bytes() == ORPHAN.encode()
+    if race == "disappear":
+        assert (tmp_path / "moved").read_bytes() == OLD.encode()
+    assert_recovery(repo, capsys.readouterr().err, expected)
 
 
 def test_replacement_after_first_deletion_retains_remaining_capture(
@@ -148,5 +161,6 @@ def test_replacement_after_first_deletion_retains_remaining_capture(
     assert not (repo / ORPHAN).exists()
     assert (repo / OLD).read_text() == OLD
     assert (repo / (OLD + ".sig")).read_text() == "competing"
-    (saved,) = repo.glob(".prune-*/" + OLD + ".sig")
-    assert saved.read_text() == OLD + ".sig" and str(saved) in capsys.readouterr().err
+    assert_recovery(
+        repo, capsys.readouterr().err, {OLD + ".sig": (OLD + ".sig").encode()}
+    )
