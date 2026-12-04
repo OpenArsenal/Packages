@@ -9,6 +9,14 @@ from contextlib import ExitStack
 from pathlib import Path
 
 
+def current_entries(parent):
+    fd = os.open(".", os.O_RDONLY | os.O_DIRECTORY, dir_fd=parent)
+    try:
+        return os.listdir(fd)
+    finally:
+        os.close(fd)
+
+
 def entry(fd, name):
     return os.stat(name, dir_fd=fd, follow_symlinks=False)
 
@@ -66,7 +74,7 @@ def remove_archives(fd, root, plans, inspected, check, *, quiet):
                     if (
                         os.fstat(fd).st_ctime_ns != generation
                         or not os.path.samestat(root.stat(), os.fstat(fd))
-                        or not pinned.keys().isdisjoint(os.listdir(fd))
+                        or not pinned.keys().isdisjoint(current_entries(fd))
                     ):
                         raise ValueError(
                             f"repository changed during prune removal: {root}"
@@ -77,7 +85,7 @@ def remove_archives(fd, root, plans, inspected, check, *, quiet):
                         )
                     os.unlink(name, dir_fd=held)
         finally:
-            for name in os.listdir(held):
+            for name in current_entries(held):
                 try:
                     if (
                         name not in pinned
@@ -98,7 +106,7 @@ def remove_archives(fd, root, plans, inspected, check, *, quiet):
                         f"retained prune recovery entry: {captured_path(name)} ({exc})",
                         file=sys.stderr,
                     )
-            if not os.listdir(held) and os.path.samestat(
+            if not current_entries(held) and os.path.samestat(
                 entry(fd, recovery), os.fstat(held)
             ):
                 os.rmdir(recovery, dir_fd=fd)
