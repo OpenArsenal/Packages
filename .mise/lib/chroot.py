@@ -131,7 +131,7 @@ def destroy(raw):
             if protected.is_relative_to(target) or target.is_relative_to(protected):
                 raise ValueError(f"chroot overlaps published repository data: {path}")
     mounts = subprocess.run(
-        ["findmnt", "--list", "--raw", "--noheadings", "--output", "TARGET"],
+        ["findmnt", "--raw", "--noheadings", "--output", "TARGET"],
         stdout=subprocess.PIPE,
         check=False,
     )

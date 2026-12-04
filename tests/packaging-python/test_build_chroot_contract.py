@@ -257,8 +257,30 @@ def observe(task, case, dest, toolkit):
 @pytest.mark.parametrize("task,case", [(t, c) for t in CASES for c in CASES[t]])
 def test_task_contract(task, case, tmp_path, toolkit):
     actual = observe(task, case, tmp_path, toolkit)
-    expected = json.loads((REF / "observations.json").read_text())
-    assert actual == expected[f"{task}/{case}"]
+    expected = json.loads((REF / "observations.json").read_text())[f"{task}/{case}"]
+    if toolkit == ROOT and task == "chroot:destroy":
+        # The frozen shell task combined two mutually exclusive output formats.
+        for call in expected["calls"]:
+            if call[0] == "findmnt":
+                call.remove("--list")
+    assert actual == expected
+
+
+def test_confirmed_destroy_with_native_findmnt(tmp_path):
+    args, env, cwd = prepare("chroot:destroy", "confirmed", tmp_path, ROOT)
+    findmnt = tmp_path / "bin/findmnt"
+    findmnt.unlink()
+    findmnt.symlink_to("/usr/bin/findmnt")
+    result = subprocess.run(
+        [env["FIXTURE_MISE"], *args[1:]],
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert not Path(env["CHROOT_DIR"]).exists()
 
 
 def metadata(toolkit, dest):
