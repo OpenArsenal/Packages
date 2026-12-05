@@ -37,10 +37,6 @@ CHROOT_PACMAN_CONF = "{{ get_env(name='CHROOT_PACMAN_CONF', default='') }}"
 PACKAGER = "{{ get_env(name='PACKAGER', default='OpenArsenal Contributors <arch-packaging-team(at)openarsenal(dot)com>') }}"
 SOURCE_DATE_EPOCH = "{{ exec(command='git log -1 --format=%ct 2>/dev/null || date -u +%s') | trim }}"
 
-[hooks]
-# Install the Bash-only Bats helper libraries after mise installs executable tools.
-postinstall = "bash .mise/lib/install-bats-libs.sh"
-
 [tasks."test:install-libs"]
 description = "Install pinned Bats helper libraries into the ignored mise vendor directory"
 run = "bash .mise/lib/install-bats-libs.sh"
@@ -56,6 +52,7 @@ run = "mise tasks"
 
 [tasks.test]
 description = "Run shared Bats unit and packaging workflow tests (no package-specific suites)"
+depends = ["test:install-libs"]
 run = "bats tests/bats"
 
 [tasks."test:unit"]

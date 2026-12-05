@@ -48,7 +48,7 @@ def descriptor(data: bytes, directory: bytes) -> dict[bytes, list[bytes]]:
         key, *values = stanza.split(b"\n")
         if (
             not re.fullmatch(rb"%[A-Z0-9_]+%", key)
-            or not values
+            or (not values and key != b"%URL%")
             or key in fields
             or b"\0" in stanza
         ):

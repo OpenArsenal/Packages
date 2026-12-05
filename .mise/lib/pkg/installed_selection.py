@@ -61,7 +61,11 @@ def complete(path: Path, name: bytes, version: bytes) -> bool:
     seen = set()
     for stanza in re.split(b"\n\n+", raw.strip(b"\n")):
         key, *values = stanza.split(b"\n")
-        if not re.fullmatch(rb"%[A-Z0-9_]+%", key) or not values or b"\0" in stanza:
+        if (
+            not re.fullmatch(rb"%[A-Z0-9_]+%", key)
+            or (not values and key != b"%URL%")
+            or b"\0" in stanza
+        ):
             return False
         if key in required:
             if key in seen or len(values) != 1 or not values[0].strip():

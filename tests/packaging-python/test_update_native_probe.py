@@ -13,7 +13,50 @@ from test_repository_trust import configure_keyring, gpg, make_signer, stop, tru
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".mise/lib/pkg"))
-from native_probe import InspectionError, inspect_target
+from native_probe import InspectionError, check_archive, inspect_target, local_database
+
+
+@pytest.mark.parametrize(
+    ("metadata", "valid"),
+    [
+        (b"%NAME%\ndemo\n\n%URL%\n\n%VERSION%\n1-1\n", True),
+        (b"%NAME%\ndemo\n\n%VERSION%\n1-1\n\n%URL%\n", True),
+        (b"%NAME%\n\n%VERSION%\n1-1\n\n%URL%\n", False),
+        (b"%NAME%\ndemo\n\n%VERSION%\n\n%URL%\n", False),
+        (b"%NAME%\ndemo\n\n%VERSION%\n1-1\n\n%URL%\n\n%URL%\n", False),
+    ],
+)
+def test_empty_local_url(tmp_path, metadata, valid):
+    directory = tmp_path / "local" / "demo-1-1"
+    directory.mkdir(parents=True)
+    (directory.parent / "ALPM_DB_VERSION").write_bytes(b"9\n")
+    (directory / "desc").write_bytes(metadata)
+    (directory / "files").touch()
+    if valid:
+        local_database(tmp_path)
+    else:
+        with pytest.raises(InspectionError):
+            local_database(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("extra", "valid"),
+    [
+        (b"%FILENAME%\nntfsplus-udev.pkg.tar.zst\n", True),
+        (b"%FILENAME%\n", False),
+        (b"%FILENAME%\n../outside\n", False),
+        (b"%FILENAME%\nntfsplus-udev.pkg.tar.zst\n\n%URL%\n", False),
+    ],
+)
+def test_empty_sync_url(tmp_path, extra, valid):
+    db = tmp_path / "openarsenal.db"
+    metadata = b"%NAME%\nntfsplus-udev\n\n%VERSION%\n1:1.0.0-1\n\n%URL%\n\n" + extra
+    archive(db, **{"ntfsplus-udev-1:1.0.0-1": metadata})
+    if valid:
+        check_archive(db)
+    else:
+        with pytest.raises(InspectionError):
+            check_archive(db)
 
 
 def contents(root):
