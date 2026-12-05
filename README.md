@@ -48,6 +48,10 @@ Retry after the build finishes, fails or is interrupted.
 Operational tasks never install or repair the environment.
 See the [setup and recovery instructions](docs/packaging-toolkit-roadmap.md#phase-5a-handoff--python-entrypoints-and-setup).
 
+If you maintain a separate Arch package repository, use the
+[consumer template and operator guide](docs/toolkit-consumer.md) to pin and
+upgrade the shared tasks with mise.
+
 ## Build a package
 
 For example, to inspect and build the existing `arch-mcp` recipe:
