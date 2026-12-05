@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install pinned test tools and Bats libraries with mise
+      - name: Install pinned test tools with mise
         uses: jdx/mise-action@v5
       - name: Check Bash helper and task syntax
         run: |
@@ -37,7 +37,7 @@ jobs:
             .mise/tasks/aur/import .mise/lib/aur/import_recipe.py
       - name: Lint Bash helpers and mise tasks with ShellCheck
         run: mise run lint:shell
-      - name: Root shared tests (unit + integration)
+      - name: Install Bats libraries and run shared tests
         run: mise run test
 
   package-tests:
@@ -45,7 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install pinned test tools and Bats libraries with mise
+      - name: Install pinned test tools with mise
         uses: jdx/mise-action@v5
       - name: Run package-root test entrypoint (contracts + regressions)
         working-directory: packages
