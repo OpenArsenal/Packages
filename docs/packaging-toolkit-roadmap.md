@@ -1212,6 +1212,14 @@ The five baseline prune race failures on Btrfs have a reproduced cause and a
 focused fix tested in a disposable copy. Deployment qualification of the
 repair remains open. [Phase 7 recovery investigation](phase7-prune-recovery.md)
 
+## Phase 9 review checkpoint
+
+The audit and pinned second-consumer reference are ready for review. No
+production cutover is included. See the [caller inventory, replay and rollback
+plan](phase9-consumer-compatibility.md) for the local-only pin, the Bats setup
+coupling, and the empty-URL installed-selection finding. A separate toolkit
+repository remains a review decision.
+
 ## Architectural decisions
 
 - **Functional Core, Imperative Shell.** Keep package facts, policy inputs, decisions, and errors explicit. Use typed functions with deterministic outputs and immutable values where practical. The imperative shell owns the CLI, filesystem, subprocesses, network, package database reads, logging, and exit status. Pass snapshots into the core. Inject an explicit version comparator when the core needs one so tests can supply their own; the Arch adapter uses `pyalpm.vercmp`. Avoid global mutable state, inheritance, and unnecessary objects or frameworks.
