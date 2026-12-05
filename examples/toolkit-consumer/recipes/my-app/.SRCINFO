@@ -1,0 +1,8 @@
+pkgbase = my-app
+	pkgdesc = Disposable consumer package
+	pkgver = 1
+	pkgrel = 1
+	arch = any
+	license = 0BSD
+
+pkgname = my-app

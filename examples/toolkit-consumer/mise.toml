@@ -1,0 +1,45 @@
+min_version = "2026.11.14"
+
+[tools]
+"aqua:astral-sh/uv" = "0.13.10"
+
+[settings.task]
+run_auto_install = false
+
+[vars]
+packaging_state_lock = "my-arch-repo-packaging-state"
+toolkit_url = "https://github.com/OpenArsenal/Packages.git"
+toolkit_sha = "d154f5733725fd5966356af71a02fe8f21ddcb72"
+toolkit_base = "{{ config_root }}/.toolkit/"
+# A nested mise call inherits its parent's actual file, not a second pin.
+toolkit_run_sha = '''
+{%- set parent = get_env(name='MISE_TASK_FILE', default='') -%}
+{%- set relative = parent | trim_start(pat=vars.toolkit_base) -%}
+{%- if relative != parent -%}{{ relative | split(pat='/') | first }}
+{%- else -%}{{ vars.toolkit_sha }}{%- endif -%}
+'''
+
+[task_config]
+includes = ["{{ vars.toolkit_base }}{{ vars.toolkit_run_sha }}/.mise/tasks"]
+excludes = ["{{ vars.toolkit_base }}{{ vars.toolkit_run_sha }}/.mise/tasks/check-installed"]
+
+[tasks."toolkit:sync"]
+description = "Install or verify the pinned OpenArsenal toolkit checkout"
+run = "/usr/bin/python3 -IB .mise/toolkit.py"
+
+[tasks."toolkit:update"]
+description = "Prepare a toolkit commit or tag and update the consumer pin"
+usage = 'arg "<revision>" help="Full commit SHA or tag from the toolkit Git remote"'
+run = "/usr/bin/python3 -IB .mise/toolkit.py"
+
+[env]
+PKGBUILDS_ROOT = "{{ config_root }}"
+PACKAGES_DIR = "{{ config_root }}/recipes"
+PACKAGES_FILE = "{{ config_root }}/requested.txt"
+REPO_NAME = "satellite"
+REPO_BASE = "{{ config_root }}/resources"
+REPO_DIR = "{{ env.REPO_BASE }}/archives"
+REPO_DB = "{{ env.REPO_DIR }}/{{ env.REPO_NAME }}.db.tar.gz"
+REPO_SIG_LEVEL = "Required TrustedOnly"
+CHROOT_BASE = "{{ env.REPO_BASE }}/chroots"
+CHROOT_DIR = "{{ env.CHROOT_BASE }}/build-root"
