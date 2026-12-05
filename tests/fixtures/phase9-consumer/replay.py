@@ -122,14 +122,14 @@ def snapshot(*paths):
     }
 
 
-def main(root):
+def main(root, pin):
     assert os.geteuid() != 0, "run as a non-root user"
     toolkit = root / "toolkit"
     assert (
         subprocess.check_output(
             ["/usr/bin/git", "-C", toolkit, "rev-parse", "HEAD"], text=True
         ).strip()
-        == PIN
+        == pin
     )
     assert (toolkit / ".venv/.toolkit-ready").is_file(), (
         "run py:sync in the fixture clone"
@@ -296,17 +296,19 @@ def main(root):
     assert {entry[0] for entry in logs} == {"pacman", "paccache"}
     assert next(row for row in logs if row[0] == "paccache")[1] == str(primary)
 
-    # Freeze the distinct installed selection failure and native exact-dependency outcomes.
+    # Replay the same descriptor against the frozen reference or the approved fix.
     local = resource / "host/local/published-app-1-1/desc"
     local.write_bytes(desc("published-app", url="", local=True))
-    assert (
-        "incomplete installed package descriptor"
-        in run(
-            primary,
-            "pkg:select-installed",
-            status=1,
-        ).stderr
-    )
+    if pin == PIN:
+        assert (
+            "incomplete installed package descriptor"
+            in run(primary, "pkg:select-installed", status=1).stderr
+        )
+    else:
+        assert (
+            run(primary, "pkg:select-installed").stdout
+            == f"Wrote 1 package(s) to {saved}\n"
+        )
     assert saved.read_bytes() == b"installed source\n"
     before = snapshot(primary / "recipe sources", resource / "host")
     assert (
@@ -397,4 +399,4 @@ def main(root):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).resolve())
+    main(Path(sys.argv[1]).resolve(), sys.argv[2] if len(sys.argv) > 2 else PIN)

@@ -477,6 +477,7 @@ def sync_fixture(dbpath, name, packager):
         "duplicate",
         "truncated",
         "no-packager",
+        "empty-packager",
         "unknown-field",
     ],
 )
@@ -509,6 +510,8 @@ def test_native_descriptor_failure_preserves_selection(
             descriptor.write_text(text + "%ARCH%\n")
         case "no-packager":
             descriptor.write_text(text.split("%PACKAGER%")[0])
+        case "empty-packager":
+            descriptor.write_text(text.replace("Fixture Packager", ""))
         case "unknown-field":
             descriptor.write_text(text + "%BOGUS%\ninvalid\n\n")
 
@@ -546,6 +549,26 @@ def test_native_descriptor_failure_preserves_selection(
         assert b"installed package" in corrected[2] and b"demo" in corrected[2]
         assert saved.read_bytes() == b"# prior\n"
         assert saved.stat().st_mode & 0o777 == 0o640
+    assert list(consumer.glob("saved selection.*")) == []
+
+
+def test_native_empty_optional_url_is_selectable(consumer, native_selection):
+    _, dbpath = native_selection
+    descriptor = local_descriptor(dbpath, "demo", "1-1")
+    descriptor.write_bytes(descriptor.read_bytes() + b"%ARCH%\nany\n\n%URL%\n\n")
+    sync_fixture(dbpath, "earlier", "Other Repository")
+    sync_fixture(dbpath, "fixture", "Fixture Packager")
+    saved = consumer / "saved selection"
+    saved.write_bytes(b"# prior\n")
+    saved.chmod(0o640)
+
+    preview, _ = run("pkg/select-installed", consumer, ROOT, usage_dry_run="true")
+    assert preview == (0, b"demo\n", b"")
+    assert saved.read_bytes() == b"# prior\n" and saved.stat().st_mode & 0o777 == 0o640
+
+    applied, _ = run("pkg/select-installed", consumer, ROOT, usage_dry_run="false")
+    assert applied == (0, f"Wrote 1 package(s) to {saved}\n".encode(), b"")
+    assert saved.read_bytes() == b"demo\n" and saved.stat().st_mode & 0o777 == 0o600
     assert list(consumer.glob("saved selection.*")) == []
 
 
