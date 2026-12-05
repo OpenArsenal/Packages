@@ -1,0 +1,66 @@
+#!/usr/bin/python3 -IB
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Use native read operations against fixture data. Simulate explicit writes."""
+
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+name = Path(sys.argv[0]).name
+args = sys.argv[1:]
+scope = Path(os.environ["FIXTURE_RESOURCES"]).resolve()
+cwd = Path.cwd()
+assert scope.is_relative_to(Path(os.environ["FIXTURE_ROOT"]))
+config = scope / "pacman.conf"
+
+# The native dependency probe executes pacman in its read-only mount view.
+# Its argv and exit status are exercised there without a writable log.
+if name == "pacman" and args[:1] == ["--dbpath"]:
+    assert args[:2] == ["--dbpath", str(scope / "host")]
+    assert "--sync" in args and "--print" in args
+    os.execv("/usr/bin/pacman", ["pacman", "--config", str(config), *args])
+if name == "pacman-conf":
+    os.execv("/usr/bin/pacman-conf", ["pacman-conf", "--config", str(config), *args])
+
+with (scope / "calls.jsonl").open("a") as log:
+    print(json.dumps([name, str(cwd), *args]), file=log)
+
+if name == "pacman" and args == ["-Sy", "--noconfirm"]:
+    (scope / "held").touch()
+    for _ in range(600):
+        if (scope / "release").exists():
+            sys.exit(0)
+        time.sleep(0.05)
+    sys.exit("timed out at host refresh barrier")
+if name == "pacman":
+    assert args[0] in {"-Qp", "-Q", "-Sl", "-Qi", "-Si"}
+    os.execv("/usr/bin/pacman", ["pacman", "--config", str(config), *args])
+if name == "sudo":
+    if args[0] == "rm":
+        assert args[1:3] == ["-f", "--"] and all(
+            Path(arg).parent.resolve() == scope / "host/sync" for arg in args[3:]
+        )
+        os.execv("/usr/bin/rm", args)
+    assert args == ["pacman", "-Sy", "--noconfirm"]
+    os.execvp(args[0], args)
+if name in {"repo-add", "repo-remove"}:
+    if args == ["--help"]:
+        print("--wait-for-lock")
+    sys.exit(0)
+if name == "paccache":
+    assert "-d" in args
+    print("==> no candidate packages found for pruning")
+    sys.exit(0)
+if name == "pkgctl":
+    assert args[:2] == ["version", "upgrade"]
+    recipe = Path(args[-1]) / "PKGBUILD"
+    recipe.write_text(recipe.read_text().replace("0.40.19", "0.40.20"))
+    sys.exit(0)
+if name == "makepkg":
+    assert args == ["--printsrcinfo"] and cwd.name == "ollama-cuda12"
+    assert "pkgver=0.40.20" in (cwd / "PKGBUILD").read_text()
+    print((cwd / ".SRCINFO").read_text().replace("0.40.19", "0.40.20"), end="")
+    sys.exit(0)
+sys.exit(f"unexpected boundary: {name}")

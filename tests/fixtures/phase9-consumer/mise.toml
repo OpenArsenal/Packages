@@ -1,0 +1,23 @@
+min_version = "2026.11.14"
+
+[settings.task]
+run_auto_install = false
+
+[task_config]
+includes = ["{{ config_root }}/../toolkit/.mise/tasks"]
+excludes = ["{{ config_root }}/../toolkit/.mise/tasks/check-installed"]
+
+[vars]
+packaging_state_lock = "phase9-shared"
+
+[env]
+PKGBUILDS_ROOT = "{{ config_root }}"
+PACKAGES_DIR = "{{ config_root }}/recipe sources"
+PACKAGES_FILE = "{{ config_root }}/requested.txt"
+REPO_NAME = "satellite"
+REPO_BASE = "{{ config_root }}/resources"
+REPO_DIR = "{{ env.REPO_BASE }}/archives"
+REPO_DB = "{{ env.REPO_DIR }}/satellite.db.tar.gz"
+REPO_SIG_LEVEL = "Required TrustedOnly"
+CHROOT_BASE = "{{ env.REPO_BASE }}/chroots"
+CHROOT_DIR = "{{ env.CHROOT_BASE }}/build-root"

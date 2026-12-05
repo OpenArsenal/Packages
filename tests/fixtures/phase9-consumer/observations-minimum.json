@@ -1,0 +1,287 @@
+[
+  {
+    "cwd": "<fixture>/consumer",
+    "argv": [
+      "mise",
+      "--version"
+    ],
+    "status": 0,
+    "stdout": "2026.11.14 linux-x64 (2026-11-24)\n",
+    "stderr": ""
+  },
+  {
+    "cwd": "<fixture>/consumer",
+    "argv": [
+      "mise",
+      "tasks",
+      "validate"
+    ],
+    "status": 0,
+    "stdout": "\u2713 All 22 task(s) validated successfully\n",
+    "stderr": ""
+  },
+  {
+    "cwd": "<fixture>/consumer/recipe sources/app source",
+    "argv": [
+      "mise",
+      "tasks",
+      "validate"
+    ],
+    "status": 0,
+    "stdout": "\u2713 All 22 task(s) validated successfully\n",
+    "stderr": ""
+  },
+  {
+    "cwd": "<fixture>/consumer",
+    "argv": [
+      "mise",
+      "tasks",
+      "--hidden",
+      "--name-only"
+    ],
+    "status": 0,
+    "stdout": "aur:import\nchroot:create\nchroot:destroy\nchroot:update\ndoctor\npkg:build\npkg:build-selected\npkg:clean\npkg:plan\npkg:select-installed\npkg:update\npy:fmt\npy:lint\npy:sync\npy:test\nrepo:clean\nrepo:config\nrepo:create\nrepo:maintain\nrepo:prune\nrepo:refresh-sync\nrepo:update\n",
+    "stderr": ""
+  },
+  {
+    "cwd": "<fixture>/cold/recipe sources/app source",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "repo:config"
+    ],
+    "status": 0,
+    "stdout": "[satellite]\nSigLevel = Required TrustedOnly\nServer = file://<fixture>/cold/resources/archives\n",
+    "stderr": "[repo:config] $ <fixture>/cold/../u\u2026\n"
+  },
+  {
+    "cwd": "<fixture>/consumer/recipe sources/app source",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "chroot:create"
+    ],
+    "status": 0,
+    "stdout": "Chroot already provisioned: <fixture>/consumer/resources/chroots/build-root/root\n",
+    "stderr": "[chroot:create] $ <fixture>/consume\u2026\n"
+  },
+  {
+    "cwd": "<fixture>/cold",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "repo:maintain"
+    ],
+    "status": 1,
+    "stdout": "",
+    "stderr": "[repo:maintain] $ mise run repo:update\n[repo:update] $ <fixture>/cold/../u\u2026\nPython environment not ready: missing .venv. Run mise run py:sync from the toolkit checkout.\n[repo:update] ERROR task failed\n[repo:maintain] ERROR task failed\n"
+  },
+  {
+    "cwd": "<fixture>/cold",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "pkg:build-selected"
+    ],
+    "status": 1,
+    "stdout": "",
+    "stderr": "[pkg:build-selected] $ <fixture>/co\u2026\nPython environment not ready: missing .venv. Run mise run py:sync from the toolkit checkout.\n[pkg:build-selected] ERROR task failed\n"
+  },
+  {
+    "cwd": "<fixture>/cold",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "repo:maintain"
+    ],
+    "status": 1,
+    "stdout": "",
+    "stderr": "[repo:maintain] $ mise run repo:update\n[repo:update] $ <fixture>/cold/../u\u2026\nPython environment not ready: dependency configuration changed (pyproject.toml or uv.lock). Run mise run py:sync --rebuild.\n[repo:update] ERROR task failed\n[repo:maintain] ERROR task failed\n"
+  },
+  {
+    "cwd": "<fixture>/consumer",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "pkg:plan"
+    ],
+    "status": 0,
+    "stdout": "lib source\t<fixture>/consumer/recipe sources/lib source\napp source\t<fixture>/consumer/recipe sources/app source\n",
+    "stderr": "[pkg:plan] $ <fixture>/consumer/../\u2026\n"
+  },
+  {
+    "cwd": "<fixture>/consumer/recipe sources/app source",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "pkg:plan",
+      "."
+    ],
+    "status": 0,
+    "stdout": "lib source\t<fixture>/consumer/recipe sources/lib source\napp source\t<fixture>/consumer/recipe sources/app source\n",
+    "stderr": "[pkg:plan] $ <fixture>/consumer/../\u2026\n"
+  },
+  {
+    "cwd": "<fixture>/consumer/recipe sources/app source",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "pkg:select-installed",
+      "--dry-run"
+    ],
+    "status": 0,
+    "stdout": "installed source\n",
+    "stderr": "[pkg:select-installed] $ <fixture>/\u2026\n"
+  },
+  {
+    "cwd": "<fixture>/consumer",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "pkg:select-installed"
+    ],
+    "status": 0,
+    "stdout": "Wrote 1 package(s) to <fixture>/consumer/requested.txt\n",
+    "stderr": "[pkg:select-installed] $ <fixture>/\u2026\n"
+  },
+  {
+    "cwd": "<fixture>/consumer",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "pkg:build-selected"
+    ],
+    "status": 0,
+    "stdout": "No packages need building.\n",
+    "stderr": "[pkg:build-selected] $ <fixture>/co\u2026\n"
+  },
+  {
+    "cwd": "<fixture>/consumer/recipe sources/app source",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "repo:update",
+      "--dry-run",
+      "published-app"
+    ],
+    "status": 0,
+    "stdout": "<fixture>/consumer/resources/archives/published-app-1-1-any.pkg.tar.gz\n",
+    "stderr": "[repo:update] $ <fixture>/consumer/\u2026\n"
+  },
+  {
+    "cwd": "<fixture>/consumer",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "repo:clean",
+      "--dry-run"
+    ],
+    "status": 0,
+    "stdout": "retired\n",
+    "stderr": "[repo:clean] $ <fixture>/consumer/.\u2026\n"
+  },
+  {
+    "cwd": "<fixture>/consumer/recipe sources/app source",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "repo:prune",
+      "--dry-run"
+    ],
+    "status": 0,
+    "stdout": "<fixture>/consumer/resources/archives/orphan-1-1-any.pkg.tar.gz\n",
+    "stderr": "[repo:prune] $ <fixture>/consumer/.\u2026\n"
+  },
+  {
+    "cwd": "<fixture>/consumer",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "pkg:select-installed"
+    ],
+    "status": 1,
+    "stdout": "",
+    "stderr": "[pkg:select-installed] $ <fixture>/\u2026\nerror: incomplete installed package descriptor: published-app\n[pkg:select-installed] ERROR task failed\n"
+  },
+  {
+    "cwd": "<fixture>/consumer",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "pkg:update",
+      "--apply",
+      "ollama-cuda12"
+    ],
+    "status": 0,
+    "stdout": "",
+    "stderr": "[pkg:update] $ <fixture>/consumer/.\u2026\nDeferred ollama-cuda12: exact dependency unavailable: ollama=0.40.20\n  Existing PKGBUILD and .SRCINFO left unchanged; retry when the dependency is available.\n"
+  },
+  {
+    "cwd": "<fixture>/consumer",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "pkg:update",
+      "--apply",
+      "ollama-cuda12",
+      "second"
+    ],
+    "status": 1,
+    "stdout": "",
+    "stderr": "[pkg:update] $ <fixture>/consumer/.\u2026\nerror: cannot inspect native dependency ollama=0.40.20: native dependency inspection: local database is uninitialized or damaged: inspect <fixture>/consumer/resources/host/local/ALPM_DB_VERSION; preserving existing metadata for ollama-cuda12\n[pkg:update] ERROR task failed\n"
+  },
+  {
+    "cwd": "<fixture>/independent",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "repo:prune",
+      "--dry-run"
+    ],
+    "status": 0,
+    "stdout": "<fixture>/independent/resources/archives/orphan-1-1-any.pkg.tar.gz\n",
+    "stderr": "[repo:prune] $ <fixture>/independen\u2026\n"
+  },
+  {
+    "cwd": "<fixture>/consumer",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "repo:maintain"
+    ],
+    "status": 0,
+    "stdout": "Removing stale repository entries:\n  retired\nRemoving unindexed archive: <fixture>/consumer/resources/archives/orphan-1-1-any.pkg.tar.gz\n",
+    "stderr": "[repo:maintain] $ mise run repo:update\n[repo:update] $ <fixture>/consumer/\u2026\n[repo:maintain] $ mise run repo:clean\n[repo:clean] $ <fixture>/consumer/.\u2026\n[repo:maintain] $ mise run repo:prune\n[repo:prune] $ <fixture>/consumer/.\u2026\n[repo:maintain] $ mise run repo:refresh-sync\n[repo:refresh-sync] $ <fixture>/con\u2026\n"
+  },
+  {
+    "cwd": "<fixture>/waiter",
+    "argv": [
+      "mise",
+      "run",
+      "--skip-tools",
+      "repo:prune",
+      "--dry-run"
+    ],
+    "status": 0,
+    "stdout": "",
+    "stderr": "[repo:prune] waiting for lock phase9-shared, held by repo:maintain in <fixture>/consumer (pid <pid>, for <elapsed>)\n[repo:prune] got lock phase9-shared after <elapsed>\n[repo:prune] $ <fixture>/waiter/../\u2026\n"
+  }
+]
