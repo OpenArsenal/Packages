@@ -1,5 +1,5 @@
 pkgname=electron44-castlab
-pkgver=44.10.1+wvcus
+pkgver=44.11.6+wvcus
 pkgrel=1
 pkgdesc='Electron 44 for Content Security by castLabs with Widevine CDM support'
 arch=('x86_64')
