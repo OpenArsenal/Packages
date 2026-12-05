@@ -15,8 +15,10 @@ setup() {
   ln -s "$tmp/outside" "$tmp/base/escape"
   export CHROOT_BASE="$tmp/base" CHROOT_DIR="$tmp/base/build"
 
-  source "$root/.mise/lib/task.sh"
-  source "$root/.mise/lib/chroot.sh"
+  local reference
+  reference="$(bats_build_reference)"
+  source "$reference/.mise/lib/task.sh"
+  source "$reference/.mise/lib/chroot.sh"
 
   findmnt() {
     [[ "$*" == '--list --raw --noheadings --output TARGET' ]] || return 76
@@ -81,8 +83,10 @@ setup() {
   tmp="$(mktemp -d)"
   trap 'rm -rf -- "$tmp"' EXIT
   export CHROOT_DIR="$tmp/not-created/build"
-  source "$root/.mise/lib/task.sh"
-  source "$root/.mise/lib/chroot.sh"
+  local reference
+  reference="$(bats_build_reference)"
+  source "$reference/.mise/lib/task.sh"
+  source "$reference/.mise/lib/chroot.sh"
   findmnt() {
     [[ "$*" == "--noheadings --output OPTIONS --target $tmp" ]] || return 77
     case "$mode" in

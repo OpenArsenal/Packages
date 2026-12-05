@@ -18,8 +18,10 @@ setup() {
   touch "$REPO_DB"
   pacman_conf="$CHROOT_DIR/root/etc/pacman.conf"
 
-  source "$root/.mise/lib/task.sh"
-  source "$root/.mise/lib/chroot.sh"
+  local reference
+  reference="$(bats_build_reference)"
+  source "$reference/.mise/lib/task.sh"
+  source "$reference/.mise/lib/chroot.sh"
   # Exercise the real file rewrite without requiring root or Arch tooling.
   task::run_root() { "$@"; }
 

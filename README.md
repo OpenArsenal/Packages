@@ -41,6 +41,10 @@ checks) require the toolkit's native Python environment. From the toolkit checko
 with `mise run doctor --python`. Add `--dev` for linting and tests. A healthy
 setup is left alone. To replace an existing environment explicitly, use
 `mise run py:sync --rebuild` (add `--dev` to keep the development tools).
+Builds hold a shared lease on the toolkit environment from planning through
+publication and the final host refresh. During a native build,
+`py:sync --rebuild` reports that the environment is busy and leaves it intact.
+Retry after the build finishes, fails or is interrupted.
 Operational tasks never install or repair the environment.
 See the [setup and recovery instructions](docs/packaging-toolkit-roadmap.md#phase-5a-handoff--python-entrypoints-and-setup).
 

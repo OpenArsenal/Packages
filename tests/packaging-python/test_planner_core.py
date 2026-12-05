@@ -10,7 +10,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from planner_reference import CASES, inputs
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / ".mise/scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / ".mise/lib/pkg"))
 
 from planner_core import (
     Diagnostic,

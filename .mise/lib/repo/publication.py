@@ -234,8 +234,6 @@ def main():
     try:
         locale.setlocale(locale.LC_COLLATE, "")
         directory, db = Path(required("REPO_DIR")), required("REPO_DB")
-        if len(sys.argv) == 3:
-            return publish_build(directory, db, *map(Path, sys.argv[1:]))
         return update(directory, db)
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         print(f"error: {exc}", file=sys.stderr)

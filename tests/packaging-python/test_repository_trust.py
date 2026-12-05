@@ -13,7 +13,7 @@ from planner_reference import ROOT
 from test_native import snapshot
 from test_planner_cli import archive, desc, fixture
 
-sys.path.insert(0, str(ROOT / ".mise/scripts"))
+sys.path.insert(0, str(ROOT / ".mise/lib/pkg"))
 
 import planner_cli
 from planner_cli import copy_trust, native_availability

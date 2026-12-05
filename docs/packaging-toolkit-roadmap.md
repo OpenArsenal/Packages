@@ -1169,6 +1169,49 @@ planner frame, marker and split-output contract, native publication order,
 separate host/chroot configuration, trust checks, locks, recovery and
 disposable native qualification.
 
+## Phase 8 implementation and qualification
+
+The six task contracts are frozen at signed reference commit `7b753a0b`. The
+three chroot tasks now dispatch to the distro-Python implementation in
+`.mise/lib/chroot.py`. An export of signed chroot commit `15f8e9d7` passed all
+26 reference and candidate chroot replay and task metadata checks. The three
+package tasks validate their inputs before
+entering the toolkit environment. The worker consumes the completed planner
+tuple directly, calls Phase 7's fresh-output publisher once per recipe, and
+refreshes the host after all planned recipes have published. Native mise still
+holds the consumer's packaging lock across nested setup, build and refresh.
+[Reference observations, caller inventory and rollback](phase8-build-chroot.md)
+
+The approved shared environment lease now spans the native build. In the
+paused-build regression a competing rebuild reports busy and preserves the
+venv inode, stamp and sentinel. A second mise invocation times out on the
+resource lock. Rebuild succeeds after native success, failure and SIGTERM.
+The success path includes nested provisioning, both publications and final
+refresh. The checked NUL frame, planner environment bridge and their shell
+callers are retired from production. Frozen Bash tests retain their reference
+code. The Bats installer remains in the test setup.
+
+Qualification includes replay of both source trees, separate streams and exit
+status, a stale split archive, partial publication, confirmation through a
+terminal, and fail-closed deletion checks. The candidate passed all 490 Python cases on both Arch and CachyOS,
+including the kernel write-protection tests and real repository signing and
+publication. The guarded run passed all 72 toolkit and 16 package Bats cases. The full
+devtools gate remains open. In a rootless namespace pacstrap could not mount
+the device filesystem. In disposable systemd containers on both distributions,
+the plan selected dependency then consumer and provisioning reached pacstrap.
+Even with freshly initialized distro keyrings, GPGME reported
+`Inappropriate ioctl for device` and pacman rejected the bootstrap transaction.
+Both invocations exited 1 before makechrootpkg or publication. A repeat on
+Arch with a controlling terminal also exited 1 during bootstrap signature
+verification, with GPGME reporting `System error w/o errno`. A separate
+GPGME trace placed the noninteractive error in `_gpgme_io_spawn` while
+waiting for its child during `gpgme_op_verify`. A successful
+native build, update and destruction still need qualification on that path.
+
+The five baseline prune race failures on Btrfs have a reproduced cause and a
+focused fix tested in a disposable copy. Deployment qualification of the
+repair remains open. [Phase 7 recovery investigation](phase7-prune-recovery.md)
+
 ## Architectural decisions
 
 - **Functional Core, Imperative Shell.** Keep package facts, policy inputs, decisions, and errors explicit. Use typed functions with deterministic outputs and immutable values where practical. The imperative shell owns the CLI, filesystem, subprocesses, network, package database reads, logging, and exit status. Pass snapshots into the core. Inject an explicit version comparator when the core needs one so tests can supply their own; the Arch adapter uses `pyalpm.vercmp`. Avoid global mutable state, inheritance, and unnecessary objects or frameworks.
@@ -1187,8 +1230,8 @@ Keep `.mise/config.toml`, the thin file tasks, and `packages/mise.toml` for orch
 | Finding | Severity at audit | Resolution or next gate |
 | --- | --- | --- |
 | Syntax/lint failures could be missed in CI. Clean checkout exposed two ignored Windscribe install hooks required by the recipes. | High | Fixed pipeline failure propagation in [CI](../.github/workflows/tests.yml). Tracked both checksum-pinned hooks with exact exceptions in [packages/.gitignore](../packages/.gitignore). |
-| Chroot deletion and pacman sync refresh used privileged paths. Repository preview could provision state. | High | Confined destructive targets to validated paths, resolved effective DBPath, propagated failures, and kept previews read-only. See [chroot.sh](../.mise/lib/chroot.sh), [repository publication](../.mise/lib/repo/publication.py), and [safe-operations tests](../tests/bats/safe-operations.bats). |
-| Selection and metadata scans could accept partial results, mishandle selection arguments, or discover invalid input after work began. | High | Reject incomplete scans and metadata, validate selections up front, preserve argument boundaries and saved selection files, and plan before privileged setup. See [pkg/list.sh](../.mise/lib/pkg/list.sh), [pkg/update](../.mise/tasks/pkg/update), and [file-scan tests](../tests/bats/file-scans.bats). |
+| Chroot deletion and pacman sync refresh used privileged paths. Repository preview could provision state. | High | Confined destructive targets to validated paths, resolved effective DBPath, propagated failures, and kept previews read-only. See [chroot operations](../.mise/lib/chroot.py), [repository publication](../.mise/lib/repo/publication.py), and [safe-operations tests](../tests/bats/safe-operations.bats). |
+| Selection and metadata scans could accept partial results, mishandle selection arguments, or discover invalid input after work began. | High | Reject incomplete scans and metadata, validate selections up front, preserve argument boundaries and saved selection files, and plan before privileged setup. See [request-file reader](../.mise/lib/pkg/request_file.py), [pkg/update](../.mise/tasks/pkg/update), and [file-scan tests](../tests/bats/file-scans.bats). |
 | Forced imports and recipe/codec updates could lose originals on a failed replacement or interrupted rollback. | High | Stage and validate replacements first, recover originals or retain and report recovery copies, including both codec files when necessary. See [aur/import](../.mise/tasks/aur/import), [pkg/update.sh](../.mise/lib/pkg/update.sh), and [codec-sync tests](../tests/bats/codec-sync.bats). |
 | Publication, reconciliation, and pruning could operate on malformed or incomplete archive/index data. Symlink targets needed protection. | High | Validate complete plans before mutation, propagate scan/tool failures, refuse unsafe or inconsistent archive/index state, honor a symlinked repo root, and protect indexed archives/targets. See [published records](../.mise/lib/repo/records.py), [repo/prune](../.mise/tasks/repo/prune), and [repo maintenance tests](../tests/bats/repo-maintenance.bats). |
 | Installed version checks could write or report uncertainty as freshness, and upstream diagnostic output could leak. | High | Make checks read-only, validate state paths, redact untrusted source output, and fail strict checks on unknown results. See [check-installed](../.mise/tasks/check-installed) and [package metadata tests](../tests/bats/package-metadata.bats). |

@@ -600,8 +600,9 @@ def test_checker_ignores_consumer_python_and_will_not_provision(
     script.parent.mkdir(parents=True)
     shutil.copy2(ROOT / ".mise/tasks/check-installed", script)
     (toolkit / ".mise/lib").mkdir()
-    for name in ("python-env.sh", "packaging_env.py"):
-        shutil.copyfile(ROOT / ".mise/lib" / name, toolkit / ".mise/lib" / name)
+    shutil.copyfile(
+        ROOT / ".mise/lib/packaging_env.py", toolkit / ".mise/lib/packaging_env.py"
+    )
     active = consumer / "active"
     active.mkdir()
     monkeypatch.setenv("VIRTUAL_ENV", str(active))

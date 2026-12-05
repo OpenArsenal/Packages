@@ -135,7 +135,9 @@ MOCK
   mkdir -p "$tmp/packages/demo"
   touch "$tmp/packages/demo/PKGBUILD"
   printf 'pkgbase = demo\n\tpkgname = demo\n' >"$tmp/packages/demo/.SRCINFO"
-  source "$root/.mise/lib/pkg/list.sh"
+  local reference
+  reference="$(bats_build_reference)"
+  source "$reference/.mise/lib/pkg/list.sh"
   source "$root/tests/fixtures/phase6-maintenance/.mise/lib/pkg/metadata.sh"
 
   printf '  # comment\r\n  demo  # selected\r\n\nother\n' >"$tmp/.packages"

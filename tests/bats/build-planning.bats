@@ -309,7 +309,9 @@ MOCK
   tmp="$(mktemp -d)"
   trap 'rm -rf -- "$tmp"' EXIT
   export TMPDIR="$tmp" REPO_NAME=test
-  source "$root/.mise/lib/pkg/build.sh"
+  local reference
+  reference="$(bats_build_reference)"
+  source "$reference/.mise/lib/pkg/build.sh"
   PKG_PLAN=("$tmp/first" "$tmp/second")
   chroot_calls=0
 

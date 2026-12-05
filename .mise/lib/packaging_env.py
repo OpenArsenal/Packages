@@ -419,23 +419,14 @@ def dev_task(root: Path, operation: str, fd: int) -> int:
             ".mise/lib/packaging_env.py",
             ".mise/tasks/doctor",
             *sorted((root / ".mise/tasks/py").iterdir()),
-            *sorted((root / ".mise/scripts").glob("planner_*.py")),
-            ".mise/lib/pkg/installed_check.py",
-            ".mise/lib/pkg/codec.py",
-            ".mise/lib/pkg/staging.py",
-            ".mise/lib/pkg/update.py",
-            ".mise/lib/pkg/catalog.py",
-            ".mise/lib/pkg/native_probe.py",
-            ".mise/lib/pkg/native_trust.py",
-            ".mise/tasks/pkg/update",
+            ".mise/lib/chroot.py",
+            *sorted((root / ".mise/lib/pkg").glob("*.py")),
+            *sorted((root / ".mise/tasks/chroot").iterdir()),
+            *sorted((root / ".mise/tasks/pkg").iterdir()),
             ".mise/lib/aur/import_recipe.py",
             ".mise/tasks/aur/import",
-            ".mise/lib/pkg/clean.py",
-            ".mise/lib/pkg/installed_selection.py",
             *sorted((root / ".mise/lib/repo").glob("*.py")),
             ".mise/tasks/check-installed",
-            ".mise/tasks/pkg/clean",
-            ".mise/tasks/pkg/select-installed",
             *sorted(
                 path
                 for path in (root / ".mise/tasks/repo").iterdir()
@@ -490,14 +481,8 @@ def package_worker(script: str, *args: str | Path) -> int:
 
 def main(operation: str) -> int:
     try:
-        if operation == "publish-build" and len(sys.argv) == 4:
-            return package_worker("repo/publication.py", *sys.argv[2:])
         if operation == "binding":
             print(json.dumps(binding(ROOT)))
-            return 0
-        if operation == "require":
-            # Called by the Phase 4 shell bridge while it holds a shared lease.
-            print(readiness(ROOT, None)["description"])
             return 0
         if operation == "doctor":
             return doctor(ROOT)

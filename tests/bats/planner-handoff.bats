@@ -3,7 +3,9 @@
 setup() {
   load 'test_helper/common'
   bats_repo_setup
-  source "$root/.mise/lib/pkg.sh"
+  local reference
+  reference="$(bats_build_reference)"
+  source "$reference/.mise/lib/pkg.sh"
   calls="$BATS_TEST_TMPDIR/calls"
   package="$BATS_TEST_TMPDIR/"$'recipe with spaces\tand newline\nnon-utf8-\xff'
   mkdir -p -- "$package"

@@ -16,7 +16,7 @@ from tempfile import TemporaryDirectory
 import pyalpm
 
 # -I excludes the script directory. Add only the trusted toolkit directory.
-LIB = Path(__file__).resolve().parents[1] / "lib"
+LIB = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from planner_core import (
     Diagnostic,
@@ -269,21 +269,9 @@ def native_error(targets: Iterable[str], message: str) -> dict[str, bool | Diagn
     return dict.fromkeys(targets, diagnostic)
 
 
-def produce(paths: tuple[str, ...], mode: str) -> bytes:
-    if mode == "paths":
-        return b"".join(os.fsencode(path) + b"\0" for path in paths) + b"\0"
-    return b"".join(
-        os.fsencode(f"{os.path.basename(path)}\t{path}\n") for path in paths
-    )
-
-
-def run(mode: str, force: str, entries: list[str]) -> int:
+def completed_plan(force: str, entries: list[str]) -> tuple[str, ...] | Diagnostic:
     if force not in ("true", "false"):
-        print(f"error: invalid force flag: {force}", file=sys.stderr)
-        return 2
-    if mode not in ("preview", "paths"):
-        print("error: invalid planner output mode", file=sys.stderr)
-        return 2
+        return Diagnostic(Failure.METADATA, f"error: invalid force flag: {force}", 2)
 
     published = Published()
     database = os.environ.get("REPO_DB")
@@ -291,11 +279,10 @@ def run(mode: str, force: str, entries: list[str]) -> int:
         try:
             published = read_records(Path(database))
         except OSError, subprocess.CalledProcessError, ValueError:
-            print(
+            return Diagnostic(
+                Failure.NATIVE,
                 f"error: unable to inspect repository database: {database}",
-                file=sys.stderr,
             )
-            return 1
 
     packages = os.environ["PACKAGES_DIR"]
     arch = os.environ.get("CARCH") or os.uname().machine
@@ -313,11 +300,11 @@ def run(mode: str, force: str, entries: list[str]) -> int:
         index = candidate_index(catalog)
         selected = select(entries, packages, index, arch)
     except (OSError, subprocess.CalledProcessError) as error:
-        print(f"error: unable to read recipe metadata: {error}", file=sys.stderr)
-        return 1
+        return Diagnostic(
+            Failure.METADATA, f"error: unable to read recipe metadata: {error}"
+        )
     if isinstance(selected, Diagnostic):
-        print(selected.message, file=sys.stderr)
-        return selected.status
+        return selected
     result = plan(index, selected, published, pyalpm.vercmp, force=force == "true")
     if isinstance(result, NeedHost):
         targets = (
@@ -330,17 +317,12 @@ def run(mode: str, force: str, entries: list[str]) -> int:
         result = plan(
             index, selected, published, pyalpm.vercmp, force=force == "true", host=host
         )
-    if isinstance(result, Diagnostic):
-        print(result.message, file=sys.stderr)
-        return result.status
     if isinstance(result, NeedHost):
-        print("error: missing native planner snapshot", file=sys.stderr)
-        return 1
-    sys.stdout.buffer.write(produce(result, mode))
+        return Diagnostic(Failure.NATIVE, "error: missing native planner snapshot")
+    return result
+
+
+def preview(paths):
+    for path in paths:
+        sys.stdout.buffer.write(os.fsencode(f"{os.path.basename(path)}\t{path}\n"))
     return 0
-
-
-if __name__ == "__main__":
-    if len(sys.argv) < 3:
-        sys.exit("error: expected planner mode and force flag")
-    sys.exit(run(sys.argv[1], sys.argv[2], sys.argv[3:]))

@@ -12,7 +12,7 @@ from typing import NoReturn
 
 from toolz.curried import groupby
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib/pkg"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from catalog import Recipe, Requirement, candidate_index, parse_recipe, parse_spec
 
 # Existing planner clients import the shared recipe operations from this module.

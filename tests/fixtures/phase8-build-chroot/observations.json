@@ -1,0 +1,3344 @@
+{
+  "pkg:plan/explicit": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:plan",
+      "<fixture>/resource/recipes/client space"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "library\t<fixture>/resource/recipes/library\nclient space\t<fixture>/resource/recipes/client space\n",
+    "stderr": "",
+    "status": 0,
+    "calls": [
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "RootDir"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "DBPath"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "Architecture"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "--repo-list"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "SigLevel"
+      ]
+    ],
+    "changes": {}
+  },
+  "pkg:plan/file": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:plan"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "library\t<fixture>/resource/recipes/library\nclient space\t<fixture>/resource/recipes/client space\n",
+    "stderr": "",
+    "status": 0,
+    "calls": [
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "RootDir"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "DBPath"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "Architecture"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "--repo-list"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "SigLevel"
+      ]
+    ],
+    "changes": {}
+  },
+  "pkg:plan/invalid": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:plan",
+      "unknown"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "error: no local package provides: unknown\n[pkg:plan] ERROR task failed\n",
+    "status": 1,
+    "calls": [],
+    "changes": {}
+  },
+  "pkg:plan/empty-file": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:plan"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "No packages requested.\n[pkg:plan] ERROR task failed\n",
+    "status": 1,
+    "calls": [],
+    "changes": {}
+  },
+  "pkg:plan/no-work": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:plan",
+      "<fixture>/resource/recipes/client space"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "",
+    "status": 0,
+    "calls": [
+      [
+        "bsdtar",
+        "<fixture>/resource/recipes/client space",
+        "-cf",
+        "-",
+        "--format=pax",
+        "@<fixture>/resource/repo/local.db"
+      ]
+    ],
+    "changes": {}
+  },
+  "pkg:plan/force": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:plan",
+      "--force",
+      "<fixture>/resource/recipes/client space"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "library\t<fixture>/resource/recipes/library\nclient space\t<fixture>/resource/recipes/client space\n",
+    "stderr": "",
+    "status": 0,
+    "calls": [
+      [
+        "bsdtar",
+        "<fixture>/resource/recipes/client space",
+        "-cf",
+        "-",
+        "--format=pax",
+        "@<fixture>/resource/repo/local.db"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "RootDir"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "DBPath"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "Architecture"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "--repo-list"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "SigLevel"
+      ]
+    ],
+    "changes": {}
+  },
+  "pkg:build/explicit": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:build",
+      "<fixture>/resource/recipes/client space"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "Creating repository directory: <fixture>/resource/repo\n",
+    "stderr": "==> Building: <fixture>/resource/recipes/library\n==> Publishing: dep\n==> Publishing: dep-doc\n==> Building: <fixture>/resource/recipes/client space\n==> Publishing: consumer\n",
+    "status": 0,
+    "calls": [
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "RootDir"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "DBPath"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "Architecture"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "--repo-list"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "SigLevel"
+      ],
+      [
+        "mise",
+        "<fixture>/resource/recipes/client space",
+        "run",
+        "repo:create"
+      ],
+      [
+        "id",
+        "<fixture>/resource",
+        "-un"
+      ],
+      [
+        "id",
+        "<fixture>/resource",
+        "-gn"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "install",
+        "-d",
+        "-m",
+        "0775",
+        "-o",
+        "fixture",
+        "-g",
+        "fixture",
+        "--",
+        "<fixture>/resource/repo"
+      ],
+      [
+        "install",
+        "<fixture>/resource",
+        "-d",
+        "-m",
+        "0775",
+        "-o",
+        "fixture",
+        "-g",
+        "fixture",
+        "--",
+        "<fixture>/resource/repo"
+      ],
+      [
+        "mise",
+        "<fixture>/resource/recipes/client space",
+        "run",
+        "chroot:create"
+      ],
+      [
+        "findmnt",
+        "<fixture>/resource",
+        "--noheadings",
+        "--output",
+        "OPTIONS",
+        "--target",
+        "<fixture>/resource"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkdir",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "--config",
+        "<fixture>/resource/custom.conf"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource",
+        "-Si",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkarchroot",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "mkarchroot",
+        "<fixture>/resource",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "install",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "install",
+        "<fixture>/resource",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource/recipes/library",
+        "-p",
+        "<fixture>/resource/recipes/library/logs"
+      ],
+      [
+        "makechrootpkg",
+        "<fixture>/resource/recipes/library",
+        "-r",
+        "<fixture>/resource/build root",
+        "-c",
+        "-u",
+        "-x",
+        "failure",
+        "-D",
+        "<fixture>/resource",
+        "--",
+        "--cleanbuild"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource/recipes/client space",
+        "-uV"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource/recipes/client space",
+        "-uV"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource/recipes/client space",
+        "--help"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource/recipes/client space",
+        "--wait-for-lock",
+        "<fixture>/resource/repo/local.db",
+        "<fixture>/resource/repo/dep-1-1-any.pkg.tar.gz",
+        "<fixture>/resource/repo/dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "rm",
+        "<fixture>/resource/recipes/client space",
+        "-f",
+        "--",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource/recipes/client space",
+        "install",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "install",
+        "<fixture>/resource/recipes/client space",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "rm",
+        "<fixture>/resource/recipes/client space",
+        "-f",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource/recipes/client space",
+        "-p",
+        "<fixture>/resource/recipes/client space/logs"
+      ],
+      [
+        "makechrootpkg",
+        "<fixture>/resource/recipes/client space",
+        "-r",
+        "<fixture>/resource/build root",
+        "-c",
+        "-u",
+        "-x",
+        "failure",
+        "-D",
+        "<fixture>/resource",
+        "--",
+        "--cleanbuild"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./consumer-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource/recipes/client space",
+        "-uV"
+      ],
+      [
+        "bsdtar",
+        "<fixture>/resource/recipes/client space",
+        "-cf",
+        "-",
+        "--format=pax",
+        "@<fixture>/resource/repo/local.db"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource/recipes/client space",
+        "--help"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource/recipes/client space",
+        "--wait-for-lock",
+        "<fixture>/resource/repo/local.db",
+        "<fixture>/resource/repo/consumer-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "rm",
+        "<fixture>/resource/recipes/client space",
+        "-f",
+        "--",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "DBPath"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource/recipes/client space",
+        "rm",
+        "-f",
+        "--",
+        "<fixture>/resource/host/sync/local.db",
+        "<fixture>/resource/host/sync/local.db.sig",
+        "<fixture>/resource/host/sync/local.files",
+        "<fixture>/resource/host/sync/local.files.sig"
+      ],
+      [
+        "rm",
+        "<fixture>/resource/recipes/client space",
+        "-f",
+        "--",
+        "<fixture>/resource/host/sync/local.db",
+        "<fixture>/resource/host/sync/local.db.sig",
+        "<fixture>/resource/host/sync/local.files",
+        "<fixture>/resource/host/sync/local.files.sig"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource/recipes/client space",
+        "pacman",
+        "-Sy",
+        "--noconfirm"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/recipes/client space",
+        "-Sy",
+        "--noconfirm"
+      ]
+    ],
+    "changes": {
+      "build root": [
+        493,
+        "/"
+      ],
+      "build root/root": [
+        493,
+        "/"
+      ],
+      "build root/root/etc": [
+        493,
+        "/"
+      ],
+      "build root/root/etc/pacman.conf": [
+        420,
+        "[options]\nArchitecture = x86_64\n[fixture-core]\n\n[local]\nSigLevel = Required TrustedOnly\nServer = file://<fixture>/resource/repo\n"
+      ],
+      "host/sync/local.db": null,
+      "recipes/client space/logs": [
+        493,
+        "/"
+      ],
+      "recipes/library/logs": [
+        493,
+        "/"
+      ],
+      "repo": [
+        509,
+        "/"
+      ],
+      "repo/consumer-1-1-any.pkg.tar.gz": [
+        420,
+        "consumer"
+      ],
+      "repo/dep-1-1-any.pkg.tar.gz": [
+        420,
+        "dep"
+      ],
+      "repo/dep-doc-1-1-any.pkg.tar.gz": [
+        420,
+        "dep-doc"
+      ],
+      "repo/local.db": [
+        420,
+        [
+          "%NAME%\ndep\n\n%VERSION%\n1-1\n\n%FILENAME%\ndep-1-1-any.pkg.tar.gz\n",
+          "%NAME%\ndep-doc\n\n%VERSION%\n1-1\n\n%FILENAME%\ndep-doc-1-1-any.pkg.tar.gz\n",
+          "%NAME%\nconsumer\n\n%VERSION%\n1-1\n\n%FILENAME%\nconsumer-1-1-any.pkg.tar.gz\n"
+        ]
+      ]
+    }
+  },
+  "pkg:build/cwd": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:build"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "Creating repository directory: <fixture>/resource/repo\n",
+    "stderr": "==> Building: <fixture>/resource/recipes/library\n==> Publishing: dep\n==> Publishing: dep-doc\n==> Building: <fixture>/resource/recipes/client space\n==> Publishing: consumer\n",
+    "status": 0,
+    "calls": [
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "RootDir"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "DBPath"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "Architecture"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "--repo-list"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "SigLevel"
+      ],
+      [
+        "mise",
+        "<fixture>/resource/recipes/client space",
+        "run",
+        "repo:create"
+      ],
+      [
+        "id",
+        "<fixture>/resource",
+        "-un"
+      ],
+      [
+        "id",
+        "<fixture>/resource",
+        "-gn"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "install",
+        "-d",
+        "-m",
+        "0775",
+        "-o",
+        "fixture",
+        "-g",
+        "fixture",
+        "--",
+        "<fixture>/resource/repo"
+      ],
+      [
+        "install",
+        "<fixture>/resource",
+        "-d",
+        "-m",
+        "0775",
+        "-o",
+        "fixture",
+        "-g",
+        "fixture",
+        "--",
+        "<fixture>/resource/repo"
+      ],
+      [
+        "mise",
+        "<fixture>/resource/recipes/client space",
+        "run",
+        "chroot:create"
+      ],
+      [
+        "findmnt",
+        "<fixture>/resource",
+        "--noheadings",
+        "--output",
+        "OPTIONS",
+        "--target",
+        "<fixture>/resource"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkdir",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "--config",
+        "<fixture>/resource/custom.conf"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource",
+        "-Si",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkarchroot",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "mkarchroot",
+        "<fixture>/resource",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "install",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "install",
+        "<fixture>/resource",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource/recipes/library",
+        "-p",
+        "<fixture>/resource/recipes/library/logs"
+      ],
+      [
+        "makechrootpkg",
+        "<fixture>/resource/recipes/library",
+        "-r",
+        "<fixture>/resource/build root",
+        "-c",
+        "-u",
+        "-x",
+        "failure",
+        "-D",
+        "<fixture>/resource",
+        "--",
+        "--cleanbuild"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource/recipes/client space",
+        "-uV"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource/recipes/client space",
+        "-uV"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource/recipes/client space",
+        "--help"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource/recipes/client space",
+        "--wait-for-lock",
+        "<fixture>/resource/repo/local.db",
+        "<fixture>/resource/repo/dep-1-1-any.pkg.tar.gz",
+        "<fixture>/resource/repo/dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "rm",
+        "<fixture>/resource/recipes/client space",
+        "-f",
+        "--",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource/recipes/client space",
+        "install",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "install",
+        "<fixture>/resource/recipes/client space",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "rm",
+        "<fixture>/resource/recipes/client space",
+        "-f",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource/recipes/client space",
+        "-p",
+        "<fixture>/resource/recipes/client space/logs"
+      ],
+      [
+        "makechrootpkg",
+        "<fixture>/resource/recipes/client space",
+        "-r",
+        "<fixture>/resource/build root",
+        "-c",
+        "-u",
+        "-x",
+        "failure",
+        "-D",
+        "<fixture>/resource",
+        "--",
+        "--cleanbuild"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./consumer-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource/recipes/client space",
+        "-uV"
+      ],
+      [
+        "bsdtar",
+        "<fixture>/resource/recipes/client space",
+        "-cf",
+        "-",
+        "--format=pax",
+        "@<fixture>/resource/repo/local.db"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource/recipes/client space",
+        "--help"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource/recipes/client space",
+        "--wait-for-lock",
+        "<fixture>/resource/repo/local.db",
+        "<fixture>/resource/repo/consumer-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "rm",
+        "<fixture>/resource/recipes/client space",
+        "-f",
+        "--",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "DBPath"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource/recipes/client space",
+        "rm",
+        "-f",
+        "--",
+        "<fixture>/resource/host/sync/local.db",
+        "<fixture>/resource/host/sync/local.db.sig",
+        "<fixture>/resource/host/sync/local.files",
+        "<fixture>/resource/host/sync/local.files.sig"
+      ],
+      [
+        "rm",
+        "<fixture>/resource/recipes/client space",
+        "-f",
+        "--",
+        "<fixture>/resource/host/sync/local.db",
+        "<fixture>/resource/host/sync/local.db.sig",
+        "<fixture>/resource/host/sync/local.files",
+        "<fixture>/resource/host/sync/local.files.sig"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource/recipes/client space",
+        "pacman",
+        "-Sy",
+        "--noconfirm"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/recipes/client space",
+        "-Sy",
+        "--noconfirm"
+      ]
+    ],
+    "changes": {
+      "build root": [
+        493,
+        "/"
+      ],
+      "build root/root": [
+        493,
+        "/"
+      ],
+      "build root/root/etc": [
+        493,
+        "/"
+      ],
+      "build root/root/etc/pacman.conf": [
+        420,
+        "[options]\nArchitecture = x86_64\n[fixture-core]\n\n[local]\nSigLevel = Required TrustedOnly\nServer = file://<fixture>/resource/repo\n"
+      ],
+      "host/sync/local.db": null,
+      "recipes/client space/logs": [
+        493,
+        "/"
+      ],
+      "recipes/library/logs": [
+        493,
+        "/"
+      ],
+      "repo": [
+        509,
+        "/"
+      ],
+      "repo/consumer-1-1-any.pkg.tar.gz": [
+        420,
+        "consumer"
+      ],
+      "repo/dep-1-1-any.pkg.tar.gz": [
+        420,
+        "dep"
+      ],
+      "repo/dep-doc-1-1-any.pkg.tar.gz": [
+        420,
+        "dep-doc"
+      ],
+      "repo/local.db": [
+        420,
+        [
+          "%NAME%\ndep\n\n%VERSION%\n1-1\n\n%FILENAME%\ndep-1-1-any.pkg.tar.gz\n",
+          "%NAME%\ndep-doc\n\n%VERSION%\n1-1\n\n%FILENAME%\ndep-doc-1-1-any.pkg.tar.gz\n",
+          "%NAME%\nconsumer\n\n%VERSION%\n1-1\n\n%FILENAME%\nconsumer-1-1-any.pkg.tar.gz\n"
+        ]
+      ]
+    }
+  },
+  "pkg:build/invalid": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:build",
+      "unknown"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "error: no local package provides: unknown\n[pkg:build] ERROR task failed\n",
+    "status": 1,
+    "calls": [],
+    "changes": {}
+  },
+  "pkg:build/no-work": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:build",
+      "<fixture>/resource/recipes/client space"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "No packages need building.\n",
+    "stderr": "",
+    "status": 0,
+    "calls": [
+      [
+        "bsdtar",
+        "<fixture>/resource/recipes/client space",
+        "-cf",
+        "-",
+        "--format=pax",
+        "@<fixture>/resource/repo/local.db"
+      ]
+    ],
+    "changes": {}
+  },
+  "pkg:build/force": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:build",
+      "--force",
+      "<fixture>/resource/recipes/client space"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "==> Building: <fixture>/resource/recipes/library\n==> Publishing: dep\n==> Publishing: dep-doc\n==> Building: <fixture>/resource/recipes/client space\n==> Publishing: consumer\n",
+    "status": 0,
+    "calls": [
+      [
+        "bsdtar",
+        "<fixture>/resource/recipes/client space",
+        "-cf",
+        "-",
+        "--format=pax",
+        "@<fixture>/resource/repo/local.db"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "RootDir"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "DBPath"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "Architecture"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "--repo-list"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "SigLevel"
+      ],
+      [
+        "mise",
+        "<fixture>/resource/recipes/client space",
+        "run",
+        "repo:create"
+      ],
+      [
+        "mise",
+        "<fixture>/resource/recipes/client space",
+        "run",
+        "chroot:create"
+      ],
+      [
+        "findmnt",
+        "<fixture>/resource",
+        "--noheadings",
+        "--output",
+        "OPTIONS",
+        "--target",
+        "<fixture>/resource"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkdir",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "--config",
+        "<fixture>/resource/custom.conf"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource",
+        "-Si",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkarchroot",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "mkarchroot",
+        "<fixture>/resource",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "install",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "install",
+        "<fixture>/resource",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource/recipes/client space",
+        "install",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "install",
+        "<fixture>/resource/recipes/client space",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "rm",
+        "<fixture>/resource/recipes/client space",
+        "-f",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource/recipes/library",
+        "-p",
+        "<fixture>/resource/recipes/library/logs"
+      ],
+      [
+        "makechrootpkg",
+        "<fixture>/resource/recipes/library",
+        "-r",
+        "<fixture>/resource/build root",
+        "-c",
+        "-u",
+        "-x",
+        "failure",
+        "-D",
+        "<fixture>/resource",
+        "--",
+        "--cleanbuild"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource/recipes/client space",
+        "-uV"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource/recipes/client space",
+        "-uV"
+      ],
+      [
+        "bsdtar",
+        "<fixture>/resource/recipes/client space",
+        "-cf",
+        "-",
+        "--format=pax",
+        "@<fixture>/resource/repo/local.db"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource/recipes/client space",
+        "--help"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource/recipes/client space",
+        "--wait-for-lock",
+        "<fixture>/resource/repo/local.db",
+        "<fixture>/resource/repo/dep-1-1-any.pkg.tar.gz",
+        "<fixture>/resource/repo/dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "rm",
+        "<fixture>/resource/recipes/client space",
+        "-f",
+        "--",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource/recipes/client space",
+        "-p",
+        "<fixture>/resource/recipes/client space/logs"
+      ],
+      [
+        "makechrootpkg",
+        "<fixture>/resource/recipes/client space",
+        "-r",
+        "<fixture>/resource/build root",
+        "-c",
+        "-u",
+        "-x",
+        "failure",
+        "-D",
+        "<fixture>/resource",
+        "--",
+        "--cleanbuild"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./consumer-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource/recipes/client space",
+        "-uV"
+      ],
+      [
+        "bsdtar",
+        "<fixture>/resource/recipes/client space",
+        "-cf",
+        "-",
+        "--format=pax",
+        "@<fixture>/resource/repo/local.db"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource/recipes/client space",
+        "--help"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource/recipes/client space",
+        "--wait-for-lock",
+        "<fixture>/resource/repo/local.db",
+        "<fixture>/resource/repo/consumer-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "rm",
+        "<fixture>/resource/recipes/client space",
+        "-f",
+        "--",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "DBPath"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource/recipes/client space",
+        "rm",
+        "-f",
+        "--",
+        "<fixture>/resource/host/sync/local.db",
+        "<fixture>/resource/host/sync/local.db.sig",
+        "<fixture>/resource/host/sync/local.files",
+        "<fixture>/resource/host/sync/local.files.sig"
+      ],
+      [
+        "rm",
+        "<fixture>/resource/recipes/client space",
+        "-f",
+        "--",
+        "<fixture>/resource/host/sync/local.db",
+        "<fixture>/resource/host/sync/local.db.sig",
+        "<fixture>/resource/host/sync/local.files",
+        "<fixture>/resource/host/sync/local.files.sig"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource/recipes/client space",
+        "pacman",
+        "-Sy",
+        "--noconfirm"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/recipes/client space",
+        "-Sy",
+        "--noconfirm"
+      ]
+    ],
+    "changes": {
+      "build root": [
+        493,
+        "/"
+      ],
+      "build root/root": [
+        493,
+        "/"
+      ],
+      "build root/root/etc": [
+        493,
+        "/"
+      ],
+      "build root/root/etc/pacman.conf": [
+        420,
+        "[options]\nArchitecture = x86_64\n[fixture-core]\n\n[local]\nSigLevel = Required TrustedOnly\nServer = file://<fixture>/resource/repo\n"
+      ],
+      "host/sync/local.db": null,
+      "recipes/client space/logs": [
+        493,
+        "/"
+      ],
+      "recipes/library/logs": [
+        493,
+        "/"
+      ],
+      "repo/consumer-1-1-any.pkg.tar.gz": [
+        420,
+        "consumer"
+      ],
+      "repo/dep-1-1-any.pkg.tar.gz": [
+        420,
+        "dep"
+      ],
+      "repo/dep-doc-1-1-any.pkg.tar.gz": [
+        420,
+        "dep-doc"
+      ],
+      "repo/local.db": [
+        420,
+        [
+          "%NAME%\nconsumer\n\n%VERSION%\n1-1\n",
+          "%NAME%\ndep\n\n%VERSION%\n1-1\n\n%FILENAME%\ndep-1-1-any.pkg.tar.gz\n",
+          "%NAME%\ndep-doc\n\n%VERSION%\n1-1\n\n%FILENAME%\ndep-doc-1-1-any.pkg.tar.gz\n",
+          "%NAME%\nconsumer\n\n%VERSION%\n1-1\n\n%FILENAME%\nconsumer-1-1-any.pkg.tar.gz\n"
+        ]
+      ]
+    }
+  },
+  "pkg:build/missing-split": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:build",
+      "<fixture>/resource/recipes/client space"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "==> Building: <fixture>/resource/recipes/library\n==> Publishing: dep\nerror: build completed but no new archive found for: dep-doc\n[pkg:build] ERROR task failed\n",
+    "status": 1,
+    "calls": [
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "RootDir"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "DBPath"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "Architecture"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "--repo-list"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "SigLevel"
+      ],
+      [
+        "mise",
+        "<fixture>/resource/recipes/client space",
+        "run",
+        "repo:create"
+      ],
+      [
+        "mise",
+        "<fixture>/resource/recipes/client space",
+        "run",
+        "chroot:create"
+      ],
+      [
+        "findmnt",
+        "<fixture>/resource",
+        "--noheadings",
+        "--output",
+        "OPTIONS",
+        "--target",
+        "<fixture>/resource"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkdir",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "--config",
+        "<fixture>/resource/custom.conf"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource",
+        "-Si",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkarchroot",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "mkarchroot",
+        "<fixture>/resource",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "install",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "install",
+        "<fixture>/resource",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource/recipes/library",
+        "-p",
+        "<fixture>/resource/recipes/library/logs"
+      ],
+      [
+        "makechrootpkg",
+        "<fixture>/resource/recipes/library",
+        "-r",
+        "<fixture>/resource/build root",
+        "-c",
+        "-u",
+        "-x",
+        "failure",
+        "-D",
+        "<fixture>/resource",
+        "--",
+        "--cleanbuild"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-doc-0-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource/recipes/client space",
+        "-uV"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-doc-0-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource/recipes/client space",
+        "-uV"
+      ],
+      [
+        "rm",
+        "<fixture>/resource/recipes/client space",
+        "-f",
+        "--",
+        "<fixture>/resource/tmp/<temp>"
+      ]
+    ],
+    "changes": {
+      "build root": [
+        493,
+        "/"
+      ],
+      "build root/root": [
+        493,
+        "/"
+      ],
+      "build root/root/etc": [
+        493,
+        "/"
+      ],
+      "build root/root/etc/pacman.conf": [
+        420,
+        "[options]\nArchitecture = x86_64\n[fixture-core]\n"
+      ],
+      "recipes/library/logs": [
+        493,
+        "/"
+      ],
+      "repo/dep-1-1-any.pkg.tar.gz": [
+        420,
+        "dep"
+      ]
+    }
+  },
+  "pkg:build/after-publish": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:build",
+      "<fixture>/resource/recipes/client space"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "Creating repository directory: <fixture>/resource/repo\n",
+    "stderr": "==> Building: <fixture>/resource/recipes/library\n==> Publishing: dep\n==> Publishing: dep-doc\nerror: unable to refresh the build chroot repository\n[pkg:build] ERROR task failed\n",
+    "status": 1,
+    "calls": [
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "RootDir"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "DBPath"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "Architecture"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "--repo-list"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource/recipes/client space",
+        "SigLevel"
+      ],
+      [
+        "mise",
+        "<fixture>/resource/recipes/client space",
+        "run",
+        "repo:create"
+      ],
+      [
+        "id",
+        "<fixture>/resource",
+        "-un"
+      ],
+      [
+        "id",
+        "<fixture>/resource",
+        "-gn"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "install",
+        "-d",
+        "-m",
+        "0775",
+        "-o",
+        "fixture",
+        "-g",
+        "fixture",
+        "--",
+        "<fixture>/resource/repo"
+      ],
+      [
+        "install",
+        "<fixture>/resource",
+        "-d",
+        "-m",
+        "0775",
+        "-o",
+        "fixture",
+        "-g",
+        "fixture",
+        "--",
+        "<fixture>/resource/repo"
+      ],
+      [
+        "mise",
+        "<fixture>/resource/recipes/client space",
+        "run",
+        "chroot:create"
+      ],
+      [
+        "findmnt",
+        "<fixture>/resource",
+        "--noheadings",
+        "--output",
+        "OPTIONS",
+        "--target",
+        "<fixture>/resource"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkdir",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "--config",
+        "<fixture>/resource/custom.conf"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource",
+        "-Si",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkarchroot",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "mkarchroot",
+        "<fixture>/resource",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "install",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "install",
+        "<fixture>/resource",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource/recipes/library",
+        "-p",
+        "<fixture>/resource/recipes/library/logs"
+      ],
+      [
+        "makechrootpkg",
+        "<fixture>/resource/recipes/library",
+        "-r",
+        "<fixture>/resource/build root",
+        "-c",
+        "-u",
+        "-x",
+        "failure",
+        "-D",
+        "<fixture>/resource",
+        "--",
+        "--cleanbuild"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource/recipes/client space",
+        "-uV"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource/recipes/client space",
+        "-uV"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource/recipes/client space",
+        "--help"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource/recipes/client space",
+        "--wait-for-lock",
+        "<fixture>/resource/repo/local.db",
+        "<fixture>/resource/repo/dep-1-1-any.pkg.tar.gz",
+        "<fixture>/resource/repo/dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "rm",
+        "<fixture>/resource/recipes/client space",
+        "-f",
+        "--",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource/recipes/client space",
+        "install",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "install",
+        "<fixture>/resource/recipes/client space",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "rm",
+        "<fixture>/resource/recipes/client space",
+        "-f",
+        "<fixture>/resource/tmp/<temp>"
+      ]
+    ],
+    "changes": {
+      "build root": [
+        493,
+        "/"
+      ],
+      "build root/root": [
+        493,
+        "/"
+      ],
+      "build root/root/etc": [
+        493,
+        "/"
+      ],
+      "build root/root/etc/pacman.conf": [
+        420,
+        "[options]\nArchitecture = x86_64\n[fixture-core]\n"
+      ],
+      "recipes/library/logs": [
+        493,
+        "/"
+      ],
+      "repo": [
+        509,
+        "/"
+      ],
+      "repo/dep-1-1-any.pkg.tar.gz": [
+        420,
+        "dep"
+      ],
+      "repo/dep-doc-1-1-any.pkg.tar.gz": [
+        420,
+        "dep-doc"
+      ],
+      "repo/local.db": [
+        420,
+        [
+          "%NAME%\ndep\n\n%VERSION%\n1-1\n\n%FILENAME%\ndep-1-1-any.pkg.tar.gz\n",
+          "%NAME%\ndep-doc\n\n%VERSION%\n1-1\n\n%FILENAME%\ndep-doc-1-1-any.pkg.tar.gz\n"
+        ]
+      ]
+    }
+  },
+  "pkg:build-selected/file": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:build-selected"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "Creating repository directory: <fixture>/resource/repo\n",
+    "stderr": "==> Building: <fixture>/resource/recipes/library\n==> Publishing: dep\n==> Publishing: dep-doc\n==> Building: <fixture>/resource/recipes/client space\n==> Publishing: consumer\n",
+    "status": 0,
+    "calls": [
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "RootDir"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "DBPath"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "Architecture"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "--repo-list"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "SigLevel"
+      ],
+      [
+        "mise",
+        "<fixture>/resource",
+        "run",
+        "repo:create"
+      ],
+      [
+        "id",
+        "<fixture>/resource",
+        "-un"
+      ],
+      [
+        "id",
+        "<fixture>/resource",
+        "-gn"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "install",
+        "-d",
+        "-m",
+        "0775",
+        "-o",
+        "fixture",
+        "-g",
+        "fixture",
+        "--",
+        "<fixture>/resource/repo"
+      ],
+      [
+        "install",
+        "<fixture>/resource",
+        "-d",
+        "-m",
+        "0775",
+        "-o",
+        "fixture",
+        "-g",
+        "fixture",
+        "--",
+        "<fixture>/resource/repo"
+      ],
+      [
+        "mise",
+        "<fixture>/resource",
+        "run",
+        "chroot:create"
+      ],
+      [
+        "findmnt",
+        "<fixture>/resource",
+        "--noheadings",
+        "--output",
+        "OPTIONS",
+        "--target",
+        "<fixture>/resource"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkdir",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "--config",
+        "<fixture>/resource/custom.conf"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource",
+        "-Si",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkarchroot",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "mkarchroot",
+        "<fixture>/resource",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "install",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "install",
+        "<fixture>/resource",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource/recipes/library",
+        "-p",
+        "<fixture>/resource/recipes/library/logs"
+      ],
+      [
+        "makechrootpkg",
+        "<fixture>/resource/recipes/library",
+        "-r",
+        "<fixture>/resource/build root",
+        "-c",
+        "-u",
+        "-x",
+        "failure",
+        "-D",
+        "<fixture>/resource",
+        "--",
+        "--cleanbuild"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource",
+        "-uV"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource",
+        "-uV"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource",
+        "--help"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource",
+        "--wait-for-lock",
+        "<fixture>/resource/repo/local.db",
+        "<fixture>/resource/repo/dep-1-1-any.pkg.tar.gz",
+        "<fixture>/resource/repo/dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "--",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "install",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "install",
+        "<fixture>/resource",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource/recipes/client space",
+        "-p",
+        "<fixture>/resource/recipes/client space/logs"
+      ],
+      [
+        "makechrootpkg",
+        "<fixture>/resource/recipes/client space",
+        "-r",
+        "<fixture>/resource/build root",
+        "-c",
+        "-u",
+        "-x",
+        "failure",
+        "-D",
+        "<fixture>/resource",
+        "--",
+        "--cleanbuild"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./consumer-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource",
+        "-uV"
+      ],
+      [
+        "bsdtar",
+        "<fixture>/resource",
+        "-cf",
+        "-",
+        "--format=pax",
+        "@<fixture>/resource/repo/local.db"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource",
+        "--help"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource",
+        "--wait-for-lock",
+        "<fixture>/resource/repo/local.db",
+        "<fixture>/resource/repo/consumer-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "--",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "DBPath"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "rm",
+        "-f",
+        "--",
+        "<fixture>/resource/host/sync/local.db",
+        "<fixture>/resource/host/sync/local.db.sig",
+        "<fixture>/resource/host/sync/local.files",
+        "<fixture>/resource/host/sync/local.files.sig"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "--",
+        "<fixture>/resource/host/sync/local.db",
+        "<fixture>/resource/host/sync/local.db.sig",
+        "<fixture>/resource/host/sync/local.files",
+        "<fixture>/resource/host/sync/local.files.sig"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "pacman",
+        "-Sy",
+        "--noconfirm"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource",
+        "-Sy",
+        "--noconfirm"
+      ]
+    ],
+    "changes": {
+      "build root": [
+        493,
+        "/"
+      ],
+      "build root/root": [
+        493,
+        "/"
+      ],
+      "build root/root/etc": [
+        493,
+        "/"
+      ],
+      "build root/root/etc/pacman.conf": [
+        420,
+        "[options]\nArchitecture = x86_64\n[fixture-core]\n\n[local]\nSigLevel = Required TrustedOnly\nServer = file://<fixture>/resource/repo\n"
+      ],
+      "host/sync/local.db": null,
+      "recipes/client space/logs": [
+        493,
+        "/"
+      ],
+      "recipes/library/logs": [
+        493,
+        "/"
+      ],
+      "repo": [
+        509,
+        "/"
+      ],
+      "repo/consumer-1-1-any.pkg.tar.gz": [
+        420,
+        "consumer"
+      ],
+      "repo/dep-1-1-any.pkg.tar.gz": [
+        420,
+        "dep"
+      ],
+      "repo/dep-doc-1-1-any.pkg.tar.gz": [
+        420,
+        "dep-doc"
+      ],
+      "repo/local.db": [
+        420,
+        [
+          "%NAME%\ndep\n\n%VERSION%\n1-1\n\n%FILENAME%\ndep-1-1-any.pkg.tar.gz\n",
+          "%NAME%\ndep-doc\n\n%VERSION%\n1-1\n\n%FILENAME%\ndep-doc-1-1-any.pkg.tar.gz\n",
+          "%NAME%\nconsumer\n\n%VERSION%\n1-1\n\n%FILENAME%\nconsumer-1-1-any.pkg.tar.gz\n"
+        ]
+      ]
+    }
+  },
+  "pkg:build-selected/invalid-last": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:build-selected"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "error: no local package provides: unknown\n[pkg:build-selected] ERROR task failed\n",
+    "status": 1,
+    "calls": [],
+    "changes": {}
+  },
+  "pkg:build-selected/bad-file": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:build-selected"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "error: invalid package selection file: <fixture>/resource/requested\n[pkg:build-selected] ERROR task failed\n",
+    "status": 1,
+    "calls": [],
+    "changes": {}
+  },
+  "pkg:build-selected/empty-file": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:build-selected"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "No packages listed in <fixture>/resource/requested\n[pkg:build-selected] ERROR task failed\n",
+    "status": 1,
+    "calls": [],
+    "changes": {}
+  },
+  "pkg:build-selected/no-work": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:build-selected"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "No packages need building.\n",
+    "stderr": "",
+    "status": 0,
+    "calls": [
+      [
+        "bsdtar",
+        "<fixture>/resource",
+        "-cf",
+        "-",
+        "--format=pax",
+        "@<fixture>/resource/repo/local.db"
+      ]
+    ],
+    "changes": {}
+  },
+  "pkg:build-selected/force": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "pkg:build-selected",
+      "--force"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "==> Building: <fixture>/resource/recipes/library\n==> Publishing: dep\n==> Publishing: dep-doc\n==> Building: <fixture>/resource/recipes/client space\n==> Publishing: consumer\n",
+    "status": 0,
+    "calls": [
+      [
+        "bsdtar",
+        "<fixture>/resource",
+        "-cf",
+        "-",
+        "--format=pax",
+        "@<fixture>/resource/repo/local.db"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "RootDir"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "DBPath"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "Architecture"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "--repo-list"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "SigLevel"
+      ],
+      [
+        "mise",
+        "<fixture>/resource",
+        "run",
+        "repo:create"
+      ],
+      [
+        "mise",
+        "<fixture>/resource",
+        "run",
+        "chroot:create"
+      ],
+      [
+        "findmnt",
+        "<fixture>/resource",
+        "--noheadings",
+        "--output",
+        "OPTIONS",
+        "--target",
+        "<fixture>/resource"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkdir",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "--config",
+        "<fixture>/resource/custom.conf"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource",
+        "-Si",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkarchroot",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "mkarchroot",
+        "<fixture>/resource",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "install",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "install",
+        "<fixture>/resource",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "install",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "install",
+        "<fixture>/resource",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource/recipes/library",
+        "-p",
+        "<fixture>/resource/recipes/library/logs"
+      ],
+      [
+        "makechrootpkg",
+        "<fixture>/resource/recipes/library",
+        "-r",
+        "<fixture>/resource/build root",
+        "-c",
+        "-u",
+        "-x",
+        "failure",
+        "-D",
+        "<fixture>/resource",
+        "--",
+        "--cleanbuild"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource",
+        "-uV"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource",
+        "-uV"
+      ],
+      [
+        "bsdtar",
+        "<fixture>/resource",
+        "-cf",
+        "-",
+        "--format=pax",
+        "@<fixture>/resource/repo/local.db"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource",
+        "--help"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource",
+        "--wait-for-lock",
+        "<fixture>/resource/repo/local.db",
+        "<fixture>/resource/repo/dep-1-1-any.pkg.tar.gz",
+        "<fixture>/resource/repo/dep-doc-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "--",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource/recipes/client space",
+        "-p",
+        "<fixture>/resource/recipes/client space/logs"
+      ],
+      [
+        "makechrootpkg",
+        "<fixture>/resource/recipes/client space",
+        "-r",
+        "<fixture>/resource/build root",
+        "-c",
+        "-u",
+        "-x",
+        "failure",
+        "-D",
+        "<fixture>/resource",
+        "--",
+        "--cleanbuild"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource/repo",
+        "-Qp",
+        "--",
+        "./consumer-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "sort",
+        "<fixture>/resource",
+        "-uV"
+      ],
+      [
+        "bsdtar",
+        "<fixture>/resource",
+        "-cf",
+        "-",
+        "--format=pax",
+        "@<fixture>/resource/repo/local.db"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource",
+        "--help"
+      ],
+      [
+        "repo-add",
+        "<fixture>/resource",
+        "--wait-for-lock",
+        "<fixture>/resource/repo/local.db",
+        "<fixture>/resource/repo/consumer-1-1-any.pkg.tar.gz"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "--",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "DBPath"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "rm",
+        "-f",
+        "--",
+        "<fixture>/resource/host/sync/local.db",
+        "<fixture>/resource/host/sync/local.db.sig",
+        "<fixture>/resource/host/sync/local.files",
+        "<fixture>/resource/host/sync/local.files.sig"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "--",
+        "<fixture>/resource/host/sync/local.db",
+        "<fixture>/resource/host/sync/local.db.sig",
+        "<fixture>/resource/host/sync/local.files",
+        "<fixture>/resource/host/sync/local.files.sig"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "pacman",
+        "-Sy",
+        "--noconfirm"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource",
+        "-Sy",
+        "--noconfirm"
+      ]
+    ],
+    "changes": {
+      "build root": [
+        493,
+        "/"
+      ],
+      "build root/root": [
+        493,
+        "/"
+      ],
+      "build root/root/etc": [
+        493,
+        "/"
+      ],
+      "build root/root/etc/pacman.conf": [
+        420,
+        "[options]\nArchitecture = x86_64\n[fixture-core]\n\n[local]\nSigLevel = Required TrustedOnly\nServer = file://<fixture>/resource/repo\n"
+      ],
+      "host/sync/local.db": null,
+      "recipes/client space/logs": [
+        493,
+        "/"
+      ],
+      "recipes/library/logs": [
+        493,
+        "/"
+      ],
+      "repo/consumer-1-1-any.pkg.tar.gz": [
+        420,
+        "consumer"
+      ],
+      "repo/dep-1-1-any.pkg.tar.gz": [
+        420,
+        "dep"
+      ],
+      "repo/dep-doc-1-1-any.pkg.tar.gz": [
+        420,
+        "dep-doc"
+      ],
+      "repo/local.db": [
+        420,
+        [
+          "%NAME%\nconsumer\n\n%VERSION%\n1-1\n",
+          "%NAME%\ndep\n\n%VERSION%\n1-1\n\n%FILENAME%\ndep-1-1-any.pkg.tar.gz\n",
+          "%NAME%\ndep-doc\n\n%VERSION%\n1-1\n\n%FILENAME%\ndep-doc-1-1-any.pkg.tar.gz\n",
+          "%NAME%\nconsumer\n\n%VERSION%\n1-1\n\n%FILENAME%\nconsumer-1-1-any.pkg.tar.gz\n"
+        ]
+      ]
+    }
+  },
+  "chroot:create/create": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "chroot:create"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "",
+    "status": 0,
+    "calls": [
+      [
+        "findmnt",
+        "<fixture>/resource",
+        "--noheadings",
+        "--output",
+        "OPTIONS",
+        "--target",
+        "<fixture>/resource"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkdir",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "--config",
+        "<fixture>/resource/custom.conf"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource",
+        "-Si",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkarchroot",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "mkarchroot",
+        "<fixture>/resource",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "install",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "install",
+        "<fixture>/resource",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "<fixture>/resource/tmp/<temp>"
+      ]
+    ],
+    "changes": {
+      "build root": [
+        493,
+        "/"
+      ],
+      "build root/root": [
+        493,
+        "/"
+      ],
+      "build root/root/etc": [
+        493,
+        "/"
+      ],
+      "build root/root/etc/pacman.conf": [
+        420,
+        "[options]\nArchitecture = x86_64\n[fixture-core]\n"
+      ]
+    }
+  },
+  "chroot:create/denied": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "chroot:create"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "sudo: fixture authorization denied\n[chroot:create] ERROR task failed\n",
+    "status": 1,
+    "calls": [
+      [
+        "findmnt",
+        "<fixture>/resource",
+        "--noheadings",
+        "--output",
+        "OPTIONS",
+        "--target",
+        "<fixture>/resource"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkdir",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ]
+    ],
+    "changes": {}
+  },
+  "chroot:create/mount-error": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "chroot:create"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "error: unable to inspect chroot mount options: <fixture>/resource\n[chroot:create] ERROR task failed\n",
+    "status": 1,
+    "calls": [
+      [
+        "findmnt",
+        "<fixture>/resource",
+        "--noheadings",
+        "--output",
+        "OPTIONS",
+        "--target",
+        "<fixture>/resource"
+      ]
+    ],
+    "changes": {}
+  },
+  "chroot:create/nosuid": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "chroot:create"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "error: chroot filesystem is mounted nosuid: <fixture>/resource/build root\n       set CHROOT_BASE to a filesystem that permits setuid binaries\n[chroot:create] ERROR task failed\n",
+    "status": 1,
+    "calls": [
+      [
+        "findmnt",
+        "<fixture>/resource",
+        "--noheadings",
+        "--output",
+        "OPTIONS",
+        "--target",
+        "<fixture>/resource"
+      ]
+    ],
+    "changes": {}
+  },
+  "chroot:update/update": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "chroot:update"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "",
+    "status": 0,
+    "calls": [
+      [
+        "findmnt",
+        "<fixture>/resource",
+        "--noheadings",
+        "--output",
+        "OPTIONS",
+        "--target",
+        "<fixture>/resource"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkdir",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "mkdir",
+        "<fixture>/resource",
+        "-p",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "pacman-conf",
+        "<fixture>/resource",
+        "--config",
+        "<fixture>/resource/custom.conf"
+      ],
+      [
+        "pacman",
+        "<fixture>/resource",
+        "-Si",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "mkarchroot",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "mkarchroot",
+        "<fixture>/resource",
+        "-C",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root",
+        "base-devel",
+        "git",
+        "archlinux-keyring",
+        "cachyos-keyring"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "install",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "install",
+        "<fixture>/resource",
+        "-m",
+        "0644",
+        "<fixture>/resource/tmp/<temp>",
+        "<fixture>/resource/build root/root/etc/pacman.conf"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-f",
+        "<fixture>/resource/tmp/<temp>"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "arch-nspawn",
+        "<fixture>/resource/build root/root",
+        "pacman",
+        "-Syu",
+        "--noconfirm"
+      ],
+      [
+        "arch-nspawn",
+        "<fixture>/resource",
+        "<fixture>/resource/build root/root",
+        "pacman",
+        "-Syu",
+        "--noconfirm"
+      ]
+    ],
+    "changes": {
+      "build root": [
+        493,
+        "/"
+      ],
+      "build root/root": [
+        493,
+        "/"
+      ],
+      "build root/root/etc": [
+        493,
+        "/"
+      ],
+      "build root/root/etc/pacman.conf": [
+        420,
+        "[options]\nArchitecture = x86_64\n[fixture-core]\n"
+      ]
+    }
+  },
+  "chroot:destroy/decline": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "chroot:destroy"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "[chroot:destroy] ERROR task requires confirmation but there was nobody to ask; pass --yes to accept\n[chroot:destroy] ERROR task failed\n",
+    "status": 1,
+    "calls": [],
+    "changes": {}
+  },
+  "chroot:destroy/enter": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "chroot:destroy"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "\r\n\r\u001b[2K\u001b[?25l\u001b[?2026h\u001b[0mDelete the configured build chroot?\r\n\r\n\r\n \u001b[0m\u001b[38;5;7m\u001b[48;5;0m  Yes  \u001b[0m \u001b[0m\u001b[38;5;0m\u001b[48;5;7m  No  \u001b[0m\r\n\r\n\u001b[0m\u2190/\u2192\u001b[0m toggle\u001b[0m \u2022 \u001b[0my/n/enter\u001b[0m submit\r\n\u001b[0m\u001b[?2026l\u001b[?2026h\r\u001b[0J\u001b[6A\r\u001b[2K\u001b[1B\r\u001b[2K\u001b[1B\r\u001b[2K\u001b[1B\r\u001b[2K\u001b[1B\r\u001b[2K\u001b[1B\r\u001b[2K\u001b[1B\u001b[6A\u001b[?25h\u001b[0mDelete the configured build chroot?\u001b[0m No\r\n\u001b[0m\u001b[?2026l[chroot:destroy] ERROR aborted by user\r\n[chroot:destroy] ERROR task failed\r\n",
+    "stderr": "",
+    "status": 1,
+    "calls": [],
+    "changes": {}
+  },
+  "chroot:destroy/confirmed": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "--yes",
+      "chroot:destroy"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "",
+    "status": 0,
+    "calls": [
+      [
+        "findmnt",
+        "<fixture>/resource",
+        "--list",
+        "--raw",
+        "--noheadings",
+        "--output",
+        "TARGET"
+      ],
+      [
+        "sudo",
+        "<fixture>/resource",
+        "rm",
+        "-rf",
+        "--one-file-system",
+        "--",
+        "<fixture>/resource/build root"
+      ],
+      [
+        "rm",
+        "<fixture>/resource",
+        "-rf",
+        "--one-file-system",
+        "--",
+        "<fixture>/resource/build root"
+      ]
+    ],
+    "changes": {
+      "build root": null,
+      "build root/sentinel": null
+    }
+  },
+  "chroot:destroy/overlap": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "--yes",
+      "chroot:destroy"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "error: chroot overlaps published repository data: <fixture>/resource/build root/archives\n[chroot:destroy] ERROR task failed\n",
+    "status": 1,
+    "calls": [],
+    "changes": {}
+  },
+  "chroot:destroy/symlink": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "--yes",
+      "chroot:destroy"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "error: refusing unsafe CHROOT_DIR: <fixture>/resource/alias\n[chroot:destroy] ERROR task failed\n",
+    "status": 1,
+    "calls": [],
+    "changes": {}
+  },
+  "chroot:destroy/mounted": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "--yes",
+      "chroot:destroy"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "error: refusing to delete chroot containing a mount: <fixture>/resource/build root/mounted dir\n[chroot:destroy] ERROR task failed\n",
+    "status": 1,
+    "calls": [
+      [
+        "findmnt",
+        "<fixture>/resource",
+        "--list",
+        "--raw",
+        "--noheadings",
+        "--output",
+        "TARGET"
+      ]
+    ],
+    "changes": {}
+  },
+  "chroot:destroy/mount-error": {
+    "argv": [
+      "mise",
+      "run",
+      "--raw",
+      "--skip-tools",
+      "--yes",
+      "chroot:destroy"
+    ],
+    "cwd": "<fixture>/resource/recipes/client space",
+    "stdout": "",
+    "stderr": "error: unable to inspect mounts before deleting: <fixture>/resource/build root\n[chroot:destroy] ERROR task failed\n",
+    "status": 1,
+    "calls": [
+      [
+        "findmnt",
+        "<fixture>/resource",
+        "--list",
+        "--raw",
+        "--noheadings",
+        "--output",
+        "TARGET"
+      ]
+    ],
+    "changes": {}
+  }
+}
