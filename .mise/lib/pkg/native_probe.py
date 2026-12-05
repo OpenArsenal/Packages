@@ -76,6 +76,11 @@ def local_database(db: Path) -> None:
         if directory == marker:
             continue
         try:
+            if directory.name == "CACHY_UPDATE_NOTICE":
+                # CachyOS pacman keeps its last notice ID beside the package records.
+                if not stat.S_ISREG(directory.lstat().st_mode):
+                    raise ValueError
+                continue
             descriptor(read_record(directory / "desc"), os.fsencode(directory.name))
             files = directory / "files"
             if not files.is_file():

@@ -54,11 +54,20 @@ def configured(tmp_path, level="Never"):
         "unreadable",
         "bad-sync",
         "partial-sync",
+        "notice-symlink",
+        "notice-directory",
     ],
 )
 def test_lookup(tmp_path, case):
     sync, local, config = configured(tmp_path)
     desc = local / "installed-only-1-1/desc"
+    notice = local / "CACHY_UPDATE_NOTICE"
+    if case == "notice-symlink":
+        notice.symlink_to(local / "ALPM_DB_VERSION")
+    elif case == "notice-directory":
+        notice.mkdir()
+    else:
+        notice.write_bytes(b"fixture-notice-id\n")
     if case in {"empty", "absent"}:
         shutil.rmtree(local)
         if case == "empty":
