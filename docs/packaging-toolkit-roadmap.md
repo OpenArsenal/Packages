@@ -1212,13 +1212,29 @@ The five baseline prune race failures on Btrfs have a reproduced cause and a
 focused fix tested in a disposable copy. Deployment qualification of the
 repair remains open. [Phase 7 recovery investigation](phase7-prune-recovery.md)
 
-## Phase 9 review checkpoint
+## Phase 9 cutover and qualification
 
-The audit and pinned second-consumer reference are ready for review. No
-production cutover is included. See the [caller inventory, replay and rollback
-plan](phase9-consumer-compatibility.md) for the local-only pin, the Bats setup
-coupling, and the empty-URL installed-selection finding. A separate toolkit
-repository remains a review decision.
+Pinned inclusion is the supported way for a second checkout to use the toolkit.
+Extraction is deferred. The signed tested implementation is
+`256bf1530051ea657f3bdb546c6532bedd0c60cd`; it includes the local-only
+`d2523add` empty-URL fix to the native probe. Installing only uv no longer
+runs the Bats installer. The normal shared test task provisions the pinned
+test libraries before Bats. Installed selection now accepts an empty optional
+URL and still preserves the saved file and its mode on malformed metadata.
+
+The independent Arch consumer built and published the dependency and the
+consumer, then refreshed its private sync database once. Both 22-case
+consumer replays passed (mise 2026.11.14 and 2026.12.3), including both
+`ollama-cuda12` outcomes. Arch and CachyOS each passed 504 native tests
+offline with the CI namespace launcher. Guarded Bats (88 cases), package
+contracts, and static checks passed. No production resources were used.
+
+Roll back the two implementation commits independently with signed reverts.
+Keep `d2523add` when rolling back to the audited pin and recover selection or
+publication state separately from Git. The [caller inventory, exact commands,
+archive checks, and rollback detail](phase9-consumer-compatibility.md) record
+the limits of the qualification. A deployed consumer's signing policy and
+a real CachyOS devtools build were not part of this second-consumer run.
 
 ## Architectural decisions
 

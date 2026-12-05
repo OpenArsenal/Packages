@@ -82,3 +82,93 @@ The `ollama-cuda12` regression uses the pinned recipe copied into the consumer, 
 After review, use independent signed commits for the two production changes, with tests in the same commit as each change. Revert the setup change together with its CI/docs changes if test setup regresses. Revert the installed-selection change independently if provenance behavior differs, and inspect or restore any already-saved selection separately. To roll back a consumer pin, stop cooperating writers, point its include at the previous **qualified** checkout, provision or verify that checkout's own environment, validate tasks, and run previews before resuming. Do not roll below the empty-URL probe fix on hosts with those descriptors. A Git revert does not restore archives, indexes, chroots or host cache. Follow the [Phase 8 rollback guide](phase8-build-chroot.md) and [prune recovery guide](phase7-prune-recovery.md) for external writes.
 
 Ponytail Review verdict is to approve the narrow cutover only after its gates, not distribution. Fresh real devtools builds, signatures for a deployed second repository, deployment-filesystem recovery and distribution rights remain separate qualification work. Nothing in this checkpoint authorizes a push, PR, merge, release or shared toolkit repository.
+
+## Approved cutover and signed qualification
+
+The pre-cutover observations above remain frozen at `d2523add`. The approved implementation was tested at **`256bf1530051ea657f3bdb546c6532bedd0c60cd`**, with its SSH signature verified. It includes `c56ef866` (explicit Bats setup) and inherits `d2523add` (the local-only native probe fix). The reference and documentation commits after that pin do not change the tested runtime tree.
+
+- A fresh mise data directory installed only uv 0.13.10 and provisioned the locked Python environment without creating `.mise/vendor/bats`. Installing Bats and ShellCheck still did not create it. The normal `mise run test:all` then provisioned the three pinned libraries via the shared `test` dependency. The Bats job in CI uses that same entrypoint. Package-only regressions and the targeted shared unit/integration tasks do not load the vendor libraries, so they do not get a new network prerequisite.
+- Installed selection now accepts only this one exception to the nonempty-stanza check. It still rejects a missing, empty, wrong, or duplicated required identity/Packager field, or an unrelated truncated stanza. The real pacman test checks preview preserves the original bytes and mode 0640, apply atomically replaces the list in mode 0600, and malformed input preserves both the original bytes and mode in preview and apply. The pinned consumer replay uses the same empty-URL descriptor as the pre-cutover reference.
+- The consumer replay passed 22 cases on mise 2026.11.14 and 2026.12.3, now with four expected refusals per run. Both `ollama-cuda12` cases still gate the update. Staging the newer recipe with an unavailable dependency exited 0 with a deferral, and deleting the disposable DB marker exited 1 without starting the next recipe.
+- The guarded clean-checkout run passed 72 shared and 16 package Bats tests, 8 Python package-contract unit tests, and the checks of 153 recipes, 166 source checksums, 22 install-hook references and 33 launchers. The host-command guard was not reached. ShellCheck, Bash syntax, workflow stdlib-Python syntax, actionlint, and mise task validation at root and package scope passed. The two mise versions validated 30 root and 32 package-scope definitions.
+
+### Offline native suite and complete-diff review
+
+Both distributions passed **504 native Python tests**, Ruff lint and Ruff format on the signed pin. Arch used `archlinux/archlinux@sha256:b7bc5f08ba48a6387964fa4de01641766c8fe10d72b1afbe12517de6c0c590d8` with CPython 3.14.10-1 and pacman 7.1.0.r9.g54d9411-4. CachyOS used `cachyos/cachyos-v3@sha256:9ff462b468c462138a3af9c19e214916b9e7b6cc5dbf2752cde4cc6e27df84e2` with CPython 3.14.10-3 and pacman 7.1.0.r9.g54d9411-6. Both used the unchanged `uv.lock` (SHA-256 `e7615a056b085c4d2db66447ab7a126e01dfa1b165a727f47b86bcb4410eff3b`).
+
+Export the provisioned guest root, omitting device nodes, with the prepared checkout at `/work/toolkit` and its environment at the installed path. Use the CI namespace shape, with native test scratch on tmpfs:
+
+```sh
+env -i PATH=/usr/bin:/bin bwrap --unshare-all --unshare-user --new-session \
+  --die-with-parent --cap-drop ALL --ro-bind "$rootfs" / \
+  --bind "$rootfs/work" /work --bind "$rootfs/home/toolkit" /home/toolkit \
+  --dev /dev --proc /proc --tmpfs /run --tmpfs /tmp --chdir /work/toolkit \
+  --setenv HOME /home/toolkit --setenv MISE_OFFLINE true \
+  --setenv MISE_TRUSTED_CONFIG_PATHS /work /usr/bin/bash -euc '
+    mise run --skip-tools py:lint
+    mise run --skip-tools py:fmt --check
+    mise run --skip-tools py:test
+  '
+```
+
+A Docker-only unprivileged runner denied the probe's nested `/proc` mount. Both distros failed the ten namespace-dependent tests there, and the updater correctly refused to treat that inspection error as a miss. The offline namespace runs passed those cases without changing the probe or lowering its guards.
+
+Ponytail Review compared the complete branch with fetched `origin/main` at `fedc7d3085381ec2125f172e9935506eec2d693c`. No blocking change was found for pinned inclusion. The two URL exceptions are narrow and scoped to different parser contracts. The inherited `d2523add` probe still rejects incomplete required fields, duplicate keys, unsafe filenames, and inspection errors. The installed-selection change leaves traversal and the atomic writer untouched. The Bats change disconnects uv setup from test downloads without adding a runtime path or new dependency. Package trees, the Python dependency graph, and the lock and trust adapters are unchanged.
+
+### Real Arch build with independent Git and pacman state
+
+The [real-build fixture](../tests/fixtures/phase9-consumer/qualify-build.sh) uses real mise, devtools, libalpm, makepkg, repo-add and pacman. Root privileges are confined to a dedicated Arch systemd container with no host binds. It initializes the guest's distro keyring, keeps required trusted distro package signatures, and redirects only the disposable guest's default pacman configuration to the consumer. The fixture repository uses unsigned test archives. Their package code is generated in a separate Git working tree. The consumer recipe copies data from a file installed by its dependency, so it cannot finish if that dependency isn't really installed.
+
+Root `mise run --skip-tools pkg:plan` ordered `phase9-dependency` before `phase9-consumer`. From `recipes/phase9-consumer`, `mise run --skip-tools pkg:build` created the real chroot, built and published the dependency, installed it, then built and published the consumer. The fixture verified both `%FILENAME%` entries against native archive queries and read the dependency's payload from the consumer archive. Replanning produced no work.
+
+The guest's `pacman-conf DBPath` resolved to `/work/consumer/host-db`, and `pacman -Sl satellite` listed both packages at `1-1`. Exactly one `pacman -Sy --noconfirm` was logged in the consumer's log after both publications. The private sync DB matched the published index byte-for-byte, the unrelated sync sentinel survived, and checksums of the default guest sync DBs were unchanged. No production repositories, chroots, or sync databases were mounted.
+
+| Verified output | SHA-256 from this run |
+| --- | --- |
+| `phase9-dependency-1-1-any.pkg.tar.zst` | `ea039ed130437af0e2decd39cbf9036b215a2843bfa1bcd2340c41d59b88442f` |
+| `phase9-consumer-1-1-any.pkg.tar.zst` | `b797f0a95ee8b816f28eea86ad5cfd5d5c592ac4e1a53ad6a5aea98d9d6e9d05` |
+| Published index and refreshed `host-db/sync/satellite.db` | `60225b67cf15b1c0d308721a681ebcd5e8990c1f9168822e5dac459d1d81f43c` |
+
+Reproduce from the review branch. Use a fresh disposable guest and never mount a host pacman directory or the checkout into it. The commands use the pinned Arch image, an executable temporary filesystem for uv builds, and a guest-local 1024-task limit to avoid the PID pressure seen in Phase 8. The real build also used `btrfs-progs` because the guest's backing filesystem was Btrfs.
+
+```sh
+pin=256bf1530051ea657f3bdb546c6532bedd0c60cd
+git verify-commit "$pin"
+fixture_dir=$(mktemp -d /tmp/openarsenal-phase9-build.XXXXXXXX)
+git bundle create "$fixture_dir/toolkit.bundle" refactor/toolkit-consumer-compatibility
+guest=openarsenal-phase9-replay
+image=docker.io/archlinux/archlinux@sha256:b7bc5f08ba48a6387964fa4de01641766c8fe10d72b1afbe12517de6c0c590d8
+docker run -d --name "$guest" --pids-limit 2048 --privileged --cgroupns private \
+  --tmpfs /run --tmpfs /tmp:exec,mode=1777 "$image" /sbin/init
+# After the guest's /run/systemd/private socket is ready:
+docker exec "$guest" systemctl set-property --runtime init.scope TasksMax=1024
+docker exec "$guest" pacman -Syu --noconfirm --needed \
+  base-devel git python mise ninja jq pacman-contrib devtools btrfs-progs
+docker exec "$guest" bash -euc '
+  useradd --uid 60001 --create-home toolkit
+  install -d -o toolkit -g toolkit /work
+  touch /work/.phase9-disposable
+'
+docker exec -i "$guest" bash -euc 'cat > /work/toolkit.bundle' < "$fixture_dir/toolkit.bundle"
+docker exec -u toolkit "$guest" git clone --branch refactor/toolkit-consumer-compatibility \
+  /work/toolkit.bundle /work/toolkit
+docker exec -u toolkit "$guest" git -C /work/toolkit switch --detach "$pin"
+docker exec -u toolkit -w /work/toolkit "$guest" bash -euc '
+  mise trust .mise/config.toml
+  mise install aqua:astral-sh/uv
+  test ! -e .mise/vendor/bats
+  mise run --skip-tools py:sync --dev
+  test ! -e .mise/vendor/bats
+'
+docker exec -i "$guest" bash -xs -- "$pin" \
+  < tests/fixtures/phase9-consumer/qualify-build.sh
+docker rm -f "$guest"
+```
+
+For the 22-case replay, use the signed pin in the earlier clone command, and pass `"$pin"` as the second argument to `replay.py`. The pre-cutover pin remains the default for historical replay.
+
+### Rollback and scope
+
+Keep pinned inclusion in this repository. Do not create or publish a separate toolkit repository. For a code rollback, revert the installed-selection change and its regression in one signed revert if needed. Revert the Bats setup change together with its docs and CI wiring if needed. Neither requires reverting `d2523add`. A consumer can stop writers and switch to the audited `d2523add` pin, then validate the included tasks and the toolkit-owned environment before previewing operations. The old pin restores the optional-URL selection refusal and the Bats install hook. Do not point an active consumer at `origin/main` while that ref still lacks the native empty-URL fix.
+
+Discard disposable test state rather than restoring it. In a deployed consumer, reverting code does not undo selection writes or a partial publication. Restore the selection file separately if needed. Restore matching archives, signatures and both indexes together under the cooperating resource lock before refreshing the consumer's configured sync database. The real build qualifies an unsigned test repository on Arch, not the signing policy of a deployed second repository. Native devtools lifecycle qualification for CachyOS remains outside this second-consumer run.

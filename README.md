@@ -244,6 +244,13 @@ Selection first takes recipes with a unique qualifying output. It then checks
 shared outputs in filesystem-byte order, preferring an exact directory name
 among actual providers. The saved list follows recipe traversal order.
 
+## Use the toolkit from another repository
+
+Pin an exact toolkit Git commit and include only its task directory. Keep your
+recipes, selection, repository paths, chroot, and resource lock in your own
+mise configuration. Keep the locked Python environment in the toolkit
+checkout. See the [consumer configuration and qualification guide](docs/phase9-consumer-compatibility.md).
+
 ## Tests and contributions
 
 Tests run at two levels. From the repository root:
