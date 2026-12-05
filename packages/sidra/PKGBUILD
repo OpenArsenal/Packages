@@ -1,5 +1,5 @@
 pkgname=sidra
-pkgver=1.3.2
+pkgver=1.3.3
 _electron='electron44-castlab'
 pkgrel=1
 pkgdesc='An elegant Apple Music desktop client for Linux'
@@ -22,8 +22,8 @@ optdepends=(
 )
 conflicts=('sidra-bin' 'sidra-git')
 source=("sidra-${pkgver}.tar.gz::${url}/archive/refs/tags/${pkgver}.tar.gz")
-sha256sums=('3f2a3983311b0f62a2839ca97e2f1d056635871adf98e19d42bf99f51f31d55e')
-b2sums=('d00dfc9aedc6c2398582472c1c0f2b3f67a0ad3c86929c09aaa3e2118b4a6308d259af40bbb8ce9747f785880a5aaf00d178fc46a3ece705cb10d25e4dbcdb1c')
+sha256sums=('cf99487fb87db1ad8211ca77ddf6f9c003c124db48144ce329bd8e314589a79e')
+b2sums=('249f335c0d8abdc0afc274d103eabd7001e9b5df9d160342ac477b7e15333dab65427b049f073d0ddf6414c93e4b22fa4aa02ea1df18479ebfb85f434b347649')
 
 _patch_browserwindow_icons() {
   local _file
