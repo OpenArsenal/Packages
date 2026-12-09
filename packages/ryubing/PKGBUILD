@@ -1,5 +1,5 @@
 pkgname=ryubing
-pkgver=1.3.3
+pkgver=1.4.0
 pkgrel=1
 pkgdesc='Experimental Nintendo Switch emulator written in C# (Ryubing fork of Ryujinx)'
 arch=('x86_64' 'aarch64')
@@ -7,7 +7,7 @@ url='https://ryujinx.app'
 license=('MIT')
 
 depends=(
-  'dotnet-runtime-9.0'
+  'dotnet-runtime-10.0'
   'ffmpeg'
   'glew'
   'gtk3'
@@ -22,15 +22,10 @@ depends=(
   'libxrandr'
   'openal'
   'libpulse'
-  'sdl2'
-  'sdl2_mixer'
+  'sdl3'
   'sndio'
   'systemd-libs'
   'vulkan-icd-loader'
-)
-
-makedepends=(
-  'dotnet-sdk-9.0'
 )
 
 optdepends=(
@@ -41,9 +36,16 @@ provides=('ryubing' 'ryujinx')
 conflicts=('ryubing-git' 'ryujinx' 'ryujinx-git')
 options=('!strip')
 
-source=("${pkgname}-${pkgver}.tar.gz::https://git.ryujinx.app/ryubing/ryujinx/archive/${pkgver}.tar.gz")
-sha256sums=('d3bbd9f9f00b09d4e40b498c44ad4b6dac606be8be33814051478dc785206387')
-b2sums=('SKIP')
+source=("${pkgname}-${pkgver}.tar.gz::https://git.ryujinx.app/projects/Ryubing/archive/${pkgver}.tar.gz")
+sha256sums=('4472fc7ab24a0cc4b1d081c1b2bf842e0a0836d921e484b6c3c755687984ad45')
+# The upstream resolver requires SDK 10.0.301 or a later .NET 10 feature band.
+_sdkver=10.0.405
+_sdkurl="https://builds.dotnet.microsoft.com/dotnet/Sdk/${_sdkver}"
+source_x86_64=("$_sdkurl/dotnet-sdk-${_sdkver}-linux-x64.tar.gz")
+source_aarch64=("$_sdkurl/dotnet-sdk-${_sdkver}-linux-arm64.tar.gz")
+noextract=("dotnet-sdk-${_sdkver}-linux-x64.tar.gz" "dotnet-sdk-${_sdkver}-linux-arm64.tar.gz")
+sha512sums_x86_64=('04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5')
+sha512sums_aarch64=('edd11c67120c01ca567547f5eaf018fbff6dad7f3bf09b2528b81f4e52c99aec931be3a486552578b988937ef3fabf7a097e9d9fdc91473c79503ae3cee8d7bb')
 
 _get_runtime() {
   case "$CARCH" in
@@ -63,26 +65,22 @@ _srcdir() {
     sed 's#/src/Ryujinx/Ryujinx.csproj$##'
 }
 
-prepare() {
-  cd "$(_srcdir)"
-
-  # The 1.3.3 release tarball still contains stale GitLab-style NuGet feeds.
-  # The UpdateClient feed now 404s and breaks restore, so remove it.
-  if [[ -f nuget.config ]]; then
-    sed -i \
-      -e 's#https://git.ryujinx.app/api/v4/projects/17/packages/nuget/index.json#https://git.ryujinx.app/api/packages/projects/nuget/index.json#g' \
-      -e '/<add key="Ryujinx.UpdateClient"/d' \
-      nuget.config
-
-    sed -i \
-      '/<packageSource key="Ryujinx.UpdateClient">/,/<\/packageSource>/d' \
-      nuget.config
-  fi
-
+_set_dotnet_env() {
+  export DOTNET_ROOT="$srcdir/dotnet-sdk"
+  export PATH="$DOTNET_ROOT:$PATH"
   export DOTNET_CLI_TELEMETRY_OPTOUT=1
   export DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
   export DOTNET_CLI_HOME="$srcdir/dotnet-home"
   export NUGET_PACKAGES="$srcdir/nuget"
+}
+
+prepare() {
+  cd "$(_srcdir)"
+
+  mkdir -p "$srcdir/dotnet-sdk"
+  tar -xzf "$srcdir/dotnet-sdk-${_sdkver}-$(_get_runtime).tar.gz" -C "$srcdir/dotnet-sdk"
+
+  _set_dotnet_env
 
   dotnet restore "src/Ryujinx/Ryujinx.csproj" \
     -r "$(_get_runtime)" \
@@ -92,10 +90,7 @@ prepare() {
 build() {
   cd "$(_srcdir)"
 
-  export DOTNET_CLI_TELEMETRY_OPTOUT=1
-  export DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
-  export DOTNET_CLI_HOME="$srcdir/dotnet-home"
-  export NUGET_PACKAGES="$srcdir/nuget"
+  _set_dotnet_env
 
   dotnet publish "src/Ryujinx/Ryujinx.csproj" \
     -c Release \
@@ -118,7 +113,7 @@ package() {
 
   install -Dm755 /dev/stdin "$pkgdir/usr/bin/ryubing" <<'EOF'
 #!/bin/sh
-export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-x11}"
+export SDL_VIDEO_DRIVER="${SDL_VIDEO_DRIVER:-${SDL_VIDEODRIVER:-x11}}"
 
 if [ -x /usr/lib/ryubing/Ryujinx ]; then
   exec /usr/lib/ryubing/Ryujinx "$@"
