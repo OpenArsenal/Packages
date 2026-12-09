@@ -1,6 +1,6 @@
 pkgbase = ktailctl
 	pkgdesc = GUI to monitor and manage Tailscale
-	pkgver = 0.22.4
+	pkgver = 0.23.1
 	pkgrel = 1
 	url = https://github.com/f-koehler/KTailctl
 	install = ktailctl.install
@@ -35,12 +35,11 @@ pkgbase = ktailctl
 	depends = qt6-declarative
 	depends = qt6-svg
 	depends = tailscale
+	depends = threadweaver
 	optdepends = qt6-wayland: native Wayland platform plugin support
-	source = ktailctl-0.22.4-tag.tar.gz::https://github.com/f-koehler/KTailctl/archive/refs/tags/v0.22.4.tar.gz
-	source = ktailctl-wrapper-vendor-v0.22.4.tar.gz::https://github.com/f-koehler/KTailctl/releases/download/v0.22.4/ktailctl-wrapper-vendor-v0.22.4.tar.gz
-	source = kirigami-navigation-warnings.patch::https://github.com/ran-dall/KTailctl/commit/1bad83efc785c0523a2dc123b71324dfe4967fe0.patch
-	sha256sums = 67fa36166fe457bab4a886a6d4371eb41ef535ed2ac0e1103cc98403dfbae296
-	sha256sums = ecf3a6e283c63d961816e8ee864f83eae7ff6fe3328aae402e5f069be8a95a71
-	sha256sums = a78e40f1fa98da2b7ddb681f05268e1228256aed3fa20955e620d2d1105349e1
+	source = ktailctl-0.23.1-tag.tar.gz::https://github.com/f-koehler/KTailctl/archive/refs/tags/v0.23.1.tar.gz
+	source = ktailctl-wrapper-vendor-v0.23.1.tar.gz::https://github.com/f-koehler/KTailctl/releases/download/v0.23.1/ktailctl-wrapper-vendor-v0.23.1.tar.gz
+	sha256sums = 915eeec301da56d70f4cc4e1b63eea0353b92998e6a330c3eafba40e24e94b51
+	sha256sums = cbdcb13b1438fbff47aedb14720af650827fb3d8a36a00a8d72aa3311c7cd2a9
 
 pkgname = ktailctl
