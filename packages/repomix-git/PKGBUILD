@@ -1,7 +1,7 @@
 # Maintainer: <you>
 
 pkgname=repomix-git
-pkgver=1.19.0.r59.ga4dbfd8
+pkgver=1.19.0.r101.g597d877
 pkgrel=1
 pkgdesc="Pack a repository into a single AI-friendly file (CLI) (git)"
 arch=('any')
