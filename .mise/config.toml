@@ -51,9 +51,9 @@ description = "List available tasks"
 run = "mise tasks"
 
 [tasks.test]
-description = "Run shared Bats unit and packaging workflow tests (no package-specific suites)"
+description = "Run all tests"
 depends = ["test:install-libs"]
-run = "bats tests/bats"
+run = ["bats tests/bats", "mise run test:contracts", "mise run test:regressions"]
 
 [tasks."test:unit"]
 description = "Run isolated shared dependency logic tests"
@@ -63,6 +63,13 @@ run = "bats tests/bats/unit.bats"
 description = "Run shared packaging workflow integration tests with mocked external tools"
 run = "find tests/bats -maxdepth 1 -name '*.bats' ! -name unit.bats -exec bats {} +"
 
-[tasks."test:all"]
-description = "Run the root shared suite and then the package-root test suite"
-run = ["mise run test", "cd packages && mise run test"]
+[tasks."test:contracts"]
+description = "Validate every package recipe and execute reusable capability contracts"
+run = [
+  "python3 -m unittest discover -s tests/contracts -p 'test_*.py'",
+  "python3 tests/contracts/check.py all",
+]
+
+[tasks."test:regressions"]
+description = "Run package-specific Bats regressions once, including shared variant suites"
+run = "bats tests/packages"

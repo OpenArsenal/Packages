@@ -10,21 +10,7 @@ for every PKGBUILD. Tests are split by the lowest useful level:
 | Manifest | All `*-flags-wrapper.sh` and known update scripts are registered; mapped updater and hook regressions still exist | `python3 tests/contracts/check.py registry` |
 | Specific | Mock-backed updater, install-hook, source ordering and restoration behavior that cannot safely be inferred from file names | `bats tests/packages` |
 
-Run the package testing tasks from the top-level `packages/` directory:
-
-```sh
-cd packages
-mise run test:contracts     # Contract harness unit tests + universal/capability checks
-mise run test:regressions   # All specialized package Bats tests
-mise run test               # Both package groups
-```
-
-The sole package `mise.toml` is `packages/mise.toml`; its tasks also apply
-in package subdirectories. From the **repository root**, `mise run test` runs
-only shared Bats tests, while `mise run test:all` explicitly runs the shared
-and package-root test groups. CI runs shared tooling separately from the
-package-root `mise run test` entrypoint, which runs both contracts and
-regressions once.
+Run `mise run test:contracts` or `mise run test:regressions` from the repository root. `mise run test` runs all suites.
 
 The existing `tests/check-local-source-checksums.py` is **reused**, not
 reimplemented: it validates source files against `.SRCINFO` checksums and

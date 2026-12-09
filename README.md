@@ -103,7 +103,6 @@ The pacman database may also have its normal `.db` and `.files` links. There is 
 | --- | --- |
 | [`packages/`](packages/) | Per-package `PKGBUILD`, `.SRCINFO`, and optional `.nvchecker.toml`, patches, hooks, or update scripts |
 | [`.mise/config.toml`](.mise/config.toml), [`.mise/tasks/`](.mise/tasks/) | Configuration and packaging/maintenance commands |
-| [`packages/mise.toml`](packages/mise.toml) | Package-specific test task entrypoints |
 | [`tests/bats/`](tests/bats/) | Shared packaging-tool tests |
 | [`tests/contracts/`](tests/contracts/) | Universal package checks and registered capability contracts |
 | [`tests/packages/`](tests/packages/) | Package-specific Bats regressions |
@@ -246,34 +245,13 @@ among actual providers. The saved list follows recipe traversal order.
 
 ## Tests and contributions
 
-Tests run at two levels. From the repository root:
-
-```sh
-mise run test       # Shared Bats tooling tests
-mise run test:all   # Shared tests, then package contracts and regressions
-mise run lint:shell # Opt-in ShellCheck for Bash helpers and mise task scripts
-```
-
-The shared `test` task runs `test:install-libs` before Bats, and `test:all`
-runs that same shared task. The installer fetches the pinned `bats-support`,
-`bats-assert`, and `bats-file` into the ignored `.mise/vendor/bats/` directory
-on first use. For direct Bats runs that load these libraries, run
-`mise run test:install-libs` first and use the configured `BATS_LIB_PATH`.
-
-To run only package-level checks:
-
-```sh
-cd packages
-mise run test       # Package contracts and specialized regressions
-```
-
-The package-level tasks are inherited in package subdirectories; they still run the full package test group. [GitHub Actions](.github/workflows/tests.yml) runs the shared tests and package-level tests in separate jobs. Most tests use fixtures and mocked external tools; **passing CI is not a substitute for an actual package build**.
+Run all tests from the repository root with `mise run test`. Individual suites are available through `test:unit`, `test:integration`, `test:contracts`, and `test:regressions`.
 
 When contributing a recipe or making a packaging change:
 
 1. Edit or add `packages/<name>/PKGBUILD` and its generated `.SRCINFO`. Add `.nvchecker.toml` when upstream update checks are supported.
 2. On an Arch host with `makepkg`, verify metadata with `bash tests/check-srcinfo.sh packages/<name>` (replace `<name>` with the actual directory).
-3. Run `mise run test:all`. For wrappers, custom update scripts, or install hooks, add the relevant contract registration and focused regression tests described in the [package contract guide](tests/contracts/README.md).
+3. Run `mise run test`. For wrappers, custom update scripts, or install hooks, add the relevant contract registration and focused regression tests described in the [package contract guide](tests/contracts/README.md).
 4. Open a [pull request](https://github.com/OpenArsenal/Packages/pulls) with the change and any relevant build/test notes.
 
 Report packaging or tooling problems in [GitHub Issues](https://github.com/OpenArsenal/Packages/issues).
