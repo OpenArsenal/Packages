@@ -61,7 +61,7 @@ run = "bats tests/bats/unit.bats"
 
 [tasks."test:integration"]
 description = "Run shared packaging workflow integration tests with mocked external tools"
-run = "bats tests/bats/build-planning.bats tests/bats/chroot-config.bats tests/bats/file-scans.bats tests/bats/package-metadata.bats tests/bats/package-selection.bats tests/bats/repo-maintenance.bats tests/bats/safe-operations.bats tests/bats/source-integrity.bats"
+run = "find tests/bats -maxdepth 1 -name '*.bats' ! -name unit.bats -exec bats {} +"
 
 [tasks."test:all"]
 description = "Run the root shared suite and then the package-root test suite"
