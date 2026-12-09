@@ -67,10 +67,30 @@ if tool == "pacman":
         case ["-Sl", "--", "fixture"]:
             sys.stdout.write((root / "sync").read_text())
             exit(int(os.environ.get("SYNC_STATUS", "0")))
-        case ["-Qi" | "-Si", name] | ["-Qi" | "-Si", "--", name]:
-            if name == os.environ.get("FAIL_INFO"):
-                exit(47)
-            print("Packager : Fixture Packager")
+        case ["-Qi" | "-Si" as mode, *targets]:
+            override = root / f"info{mode}"
+            if override.is_file():
+                sys.stdout.buffer.write(override.read_bytes())
+                sys.exit(0)
+            targets = targets[1:] if targets[:1] == ["--"] else targets
+            sync = mode == "-Si"
+            rows = (root / ("sync" if sync else "installed")).read_text().splitlines()
+            versions = {
+                f"{fields[0]}/{fields[1]}" if sync else fields[0]: fields[
+                    2 if sync else 1
+                ]
+                for row in rows
+                if len(fields := row.split()) >= (3 if sync else 2)
+            }
+            for target in targets:
+                if target == os.environ.get("FAIL_INFO") or target not in versions:
+                    sys.exit(47)
+                if sync:
+                    print(f"Repository : {target.split('/')[0]}")
+                print(
+                    f"Name : {target.rsplit('/', 1)[-1]}\nVersion : {versions[target]}"
+                )
+                print("Packager : Fixture Packager\n")
         case _:
             exit(97)
     exit(0)

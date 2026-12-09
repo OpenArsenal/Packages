@@ -31,7 +31,7 @@ def test_first_bad_descriptor_is_byte_ordered(monkeypatch, tmp_path):
         "installed_selection.query", lambda *a, **kw: os.fsencode(tmp_path)
     )
     with pytest.raises(ValueError, match="descriptor: a$"):
-        qualifying({b"z", b"a"}, {b"z": b"1", b"a": b"1"}, "test")
+        qualifying({b"z", b"a"}, {b"z": b"1", b"a": b"1"}, {}, "test")
 
 
 @pytest.mark.parametrize("interrupted", [False, True])

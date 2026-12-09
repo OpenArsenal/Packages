@@ -222,7 +222,14 @@ def test_selection_bash_contract(consumer, case):
         SYNC_STATUS="37" if case == "partial" else "0",
         FAIL_INFO="fixture/unique" if case == "race" else "",
     )
-    assert corrected == result
+    if case == "race":
+        assert corrected == (
+            1,
+            b"",
+            b"error: unable to read repository package metadata: fixture/shared, fixture/unique\n",
+        )
+    else:
+        assert corrected == result
     assert (saved.read_bytes(), saved.stat().st_mode) == before
     match case:
         case "apply" | "empty-apply":
@@ -258,6 +265,117 @@ def test_selection_bash_contract(consumer, case):
             )
     assert saved.read_bytes() == b"# original\n"
     assert saved.stat().st_mode & 0o777 == 0o640
+
+
+@pytest.mark.parametrize(
+    ("mode", "case"),
+    [
+        (mode, case)
+        for mode in ("-Qi", "-Si")
+        for case in (
+            "reordered",
+            "incomplete",
+            "duplicate",
+            "wrong-name",
+            "wrong-version",
+            "duplicate-field",
+            "truncated",
+            "no-packager",
+            "missing-target",
+        )
+    ]
+    + [("-Si", "wrong-repo")],
+)
+def test_selection_metadata_batches(consumer, mode, case):
+    for name in ("alpha", "beta"):
+        recipe(consumer, name, name, (name,))
+        local_descriptor(consumer / "fixture db", name, "1-1")
+    (consumer / "installed").write_text("alpha 1-1\nbeta 1-1\n")
+    (consumer / "sync").write_text("fixture alpha 2-1\nfixture beta 2-1\n")
+    saved = consumer / "saved selection"
+    saved.write_bytes(b"# original\n")
+    saved.chmod(0o640)
+    sync = mode == "-Si"
+    repo, version = ("Repository : fixture\n", "2-1") if sync else ("", "1-1")
+    alpha = f"{repo}Name : alpha\nVersion : {version}\nPackager : Fixture Packager\n\n"
+    beta = (
+        f"{repo}Name : beta\nVersion : {version}\n"
+        "Optional Deps : one: reason\n                two: another reason\n"
+        "Packager : Different Packager\n\n"
+    )
+    output = {
+        "reordered": beta + alpha,
+        "incomplete": alpha,
+        "duplicate": alpha + alpha,
+        "wrong-name": alpha + beta.replace("Name : beta", "Name : unexpected"),
+        "wrong-version": alpha + beta.replace(f"Version : {version}", "Version : 9-1"),
+        "duplicate-field": alpha
+        + beta.replace("Packager :", "Packager : Other\nPackager :"),
+        "truncated": alpha + beta[:-1],
+        "no-packager": alpha + beta.replace("Different Packager", "None"),
+        "wrong-repo": alpha
+        + beta.replace("Repository : fixture", "Repository : earlier"),
+    }
+    if case != "missing-target":
+        (consumer / f"info{mode}").write_text(output[case])
+    result, calls = run(
+        "pkg/select-installed",
+        consumer,
+        ROOT,
+        usage_dry_run="false",
+        FAIL_INFO=("fixture/beta" if sync else "beta")
+        if case == "missing-target"
+        else "",
+    )
+    expected = [["-Qi", "--", "alpha", "beta"]]
+    if sync or case == "reordered":
+        expected.append(["-Si", "--", "fixture/alpha", "fixture/beta"])
+    assert [
+        args
+        for tool, args, _ in calls
+        if tool == "pacman" and args[0] in {"-Qi", "-Si"}
+    ] == expected
+    if case == "reordered":
+        assert result == (0, f"Wrote 1 package(s) to {saved}\n".encode(), b"")
+        assert saved.read_bytes() == b"alpha\n"
+    else:
+        assert result[0] == 1 and result[1] == b""
+        assert (
+            b"repository" if sync else b"installed"
+        ) + b" package metadata" in result[2]
+        assert saved.read_bytes() == b"# original\n"
+        assert saved.stat().st_mode & 0o777 == 0o640
+    assert list(consumer.glob("saved selection.*")) == []
+
+
+def test_failed_later_selection_batch_preserves_saved_file(consumer):
+    names = [f"pkg-{i:03d}" for i in range(65)]
+    recipe(consumer, "split", "split", names)
+    for name in names:
+        local_descriptor(consumer / "fixture db", name, "1-1")
+    (consumer / "installed").write_text("".join(f"{name} 1-1\n" for name in names))
+    (consumer / "sync").write_text("".join(f"fixture {name} 2-1\n" for name in names))
+    saved = consumer / "saved selection"
+    saved.write_bytes(b"# original\n")
+    saved.chmod(0o640)
+
+    result, calls = run(
+        "pkg/select-installed", consumer, ROOT, FAIL_INFO="fixture/pkg-064"
+    )
+
+    assert [
+        (args[0], len(args) - 2)
+        for tool, args, _ in calls
+        if tool == "pacman" and args[0] in {"-Qi", "-Si"}
+    ] == [("-Qi", 64), ("-Si", 64), ("-Qi", 1), ("-Si", 1)]
+    assert result == (
+        1,
+        b"",
+        b"error: unable to read repository package metadata: fixture/pkg-064\n",
+    )
+    assert saved.read_bytes() == b"# original\n"
+    assert saved.stat().st_mode & 0o777 == 0o640
+    assert list(consumer.glob("saved selection.*")) == []
 
 
 @pytest.mark.parametrize("strict", ["false", "true"])
@@ -861,9 +979,18 @@ def test_phase5b_byte_order_replaces_associative_iteration(consumer):
             "pkg/select-installed", consumer, checkout, usage_dry_run="true"
         )
         assert result == (0, os.fsencode(ordered[0]) + b"\n", b"")
-        assert [
-            args[-1] for cmd, args, _ in calls if cmd == "pacman" and args[0] == "-Qi"
-        ] == list(ordered)
+        info = [
+            args
+            for cmd, args, _ in calls
+            if cmd == "pacman" and args[0] in ("-Qi", "-Si")
+        ]
+        if checkout == ROOT:
+            assert info == [
+                ["-Qi", "--", *ordered],
+                ["-Si", "--", *(f"fixture/{name}" for name in ordered)],
+            ]
+        else:
+            assert [args[-1] for args in info if args[0] == "-Qi"] == list(ordered)
 
 
 def test_consumer_lock_serializes_both_installed_mutations(consumer, monkeypatch):

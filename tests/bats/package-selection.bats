@@ -41,6 +41,7 @@ case "$1" in
     case "${SYNC_MODE:-ok}" in
       partial) printf 'test demo 1-1\n'; exit 37 ;;
       malformed) printf 'test demo\n' ;;
+      duplicate) printf 'test demo 1-1\ntest demo 2-1\n' ;;
       absent) printf 'test other 1-1\n' ;;
       *) printf 'test demo 1-1 [installed]\n' ;;
     esac
@@ -51,20 +52,22 @@ case "$1" in
     printf 'demo 1-1\n'
     ;;
   -Si)
+    printf 'Repository : test\nName : demo\nVersion : 1-1\n'
     case "${SYNC_MODE:-ok}" in
-      missing) printf 'Name : demo\n' ;;
+      missing) printf '\n' ;;
       fail) printf 'Packager : partial\n'; exit 48 ;;
       absent) exit 99 ;;
-      *) printf 'Packager : Fixture Packager\n' ;;
+      *) printf 'Packager : Fixture Packager\n\n' ;;
     esac
     ;;
   -Qi)
+    printf 'Name : demo\nVersion : 1-1\n'
     case "${INFO_MODE:-ok}" in
       fail) printf 'Packager : partial\n'; exit 48 ;;
-      missing) printf 'Name : demo\n' ;;
-      warning) printf 'Packager : Fixture Packager\n'; echo 'native read failure' >&2 ;;
-      none) printf 'Packager : None\n' ;;
-      *) printf 'Packager : Fixture Packager\n' ;;
+      missing) printf '\n' ;;
+      warning) printf 'Packager : Fixture Packager\n\n'; echo 'native read failure' >&2 ;;
+      none) printf 'Packager : None\n\n' ;;
+      *) printf 'Packager : Fixture Packager\n\n' ;;
     esac
     ;;
   *) exit 2 ;;
@@ -107,7 +110,7 @@ MOCK
   fi
   cmp -s "$PACKAGES_FILE" "$tmp/original" || fail 'failed metadata dry-run changed saved selection'
 
-  for mode in partial malformed missing fail; do
+  for mode in partial malformed duplicate missing fail; do
     if SYNC_MODE="$mode" "$root/.mise/tasks/pkg/select-installed" >"$tmp/log" 2>&1; then
       fail "selection accepted $mode sync metadata"
     fi
@@ -278,7 +281,13 @@ MOCK
 case "$1" in
   -Sl) printf 'test exclusive 1-1\ntest shared 1-1\n' ;;
   -Q) while IFS= read -r name; do printf '%s 1-1\n' "$name"; done <<<"$PACMAN_INSTALLED" ;;
-  -Qi|-Si) printf 'Packager : Fixture Packager\n' ;;
+  -Qi|-Si)
+    shift 2
+    for target; do
+      [[ "$target" != */* ]] || printf 'Repository : %s\n' "${target%/*}"
+      printf 'Name : %s\nVersion : 1-1\nPackager : Fixture Packager\n\n' "${target##*/}"
+    done
+    ;;
   *) exit 2 ;;
 esac
 MOCK
