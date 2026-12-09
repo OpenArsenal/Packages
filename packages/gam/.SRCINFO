@@ -1,6 +1,6 @@
 pkgbase = gam
 	pkgdesc = Command-line administration tool for Google Workspace (GAM7)
-	pkgver = 7.54.00
+	pkgver = 7.55.00
 	pkgrel = 1
 	url = https://github.com/GAM-team/GAM
 	arch = x86_64
@@ -16,9 +16,9 @@ pkgbase = gam
 	options = !debug
 	options = !purge
 	options = emptydirs
-	source_x86_64 = https://github.com/GAM-team/GAM/releases/download/v7.54.00/gam-7.54.00-linux-x86_64-glibc2.35.tar.xz
-	sha256sums_x86_64 = 1ac2e61c90e1d59198395ea21000a23e35108b584cc67423e6d54d48710b258b
-	source_aarch64 = https://github.com/GAM-team/GAM/releases/download/v7.54.00/gam-7.54.00-linux-arm64-glibc2.35.tar.xz
-	sha256sums_aarch64 = a238614c3a44811dc5d27fd166463719fac356abe946c58725dde9e2920fc996
+	source_x86_64 = https://github.com/GAM-team/GAM/releases/download/v7.55.00/gam-7.55.00-linux-x86_64-glibc2.35.tar.xz
+	sha256sums_x86_64 = e65e3d027289a6bbea06d04223d89cb0063c491da95950069df85859208cda05
+	source_aarch64 = https://github.com/GAM-team/GAM/releases/download/v7.55.00/gam-7.55.00-linux-arm64-glibc2.35.tar.xz
+	sha256sums_aarch64 = b130b6160e4374f5f2a93a0ca951cda671b4ad05acdbc2ee25b4fe22a23a7fd7
 
 pkgname = gam
