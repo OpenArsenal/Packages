@@ -1,0 +1,122 @@
+pkgname=llama-cpp-cuda
+_cuda_pkg=cuda
+_cuda_major=13
+_cuda_root_override='' # Set only if package file discovery is insufficient.
+_cuda_host_compiler=/usr/bin/g++-14
+_cmd_prefix=llama-cuda
+pkgver=b13043
+pkgrel=1
+pkgdesc='llama.cpp with CUDA, Vulkan, OpenCL, OpenBLAS, CPU and RPC (private libraries)'
+arch=('x86_64')
+url='https://github.com/ggml-org/llama.cpp'
+license=('MIT')
+depends=('glibc' 'gcc-libs' 'openssl' 'openblas' 'vulkan-icd-loader' 'ocl-icd' "${_cuda_pkg}>=13" )
+makedepends=('git' 'cmake' 'ninja' 'gcc14' 'python' 'pkgconf' 'vulkan-headers' 'shaderc' 'spirv-headers' 'opencl-headers')
+optdepends=('vulkan-tools: inspect Vulkan devices' 'clinfo: inspect OpenCL devices' 'vulkan-radeon: AMD Vulkan driver' 'vulkan-intel: Intel Vulkan driver' 'opencl-nvidia: NVIDIA OpenCL driver (matching installed driver branch)')
+source=("llama.cpp::git+${url}.git#tag=${pkgver}")
+sha256sums=('SKIP') # VCS tag; pin a reviewed commit for stronger source integrity.
+_prefix="/usr/lib/${pkgname}"
+
+# Resolve the actual toolkit owned by the package; never silently use another major.
+_cuda_root() {
+  local nvcc root version
+  if [[ -n "${_cuda_root_override}" ]]; then
+    nvcc="${_cuda_root_override}/bin/nvcc"
+  else
+    nvcc=$(pacman -Ql "${_cuda_pkg}" | awk '$2 ~ /\/bin\/nvcc$/ {print $2; exit}')
+  fi
+  if [[ -z "$nvcc" || ! -x "$nvcc" ]]; then
+    printf 'Cannot locate nvcc from %s\n' "${_cuda_pkg}" >&2
+    return 1
+  fi
+  root=$(dirname "$(dirname "$nvcc")")
+  version=$("$nvcc" --version) || return 1
+  if ! grep -Eq "release ${_cuda_major}\\." <<< "$version"; then
+    printf 'Unexpected CUDA version from %s:\n%s\n' "$nvcc" "$version" >&2
+    return 1
+  fi
+  printf '%s\n' "$root"
+}
+
+build() {
+  local cuda_root cuda_rpath
+  cuda_root=$(_cuda_root) || return 1
+  cuda_rpath="${cuda_root}/lib64;${cuda_root}/lib;${cuda_root}/targets/x86_64-linux/lib"
+  # Upstream chooses a broad architecture set based on the detected CUDA version.
+  # Avoid CUDAARCHS from the build environment forcing a single GPU target.
+  unset CUDAARCHS
+  # Respect makepkg.conf CFLAGS/CXXFLAGS and the distribution CPU target.
+  # GGML_NATIVE stays OFF for broad CUDA targets and CPU backend dispatch.
+  local -a args=(
+    -G Ninja
+    -DCMAKE_BUILD_TYPE=Release
+    -DCMAKE_INSTALL_PREFIX="${_prefix}"
+    -DCMAKE_INSTALL_LIBDIR=lib
+    -DCMAKE_INSTALL_BINDIR=bin
+    -DCMAKE_INSTALL_RPATH="${_prefix}/lib;${cuda_rpath}"
+    -DCMAKE_CUDA_COMPILER="${cuda_root}/bin/nvcc"
+    -DCUDAToolkit_ROOT="${cuda_root}"
+    -DCMAKE_CUDA_HOST_COMPILER="${_cuda_host_compiler}"
+    -DBUILD_SHARED_LIBS=ON
+    -DLLAMA_USE_SYSTEM_GGML=OFF
+    -DGGML_BACKEND_DL=ON
+    -DGGML_BACKEND_DIR="${_prefix}/lib"
+    -DGGML_CPU=ON
+    -DGGML_NATIVE=OFF
+    -DGGML_LTO=OFF # Inherit makepkg LTO flags; do not request additional CMake IPO.
+    -DGGML_CPU_ALL_VARIANTS=ON
+    -DGGML_OPENMP=ON
+    -DGGML_BLAS=ON
+    -DGGML_BLAS_VENDOR=OpenBLAS
+    -DGGML_CUDA=ON
+    -DGGML_CUDA_NCCL=OFF
+    -DGGML_VULKAN=ON
+    -DGGML_OPENCL=ON
+    -DGGML_OPENCL_USE_ADRENO_KERNELS=OFF
+    -DGGML_OPENCL_USE_ADRENO_BIN_KERNELS=OFF
+    -DGGML_OPENCL_ADRENO_BIN_KERNELS_FETCH=OFF
+    -DGGML_RPC=ON
+    -DLLAMA_BUILD_COMMON=ON
+    -DLLAMA_BUILD_TOOLS=ON
+    -DLLAMA_TOOLS_INSTALL=ON
+    -DLLAMA_BUILD_SERVER=ON
+    -DLLAMA_BUILD_TESTS=OFF
+    -DLLAMA_BUILD_EXAMPLES=ON
+    -DLLAMA_OPENSSL=ON
+    -DLLAMA_BUILD_UI=OFF
+    -DLLAMA_USE_PREBUILT_UI=OFF
+    -DLLAMA_CONNECT=OFF
+  )
+  cmake --fresh -S "$srcdir/llama.cpp" -B "$srcdir/build" "${args[@]}"
+  cmake --build "$srcdir/build" --parallel "${LLAMA_BUILD_JOBS:-4}"
+}
+
+package() {
+  local cuda_root tool name
+  cuda_root=$(_cuda_root) || return 1
+  DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+  install -Dm644 "$srcdir/llama.cpp/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -d "$pkgdir/usr/bin"
+  # Keep tool names distinct and load only this build's private ggml libraries first.
+  for tool in "$pkgdir${_prefix}/bin/"*; do
+    [[ -f "$tool" && -x "$tool" ]] || continue
+    name=${tool##*/}
+    case "$name" in
+      llama-*) name=${name#llama-} ;;
+      llama) name=app ;;
+      rpc-server|ggml-rpc-server) name=rpc-server ;;
+      *) continue ;;
+    esac
+    printf '#!/bin/sh\nexport LD_LIBRARY_PATH="%s/lib:%s/lib64:%s/lib:%s/targets/x86_64-linux/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\nexec "%s/bin/%s" "$@"\n' \
+      "${_prefix}" "$cuda_root" "$cuda_root" "$cuda_root" "${_prefix}" "${tool##*/}" \
+      > "$pkgdir/usr/bin/${_cmd_prefix}-${name}"
+    chmod 755 "$pkgdir/usr/bin/${_cmd_prefix}-${name}"
+  done
+  # Fail packaging if essential tools or backend modules are absent.
+  for name in cli server bench rpc-server; do
+    [[ -x "$pkgdir/usr/bin/${_cmd_prefix}-${name}" ]] || { echo "Missing $name" >&2; return 1; }
+  done
+  for name in cpu cuda vulkan opencl blas rpc; do
+    compgen -G "$pkgdir${_prefix}/lib/libggml-${name}*.so*" >/dev/null || { echo "Missing $name backend" >&2; return 1; }
+  done
+}
