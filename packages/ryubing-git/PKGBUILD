@@ -1,5 +1,5 @@
 pkgname=ryubing-git
-pkgver=1.4.0.r4.g6639e2de5
+pkgver=1.4.0.r5.g12f681afd
 pkgrel=1
 pkgdesc='Experimental Nintendo Switch emulator written in C# (Ryubing fork of Ryujinx, git build)'
 arch=('x86_64' 'aarch64')
@@ -22,17 +22,14 @@ depends=(
   'libxrandr'
   'openal'
   'libpulse'
-  'sdl2'
-  'sdl2_mixer'
+  'sdl3'
   'sndio'
   'systemd-libs'
   'vulkan-icd-loader'
 )
 
 makedepends=(
-  'dotnet-sdk-10.0'
   'git'
-  'jq'
 )
 
 optdepends=(
@@ -46,7 +43,14 @@ options=('!strip')
 _pkgsrc='ryubing'
 source=("${_pkgsrc}::git+https://git.ryujinx.app/projects/Ryubing.git")
 sha256sums=('SKIP')
-b2sums=('SKIP')
+# The upstream resolver requires SDK 10.0.301 or a later .NET 10 feature band.
+_sdkver=10.0.405
+_sdkurl="https://builds.dotnet.microsoft.com/dotnet/Sdk/${_sdkver}"
+source_x86_64=("$_sdkurl/dotnet-sdk-${_sdkver}-linux-x64.tar.gz")
+source_aarch64=("$_sdkurl/dotnet-sdk-${_sdkver}-linux-arm64.tar.gz")
+noextract=("dotnet-sdk-${_sdkver}-linux-x64.tar.gz" "dotnet-sdk-${_sdkver}-linux-arm64.tar.gz")
+sha512sums_x86_64=('04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5')
+sha512sums_aarch64=('edd11c67120c01ca567547f5eaf018fbff6dad7f3bf09b2528b81f4e52c99aec931be3a486552578b988937ef3fabf7a097e9d9fdc91473c79503ae3cee8d7bb')
 
 pkgver() {
   cd "$srcdir/$_pkgsrc"
@@ -69,6 +73,15 @@ _get_runtime() {
   esac
 }
 
+_set_dotnet_env() {
+  export DOTNET_ROOT="$srcdir/dotnet-sdk"
+  export PATH="$DOTNET_ROOT:$PATH"
+  export DOTNET_CLI_TELEMETRY_OPTOUT=1
+  export DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
+  export DOTNET_CLI_HOME="$srcdir/dotnet-home"
+  export NUGET_PACKAGES="$srcdir/nuget"
+}
+
 prepare() {
   cd "$srcdir/$_pkgsrc"
 
@@ -84,22 +97,10 @@ prepare() {
       nuget.config
   fi
 
-  # Select the latest installed .NET 10 SDK feature band without rolling
-  # forward to .NET 11. Preserve unrelated upstream global.json settings.
-  if [[ ! -f global.json ]]; then
-    printf '%s\n' '{}' > global.json
-  fi
-  jq -e '
-    .sdk.version = "10.0.100" |
-    .sdk.rollForward = "latestFeature" |
-    .sdk.allowPrerelease = false
-  ' global.json > global.json.tmp || return 1
-  mv -f global.json.tmp global.json
+  mkdir -p "$srcdir/dotnet-sdk"
+  tar -xzf "$srcdir/dotnet-sdk-${_sdkver}-$(_get_runtime).tar.gz" -C "$srcdir/dotnet-sdk"
 
-  export DOTNET_CLI_TELEMETRY_OPTOUT=1
-  export DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
-  export DOTNET_CLI_HOME="$srcdir/dotnet-home"
-  export NUGET_PACKAGES="$srcdir/nuget"
+  _set_dotnet_env
 
   dotnet restore "src/Ryujinx/Ryujinx.csproj" \
     -r "$(_get_runtime)" \
@@ -109,10 +110,7 @@ prepare() {
 build() {
   cd "$srcdir/$_pkgsrc"
 
-  export DOTNET_CLI_TELEMETRY_OPTOUT=1
-  export DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
-  export DOTNET_CLI_HOME="$srcdir/dotnet-home"
-  export NUGET_PACKAGES="$srcdir/nuget"
+  _set_dotnet_env
 
   dotnet publish "src/Ryujinx/Ryujinx.csproj" \
     -c Release \
@@ -135,7 +133,7 @@ package() {
 
   install -Dm755 /dev/stdin "$pkgdir/usr/bin/ryubing" <<'EOF'
 #!/bin/sh
-export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-x11}"
+export SDL_VIDEO_DRIVER="${SDL_VIDEO_DRIVER:-${SDL_VIDEODRIVER:-x11}}"
 
 if [ -x /usr/lib/ryubing/Ryujinx ]; then
   exec /usr/lib/ryubing/Ryujinx "$@"
