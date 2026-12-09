@@ -278,7 +278,14 @@ def test_checker_python_parity(consumer, strict):
         return [
             (
                 tool,
-                [Path(arg).name if arg.endswith(".toml") else arg for arg in args],
+                [
+                    "config.toml"
+                    if i and args[i - 1] == "-c"
+                    else Path(arg).name
+                    if arg.endswith(".toml")
+                    else arg
+                    for i, arg in enumerate(args)
+                ],
                 cwd,
             )
             for tool, args, cwd in calls
@@ -287,6 +294,119 @@ def test_checker_python_parity(consumer, strict):
 
     assert normalize(new_calls) == normalize(old_calls)
     assert not list(consumer.rglob("do-not-write"))
+
+
+@pytest.mark.parametrize("interrupt", [False, True])
+def test_checker_overlaps_isolated_recipes(consumer, monkeypatch, interrupt):
+    names = tuple(f"pkg-{i}" for i in range(7))
+    (consumer / "installed").write_text("".join(f"{name} 1-1\n" for name in names))
+    paths = []
+    for i, name in enumerate(names):
+        log = [
+            event("shared", "2")
+        ]  # Deliberate collisions across independent recipes.
+        if i == 1:
+            log = []  # No result must not accidentally use another recipe's version.
+        elif i == 2:
+            log = ["rate limit reached"]
+        elif i == 3:
+            log = ['{"level":"error","event":"upstream rejected token-secret"}']
+        config = '[__config__]\nnewver = "do-not-write"\n'
+        if i == 5:
+            config += "max_concurrency = 1\n"  # Keep custom global settings serial.
+        config += f'[shared]\nsource = "manual"\nmanual = "{name}"\n'
+        paths.append(
+            recipe(
+                consumer,
+                name,
+                "shared",
+                (name,),
+                log,
+                status=3 if i in (2, 3) else 0,
+                config=config,
+            )
+        )
+    temp = consumer / "temps"
+    temp.mkdir()
+    monkeypatch.setenv("TMPDIR", str(temp))
+    monkeypatch.setenv("GITHUB_TOKEN", "token-secret")
+    monkeypatch.setenv("usage_strict", "true")
+    monkeypatch.setenv("SYNC_UPSTREAM", "1")
+    if interrupt:
+        monkeypatch.setenv("REAL_TIMEOUT", "1")
+        monkeypatch.setenv("FORK_UPSTREAM", "1")
+
+    def running(pid):
+        stat = Path(f"/proc/{pid}/stat")
+        try:
+            return stat.read_text().rsplit(")", 1)[1].split()[0] != "Z"
+        except FileNotFoundError:
+            return False
+
+    def until(condition):
+        deadline = time.monotonic() + 5
+        while not condition():
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+
+    def ready(path):
+        return (path / "ready").is_file() and (path / "ready").stat().st_size > 0
+
+    def pids(path):
+        return tuple(map(int, (path / "ready").read_text().split()))
+
+    with subprocess.Popen(
+        command(ROOT / ".mise/tasks/check-installed"),
+        cwd=consumer,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        start_new_session=True,
+    ) as proc:
+        try:
+            until(lambda: all(map(ready, paths[:2])))
+            assert not any(map(ready, paths[2:]))
+            if interrupt:
+                proc.send_signal(signal.SIGTERM)
+                assert proc.communicate(timeout=5) == (b"", b"")
+                assert proc.returncode == 143
+                assert not any(map(ready, paths[2:]))
+                until(
+                    lambda: (
+                        not any(
+                            running(pid) for path in paths[:2] for pid in pids(path)
+                        )
+                    )
+                )
+            else:
+                for path in paths[1:5]:
+                    until(lambda path=path: ready(path))
+                    (path / "release").touch()
+                    until(lambda path=path: not running(pids(path)[0]))
+                assert not any(map(ready, paths[5:]))
+                (paths[0] / "release").touch()
+                until(lambda: ready(paths[5]))
+                assert not ready(paths[6])
+                (paths[5] / "release").touch()
+                until(lambda: ready(paths[6]))
+                (paths[6] / "release").touch()
+                stdout, stderr = proc.communicate(timeout=5)
+                assert proc.returncode == 1 and stderr == b""
+                assert stdout == (
+                    b"Checked 7 installed local package(s).\n\n"
+                    b"Outdated (4):\n  pkg-0: 1-1 -> 2\n  pkg-4: 1-1 -> 2\n  pkg-5: 1-1 -> 2\n  pkg-6: 1-1 -> 2\n"
+                    b"\nCurrent: 0\n\nWarnings (3):\n"
+                    b"  pkg-1: no unambiguous upstream version returned\n"
+                    b"  pkg-2: GitHub rate limit reached; set GITHUB_TOKEN in .env or retry later\n"
+                    b"  pkg-3: upstream rejected [REDACTED]\n"
+                )
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+                proc.wait(timeout=5)
+
+    assert not list(temp.iterdir())
+    assert not list(consumer.rglob("do-not-write"))
+    assert all("newver" in (path / ".nvchecker.toml").read_text() for path in paths)
 
 
 def test_checker_empty_and_unreadable_source(consumer, monkeypatch):

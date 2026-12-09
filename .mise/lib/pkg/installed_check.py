@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 4 contributors
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5B contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Interpret one nvchecker run and format the read-only installed report."""
+"""Check upstream versions and format the read-only installed report."""
 
 import glob
 import json
@@ -13,9 +13,29 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+from collections import deque
 from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor, wait
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Lock
+
+MAX_WORKERS = 2
+# Only overlap simple built-in sources with no process-wide config overrides.
+PARALLEL_SOURCES = frozenset(
+    (
+        "archpkg",
+        "github",
+        "httpheader",
+        "manual",
+        "npm",
+        "pypi",
+        "regex",
+        "rpmrepo",
+        "snapcraft",
+    )
+)
 
 FULL_HASH = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", re.IGNORECASE | re.ASCII)
 DISPLAY_HASH = re.compile(r"[0-9a-f]{40,64}", re.IGNORECASE | re.ASCII)
@@ -193,7 +213,7 @@ def report(rows: Iterable[Row], strict: bool, token: str) -> tuple[str, int]:
     return "".join(output), int(strict and bool(counts.keys() & {"skipped", "warning"}))
 
 
-def stateless_config(source: Path, destination: Path) -> bool:
+def stateless_config(source: Path, destination: Path) -> dict | None:
     original = source.read_bytes()
     filtered = re.sub(
         rb"(?m)^[ \t\v\f\r]*(?:oldver|newver)[ \t\v\f\r]*=[^\n]*(?:\n|$)", b"", original
@@ -201,13 +221,29 @@ def stateless_config(source: Path, destination: Path) -> bool:
     expected = tomllib.loads(original.decode())
     options = expected.get("__config__", {})
     if not isinstance(options, dict):
-        return False
+        return None
     for key in ("oldver", "newver"):
         options.pop(key, None)
     if expected != tomllib.loads(filtered.decode()):
-        return False
+        return None
     destination.write_bytes(filtered)
-    return True
+    return expected
+
+
+def can_overlap(config: dict) -> bool:
+    if config.get("__config__"):
+        return False
+    entries = [entry for name, entry in config.items() if name != "__config__"]
+    if len(entries) != 1 or not isinstance(entries[0], dict):
+        return False
+    entry = entries[0]
+    source = entry.get("source")
+    return (
+        isinstance(source, str)
+        and source in PARALLEL_SOURCES
+        and "post_data" not in entry
+        and entry.get("method", "HEAD") in ("GET", "HEAD")
+    )
 
 
 def fields(data: bytes, count: int):
@@ -231,21 +267,103 @@ def run(source: Path, task: str) -> int:
     tty = sys.stderr.isatty()
     clear = "\r\033[2K" if tty else ""
     rows = []
-    active = False
     pending = 0
+    children = set()
+    lock = Lock()
+    stopping = False
 
     def interrupt(number, _frame):
         nonlocal pending
-        if active:
-            pending = number
-        else:
-            raise SystemExit(128 + number)
+        pending = pending or number
+
+    def check_interrupt():
+        if pending:
+            raise SystemExit(128 + pending)
 
     os.umask(0o077)
     locale.setlocale(locale.LC_COLLATE, "")
     with tempfile.TemporaryDirectory() as work:
-        signal.signal(signal.SIGTERM, interrupt)
-        signal.signal(signal.SIGINT, interrupt)
+        handlers = {
+            number: signal.signal(number, interrupt)
+            for number in (signal.SIGTERM, signal.SIGINT)
+        }
+        pool = ThreadPoolExecutor(max_workers=MAX_WORKERS)
+        scheduled = deque()
+
+        def check(directory, config):
+            with tempfile.TemporaryFile(dir=work) as log:
+                with lock:
+                    if stopping or pending:
+                        return None
+                    child = subprocess.Popen(
+                        [
+                            "timeout",
+                            "--kill-after=1s",
+                            "30s",
+                            "nvchecker",
+                            "--logger",
+                            "json",
+                            "--failures",
+                            "--tries",
+                            "1",
+                            *auth,
+                            "-c",
+                            config,
+                        ],
+                        cwd=directory,
+                        stdout=log,
+                        stderr=subprocess.STDOUT,
+                        process_group=0,
+                    )
+                    children.add(child.pid)
+                try:
+                    status = child.wait()
+                finally:
+                    with lock:
+                        children.remove(child.pid)
+                log.seek(0)
+                return status, log.read().decode("utf-8", "replace"), child.pid
+
+        def collect(remaining=0):
+            while len(scheduled) > remaining:
+                check_interrupt()
+                item = scheduled.popleft()
+                if isinstance(item, Row):
+                    rows.append(item)
+                    continue
+                future, base, packages = item
+                if tty:
+                    print(
+                        f"{clear}Checking {packages[0][0]}…",
+                        end="",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                while not wait((future,), timeout=0.1).done:
+                    check_interrupt()
+                check_interrupt()
+                status, log, pid = future.result()
+                if status == -signal.SIGKILL:
+                    print(
+                        f'{task}: line 50: {pid:5d} Killed                     ( cd -- "$directory" && timeout --kill-after=1s 30s nvchecker --logger json --failures --tries 1 "${{auth[@]}}" -c "$work/config.toml" ) > "$work/log" 2>&1',
+                        file=sys.stderr,
+                    )
+                print(clear, end="", file=sys.stderr, flush=True)
+                result, ignored = recipe_rows(
+                    log,
+                    status if status >= 0 else 128 - status,
+                    base,
+                    packages,
+                    token,
+                    pyalpm.vercmp,
+                )
+                rows.extend(result)
+                for _ in range(ignored):
+                    print(
+                        f"{task}: line 82: warning: command substitution: ignored null byte in input",
+                        file=sys.stderr,
+                    )
+
         try:
             auth = []
             if token:
@@ -253,22 +371,26 @@ def run(source: Path, task: str) -> int:
                 value = json.dumps(token, ensure_ascii=False).replace("\x7f", r"\u007f")
                 key.write_text(f'[keys]\n"github.com" = {value}\n')
                 auth = ["--keyfile", str(key)]
-            config = Path(work, "config.toml")
-            for name in sorted(
+            names = sorted(
                 glob.iglob("*/.SRCINFO", root_dir=source), key=locale.strxfrm
-            ):
+            )
+            for index, name in enumerate(names):
+                check_interrupt()
+                collect(MAX_WORKERS * 2)
                 metadata = source / name
                 base = ""
                 packages = []
                 try:
                     content = metadata.read_bytes()
                 except IsADirectoryError as error:
+                    collect()
                     print(
                         f"{task}: line 53: read: 0: read error: {error.strerror}",
                         file=sys.stderr,
                     )
                     continue
                 except OSError as error:
+                    collect()
                     print(
                         f"{task}: line 50: {metadata}: {error.strerror}",
                         file=sys.stderr,
@@ -278,6 +400,7 @@ def run(source: Path, task: str) -> int:
                     if k == "pkgbase":
                         base = v
                     elif k == "pkgname" and not v:
+                        collect()
                         print(
                             f"{task}: line 57: versions: bad array subscript",
                             file=sys.stderr,
@@ -291,81 +414,46 @@ def run(source: Path, task: str) -> int:
                 if not original.is_file():
                     original = directory / "nvchecker.toml"
                 if not original.is_file():
-                    rows.extend(
+                    scheduled.extend(
                         Row("skipped", p, "no nvchecker config") for p, _ in packages
                     )
                     continue
+                config = Path(work, f"config-{index}.toml")
                 try:
-                    valid = stateless_config(original, config)
+                    settings = stateless_config(original, config)
                 except OSError, ValueError:
-                    valid = False
-                if not valid:
-                    rows.extend(
+                    settings = None
+                if settings is None:
+                    scheduled.extend(
                         Row("warning", p, "unable to make nvchecker config read-only")
                         for p, _ in packages
                     )
                     continue
-                if tty:
-                    print(
-                        f"{clear}Checking {packages[0][0]}…",
-                        end="",
-                        file=sys.stderr,
-                        flush=True,
-                    )
-                active = True
-                try:
-                    with tempfile.TemporaryFile(dir=work) as log:
-                        with subprocess.Popen(
-                            [
-                                "timeout",
-                                "--kill-after=1s",
-                                "30s",
-                                "nvchecker",
-                                "--logger",
-                                "json",
-                                "--failures",
-                                "--tries",
-                                "1",
-                                *auth,
-                                "-c",
-                                config,
-                            ],
-                            cwd=directory,
-                            stdout=log,
-                            stderr=subprocess.STDOUT,
-                        ) as child:
-                            status = child.wait()
-                        log.seek(0)
-                        text = log.read().decode("utf-8", "replace")
-                finally:
-                    active = False
-                if pending:
-                    raise SystemExit(128 + pending)
-                if status == -signal.SIGKILL:
-                    print(
-                        f'{task}: line 50: {child.pid:5d} Killed                     ( cd -- "$directory" && timeout --kill-after=1s 30s nvchecker --logger json --failures --tries 1 "${{auth[@]}}" -c "$work/config.toml" ) > "$work/log" 2>&1',
-                        file=sys.stderr,
-                    )
-                print(clear, end="", file=sys.stderr, flush=True)
-                result, ignored = recipe_rows(
-                    text,
-                    status if status >= 0 else 128 - status,
-                    base,
-                    tuple(packages),
-                    token,
-                    pyalpm.vercmp,
+                overlap = can_overlap(settings)
+                if not overlap:
+                    collect()
+                scheduled.append(
+                    (pool.submit(check, directory, config), base, tuple(packages))
                 )
-                rows.extend(result)
-                for _ in range(ignored):
-                    print(
-                        f"{task}: line 82: warning: command substitution: ignored null byte in input",
-                        file=sys.stderr,
-                    )
+                if not overlap:
+                    collect()
+            collect()
+            check_interrupt()
             output, code = report(rows, os.environ.get("usage_strict") == "true", token)
             sys.stdout.buffer.write(os.fsencode(output))
             return code
         finally:
+            # Block new launches before killing each active timeout and its group.
+            with lock:
+                stopping = True
+                for pid in children:
+                    with suppress(ProcessLookupError):
+                        os.killpg(pid, signal.SIGKILL)
+            pool.shutdown(cancel_futures=True)
             print(clear, end="", file=sys.stderr, flush=True)
+            for number, handler in handlers.items():
+                signal.signal(number, handler)
+            check_interrupt()
 
 
 if __name__ == "__main__":

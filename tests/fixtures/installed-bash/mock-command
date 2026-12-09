@@ -2,10 +2,11 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 4 contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Trace only the arguments and cwd of fixture-native commands."""
+
 import json
 import os
-import sys
 import signal
+import sys
 import time
 from pathlib import Path
 
@@ -31,6 +32,20 @@ if tool == "nvchecker":
     config = Path(args[-1])
     assert config.stat().st_mode & 0o777 == 0o600
     assert "newver" not in config.read_text()
+    if os.environ.get("SYNC_UPSTREAM"):
+        # Tests release recipes individually or interrupt their whole process group.
+        child = 0
+        if os.environ.get("FORK_UPSTREAM"):
+            child = os.fork()
+            if not child:
+                while True:
+                    signal.pause()
+        folder = Path.cwd()
+        assert f'manual = "{folder.name}"' in config.read_text()
+        ready = folder / "ready"
+        ready.write_text(f"{os.getpid()} {child}\n")
+        while not (folder / "release").exists():
+            time.sleep(0.01)
     if os.environ.get("BLOCK_UPSTREAM"):
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
         (root / "ready").touch()
