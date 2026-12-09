@@ -1,0 +1,33 @@
+pkgbase = llama-cpp-cuda
+	pkgdesc = llama.cpp with CUDA, Vulkan, OpenCL, OpenBLAS, CPU and RPC (private libraries)
+	pkgver = b13043
+	pkgrel = 1
+	url = https://github.com/ggml-org/llama.cpp
+	arch = x86_64
+	license = MIT
+	makedepends = git
+	makedepends = cmake
+	makedepends = ninja
+	makedepends = gcc14
+	makedepends = python
+	makedepends = pkgconf
+	makedepends = vulkan-headers
+	makedepends = shaderc
+	makedepends = spirv-headers
+	makedepends = opencl-headers
+	depends = glibc
+	depends = gcc-libs
+	depends = openssl
+	depends = openblas
+	depends = vulkan-icd-loader
+	depends = ocl-icd
+	depends = cuda>=13
+	optdepends = vulkan-tools: inspect Vulkan devices
+	optdepends = clinfo: inspect OpenCL devices
+	optdepends = vulkan-radeon: AMD Vulkan driver
+	optdepends = vulkan-intel: Intel Vulkan driver
+	optdepends = opencl-nvidia: NVIDIA OpenCL driver (matching installed driver branch)
+	source = llama.cpp::git+https://github.com/ggml-org/llama.cpp.git#tag=b13043
+	sha256sums = SKIP
+
+pkgname = llama-cpp-cuda
