@@ -1,0 +1,113 @@
+{
+  "revision": "01088c977ec269bf582890a43027c340e97f4432",
+  "units": "milliseconds",
+  "samples_per_variant_and_cache_condition": 5,
+  "cases": {
+    "mise-startup": {
+      "baseline": {
+        "warm": [18.649, 18.976, 18.58, 20.903, 18.563],
+        "application_cold": [18.589, 18.657, 18.437, 20.141, 18.548],
+        "child_processes": 2,
+        "successful_execs": {"mise": 1, "sh": 1, "git": 1}
+      },
+      "restricted": {
+        "warm": [18.459, 19.145, 18.872, 19.196, 19.664],
+        "application_cold": [18.493, 19.281, 18.896, 18.575, 18.268],
+        "child_processes": 2,
+        "successful_execs": {"mise": 1, "sh": 1, "git": 1}
+      }
+    },
+    "local-and-published": {
+      "baseline": {
+        "warm": [293.775, 300.39, 301.179, 294.566, 298.959],
+        "application_cold": [300.17, 302.233, 306.906, 298.291, 298.07],
+        "child_processes": 5,
+        "successful_execs": {"python": 2, "mise": 1, "sh": 1, "git": 1, "plan": 1, "python3": 1, "bsdtar": 1},
+        "lookup_calls": {"satisfier": 0, "group": 0},
+        "database_archive_reads": {"published": 1, "host_sync": 0},
+        "local_database_copies": 0,
+        "sync_database_or_signature_copies": 0
+      },
+      "restricted": {
+        "warm": [301.404, 312.702, 298.22, 301.867, 306.195],
+        "application_cold": [299.781, 300.797, 301.11, 299.074, 296.017],
+        "child_processes": 5,
+        "successful_execs": {"python": 2, "mise": 1, "sh": 1, "git": 1, "plan": 1, "python3": 1, "bsdtar": 1},
+        "lookup_calls": {"satisfier": 0, "group": 0},
+        "database_archive_reads": {"published": 1, "host_sync": 0},
+        "local_database_copies": 0,
+        "sync_database_or_signature_copies": 0
+      }
+    },
+    "unsigned-chain": {
+      "baseline": {
+        "warm": [356.524, 354.305, 354.82, 352.527, 357.197],
+        "application_cold": [357.977, 360.338, 366.754, 358.308, 356.804],
+        "child_processes": 13,
+        "successful_execs": {"pacman-conf": 14, "python": 2, "bsdtar": 2, "mise": 1, "sh": 1, "git": 1, "plan": 1, "python3": 1},
+        "lookup_calls": {"satisfier": 13, "group": 12},
+        "database_archive_reads": {"published": 1, "host_sync": 1},
+        "local_database_copies": 1,
+        "sync_database_or_signature_copies": 1
+      },
+      "restricted": {
+        "warm": [359.726, 357.239, 367.135, 356.043, 360.465],
+        "application_cold": [356.899, 353.975, 358.117, 376.927, 357.894],
+        "child_processes": 13,
+        "successful_execs": {"pacman-conf": 14, "python": 2, "bsdtar": 2, "mise": 1, "sh": 1, "git": 1, "plan": 1, "python3": 1},
+        "lookup_calls": {"satisfier": 11, "group": 11},
+        "database_archive_reads": {"published": 1, "host_sync": 1},
+        "local_database_copies": 1,
+        "sync_database_or_signature_copies": 1
+      }
+    },
+    "signed-chain": {
+      "baseline": {
+        "warm": [390.062, 392.527, 393.911, 391.06, 391.334],
+        "application_cold": [397.11, 397.084, 396.033, 393.586, 396.974],
+        "child_processes": 37,
+        "successful_execs": {"pacman-conf": 16, "gpgconf": 6, "gpg-connect-agent": 5, "gpg": 3, "python": 2, "bsdtar": 2, "pacman": 2, "mise": 1, "sh": 1, "git": 1, "plan": 1, "python3": 1, "gpgsm": 1},
+        "lookup_calls": {"satisfier": 13, "group": 12},
+        "database_archive_reads": {"published": 1, "host_sync": 1},
+        "local_database_copies": 1,
+        "sync_database_or_signature_copies": 2
+      },
+      "restricted": {
+        "warm": [396.948, 395.797, 392.69, 397.751, 394.697],
+        "application_cold": [417.521, 429.28, 397.623, 392.191, 393.134],
+        "child_processes": 37,
+        "successful_execs": {"pacman-conf": 16, "gpgconf": 6, "gpg-connect-agent": 5, "gpg": 3, "python": 2, "bsdtar": 2, "pacman": 2, "mise": 1, "sh": 1, "git": 1, "plan": 1, "python3": 1, "gpgsm": 1},
+        "lookup_calls": {"satisfier": 11, "group": 11},
+        "database_archive_reads": {"published": 1, "host_sync": 1},
+        "local_database_copies": 1,
+        "sync_database_or_signature_copies": 2
+      }
+    },
+    "full-catalog": {
+      "baseline": {
+        "warm": [2444.938, 2482.125, 2480.973, 2515.335, 2474.918],
+        "application_cold": [3237.574, 2616.638, 2461.091, 2918.958, 2973.735],
+        "child_processes": 16,
+        "successful_execs": {"pacman-conf": 18, "bsdtar": 3, "python": 2, "mise": 1, "sh": 1, "git": 1, "plan": 1, "python3": 1},
+        "lookup_calls": {"satisfier": 453, "group": 48},
+        "database_archive_reads": {"published": 1, "host_sync": 2},
+        "local_database_copies": 1,
+        "sync_database_or_signature_copies": 2
+      },
+      "restricted": {
+        "warm": [2365.482, 2420.213, 2333.197, 2400.916, 2410.103],
+        "application_cold": [18734.328, 2344.606, 2517.476, 2650.039, 2734.554],
+        "child_processes": 16,
+        "successful_execs": {"pacman-conf": 18, "bsdtar": 3, "python": 2, "mise": 1, "sh": 1, "git": 1, "plan": 1, "python3": 1},
+        "lookup_calls": {"satisfier": 3, "group": 0},
+        "database_archive_reads": {"published": 1, "host_sync": 2},
+        "local_database_copies": 1,
+        "sync_database_or_signature_copies": 2
+      }
+    }
+  },
+  "independent_full_catalog_baseline": {
+    "warm": [2445.741, 2482.75, 2475.487, 2509.183, 2501.264],
+    "application_cold": [2498.882, 2445.067, 2453.781, 2500.264, 2475.143]
+  }
+}
