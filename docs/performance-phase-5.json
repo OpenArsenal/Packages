@@ -1,0 +1,1217 @@
+{
+  "revision": "07dd51460c9a87ba82a472cc6dcac531292309f9",
+  "timer": "perf_counter",
+  "strace": "7.3",
+  "applications": {
+    "json": {
+      "timing": {
+        "warm": {
+          "baseline": {
+            "median_ms": 1822.738,
+            "samples_ms": [
+              1822.738,
+              1825.788,
+              1813.121,
+              1860.41,
+              1822.013
+            ]
+          }
+        },
+        "cold": {
+          "baseline": {
+            "median_ms": 1828.445,
+            "samples_ms": [
+              1826.866,
+              1835.11,
+              1828.445,
+              1830.196,
+              1806.153
+            ]
+          }
+        }
+      },
+      "processes": {
+        "baseline": {
+          "child_processes": 179,
+          "successful_execs": {
+            "grep": 49,
+            "jq": 41,
+            "nvchecker": 8,
+            "vercmp": 8,
+            "python": 2,
+            "mise": 1,
+            "sh": 1,
+            "git": 1,
+            "update": 1,
+            "python3": 1,
+            "pkgctl": 1,
+            "mktemp": 1,
+            "rm": 1,
+            "tput": 1
+          },
+          "by_group": {
+            "mise and worker startup": {
+              "sh": 1,
+              "git": 1,
+              "pkgctl": 1,
+              "python": 1
+            },
+            "pkgctl and shell helpers": {
+              "(fork without exec)": 66,
+              "grep": 49,
+              "jq": 41,
+              "vercmp": 8,
+              "mktemp": 1,
+              "rm": 1,
+              "tput": 1
+            },
+            "nvchecker": {
+              "nvchecker": 8
+            }
+          }
+        }
+      },
+      "profile": {
+        "baseline": {
+          "commit_names": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              0.338,
+              0.371,
+              0.335
+            ]
+          }
+        }
+      }
+    },
+    "apply": {
+      "timing": {
+        "warm": {
+          "baseline": {
+            "median_ms": 5263.348,
+            "samples_ms": [
+              5302.716,
+              5215.871,
+              5263.348,
+              5280.604,
+              5200.348
+            ]
+          }
+        },
+        "cold": {
+          "baseline": {
+            "median_ms": 5233.828,
+            "samples_ms": [
+              5299.55,
+              5280.426,
+              5233.828,
+              5221.745,
+              5232.383
+            ]
+          }
+        }
+      },
+      "processes": {
+        "baseline": {
+          "child_processes": 7954,
+          "successful_execs": {
+            "grep": 1792,
+            "tput": 110,
+            "cp": 48,
+            "mv": 46,
+            "sed": 40,
+            "jq": 32,
+            "awk": 26,
+            "seq": 26,
+            "ps": 24,
+            "gettext": 24,
+            "mkdir": 24,
+            "sleep": 18,
+            "git": 17,
+            "mktemp": 16,
+            "nproc": 16,
+            "sort": 16,
+            "wc": 16,
+            "pkgctl": 8,
+            "cat": 8,
+            "nvchecker": 8,
+            "vercmp": 8,
+            "rm": 8,
+            "makepkg": 8,
+            "python": 2,
+            "mise": 1,
+            "sh": 1,
+            "update": 1,
+            "python3": 1
+          },
+          "by_group": {
+            "mise and worker startup": {
+              "python": 2,
+              "sh": 1,
+              "git": 1
+            },
+            "staging": {
+              "cp": 48,
+              "git": 16
+            },
+            "pkgctl and shell helpers": {
+              "(fork without exec)": 188,
+              "tput": 110,
+              "grep": 72,
+              "mv": 46,
+              "sed": 40,
+              "jq": 32,
+              "awk": 26,
+              "seq": 26,
+              "ps": 24,
+              "sleep": 18,
+              "mktemp": 16,
+              "pkgctl": 8,
+              "cat": 8,
+              "vercmp": 8,
+              "rm": 8
+            },
+            "nvchecker": {
+              "nvchecker": 8
+            },
+            "makepkg": {
+              "(fork without exec)": 5424,
+              "grep": 1720,
+              "gettext": 24,
+              "mkdir": 24,
+              "nproc": 16,
+              "sort": 16,
+              "wc": 16,
+              "makepkg": 8
+            }
+          }
+        }
+      },
+      "profile": {
+        "baseline": {
+          "commit_names": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              0.348,
+              0.333,
+              0.334
+            ]
+          },
+          "stage_recipe": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              36.567,
+              36.697,
+              35.884
+            ]
+          },
+          "pkgctl": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              1767.704,
+              1741.041,
+              1779.123
+            ]
+          },
+          "makepkg": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              3213.109,
+              3173.566,
+              3191.624
+            ]
+          },
+          "recipe_facts": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              1.733,
+              1.865,
+              1.73
+            ]
+          },
+          "publish": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              2.965,
+              2.857,
+              2.939
+            ]
+          }
+        }
+      }
+    },
+    "metadata": {
+      "timing": {
+        "warm": {
+          "baseline": {
+            "median_ms": 7374.462,
+            "samples_ms": [
+              7374.462,
+              7419.718,
+              7364.984,
+              7319.768,
+              7379.526
+            ]
+          },
+          "reuse": {
+            "median_ms": 7086.585,
+            "samples_ms": [
+              7086.585,
+              7147.027,
+              7092.148,
+              7085.546,
+              7082.77
+            ]
+          }
+        },
+        "cold": {
+          "baseline": {
+            "median_ms": 7338.602,
+            "samples_ms": [
+              7327.565,
+              7387.863,
+              7345.991,
+              7321.606,
+              7338.602
+            ]
+          },
+          "reuse": {
+            "median_ms": 7079.117,
+            "samples_ms": [
+              7058.668,
+              7079.117,
+              7085.282,
+              7052.498,
+              7146.979
+            ]
+          }
+        }
+      },
+      "processes": {
+        "baseline": {
+          "child_processes": 8150,
+          "successful_execs": {
+            "grep": 1792,
+            "pacman-conf": 128,
+            "tput": 116,
+            "mv": 51,
+            "cp": 48,
+            "mount": 48,
+            "sed": 40,
+            "python3": 33,
+            "jq": 32,
+            "pacman": 32,
+            "awk": 28,
+            "seq": 28,
+            "gettext": 24,
+            "mkdir": 24,
+            "bsdtar": 24,
+            "ps": 23,
+            "sleep": 20,
+            "git": 17,
+            "mktemp": 16,
+            "nproc": 16,
+            "sort": 16,
+            "wc": 16,
+            "unshare": 16,
+            "setpriv": 16,
+            "pkgctl": 8,
+            "cat": 8,
+            "nvchecker": 8,
+            "vercmp": 8,
+            "rm": 8,
+            "makepkg": 8,
+            "python": 2,
+            "mise": 1,
+            "sh": 1,
+            "update": 1
+          },
+          "by_group": {
+            "mise and worker startup": {
+              "python": 2,
+              "sh": 1,
+              "git": 1
+            },
+            "staging": {
+              "cp": 48,
+              "git": 16
+            },
+            "pkgctl and shell helpers": {
+              "(fork without exec)": 192,
+              "tput": 116,
+              "grep": 72,
+              "mv": 51,
+              "sed": 40,
+              "jq": 32,
+              "awk": 28,
+              "seq": 28,
+              "ps": 23,
+              "sleep": 20,
+              "mktemp": 16,
+              "pkgctl": 8,
+              "cat": 8,
+              "vercmp": 8,
+              "rm": 8
+            },
+            "nvchecker": {
+              "nvchecker": 8
+            },
+            "makepkg": {
+              "(fork without exec)": 5432,
+              "grep": 1720,
+              "gettext": 24,
+              "mkdir": 24,
+              "nproc": 16,
+              "sort": 16,
+              "wc": 16,
+              "makepkg": 8
+            },
+            "native": {
+              "pacman-conf": 64,
+              "mount": 48,
+              "unshare": 16,
+              "pacman": 16,
+              "bsdtar": 16
+            },
+            "published archive helpers": {
+              "bsdtar": 8
+            }
+          }
+        },
+        "reuse": {
+          "child_processes": 8204,
+          "successful_execs": {
+            "grep": 1792,
+            "tput": 134,
+            "pacman-conf": 128,
+            "mv": 61,
+            "cp": 48,
+            "mount": 48,
+            "sed": 40,
+            "awk": 34,
+            "seq": 34,
+            "python3": 33,
+            "jq": 32,
+            "pacman": 32,
+            "ps": 28,
+            "sleep": 24,
+            "gettext": 24,
+            "mkdir": 24,
+            "git": 17,
+            "bsdtar": 17,
+            "mktemp": 16,
+            "nproc": 16,
+            "sort": 16,
+            "wc": 16,
+            "unshare": 16,
+            "setpriv": 16,
+            "pkgctl": 8,
+            "cat": 8,
+            "nvchecker": 8,
+            "vercmp": 8,
+            "rm": 8,
+            "makepkg": 8,
+            "python": 2,
+            "mise": 1,
+            "sh": 1,
+            "update": 1
+          },
+          "by_group": {
+            "mise and worker startup": {
+              "python": 2,
+              "sh": 1,
+              "git": 1
+            },
+            "staging": {
+              "cp": 48,
+              "git": 16
+            },
+            "pkgctl and shell helpers": {
+              "(fork without exec)": 204,
+              "tput": 134,
+              "grep": 72,
+              "mv": 61,
+              "sed": 40,
+              "awk": 34,
+              "seq": 34,
+              "jq": 32,
+              "ps": 28,
+              "sleep": 24,
+              "mktemp": 16,
+              "pkgctl": 8,
+              "cat": 8,
+              "vercmp": 8,
+              "rm": 8
+            },
+            "nvchecker": {
+              "nvchecker": 8
+            },
+            "makepkg": {
+              "(fork without exec)": 5432,
+              "grep": 1720,
+              "gettext": 24,
+              "mkdir": 24,
+              "nproc": 16,
+              "sort": 16,
+              "wc": 16,
+              "makepkg": 8
+            },
+            "native": {
+              "pacman-conf": 64,
+              "mount": 48,
+              "unshare": 16,
+              "pacman": 16,
+              "bsdtar": 16
+            },
+            "published archive helpers": {
+              "bsdtar": 1
+            }
+          }
+        }
+      },
+      "profile": {
+        "baseline": {
+          "commit_names": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              0.331,
+              0.334,
+              0.328
+            ]
+          },
+          "stage_recipe": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              36.795,
+              36.797,
+              37.063
+            ]
+          },
+          "pkgctl": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              1749.497,
+              1753.087,
+              1735.318
+            ]
+          },
+          "makepkg": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              3177.909,
+              3148.344,
+              3129.459
+            ]
+          },
+          "recipe_facts": {
+            "calls_per_command": 1248,
+            "samples_ms": [
+              147.859,
+              146.939,
+              146.315
+            ]
+          },
+          "mounts": {
+            "calls_per_command": 16,
+            "samples_ms": [
+              41.738,
+              42.995,
+              42.146
+            ]
+          },
+          "namespace_ready": {
+            "calls_per_command": 16,
+            "samples_ms": [
+              1140.71,
+              1076.729,
+              1098.257
+            ]
+          },
+          "configured": {
+            "calls_per_command": 64,
+            "samples_ms": [
+              427.366,
+              423.229,
+              423.513
+            ]
+          },
+          "absolute": {
+            "calls_per_command": 16,
+            "samples_ms": [
+              110.7,
+              110.775,
+              108.779
+            ]
+          },
+          "local_database": {
+            "calls_per_command": 16,
+            "samples_ms": [
+              29.024,
+              29.62,
+              28.705
+            ]
+          },
+          "check_archive": {
+            "calls_per_command": 16,
+            "samples_ms": [
+              64.645,
+              63.931,
+              65.397
+            ]
+          },
+          "inspect_repositories": {
+            "calls_per_command": 16,
+            "samples_ms": [
+              383.124,
+              378.06,
+              381.819
+            ]
+          },
+          "inspect_target": {
+            "calls_per_command": 16,
+            "samples_ms": [
+              1956.318,
+              1895.945,
+              1933.568
+            ]
+          },
+          "published_versions": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              33.371,
+              33.552,
+              33.415
+            ]
+          },
+          "candidate_index": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              5.341,
+              5.181,
+              5.201
+            ]
+          },
+          "publish": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              3.178,
+              3.421,
+              3.312
+            ]
+          }
+        },
+        "reuse": {
+          "commit_names": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              0.337,
+              0.338,
+              0.344
+            ]
+          },
+          "stage_recipe": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              35.919,
+              36.519,
+              36.649
+            ]
+          },
+          "pkgctl": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              1733.587,
+              1777.134,
+              1754.47
+            ]
+          },
+          "makepkg": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              3135.661,
+              3152.836,
+              3150.669
+            ]
+          },
+          "recipe_facts": {
+            "calls_per_command": 171,
+            "samples_ms": [
+              21.452,
+              23.86,
+              20.769
+            ]
+          },
+          "mounts": {
+            "calls_per_command": 16,
+            "samples_ms": [
+              41.201,
+              42.192,
+              43.059
+            ]
+          },
+          "namespace_ready": {
+            "calls_per_command": 16,
+            "samples_ms": [
+              1029.79,
+              1032.514,
+              1028.864
+            ]
+          },
+          "configured": {
+            "calls_per_command": 64,
+            "samples_ms": [
+              428.516,
+              429.52,
+              429.497
+            ]
+          },
+          "absolute": {
+            "calls_per_command": 16,
+            "samples_ms": [
+              109.867,
+              110.834,
+              109.879
+            ]
+          },
+          "local_database": {
+            "calls_per_command": 16,
+            "samples_ms": [
+              28.844,
+              30.673,
+              29.024
+            ]
+          },
+          "check_archive": {
+            "calls_per_command": 16,
+            "samples_ms": [
+              64.967,
+              66.286,
+              65.133
+            ]
+          },
+          "inspect_repositories": {
+            "calls_per_command": 16,
+            "samples_ms": [
+              385.311,
+              386.681,
+              386.477
+            ]
+          },
+          "inspect_target": {
+            "calls_per_command": 16,
+            "samples_ms": [
+              1842.32,
+              1862.533,
+              1858.029
+            ]
+          },
+          "published_versions": {
+            "calls_per_command": 1,
+            "samples_ms": [
+              4.334,
+              4.923,
+              4.58
+            ]
+          },
+          "candidate_index": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              5.88,
+              5.479,
+              5.364
+            ]
+          },
+          "publish": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              3.145,
+              3.119,
+              3.17
+            ]
+          }
+        }
+      }
+    },
+    "signed": {
+      "timing": {
+        "warm": {
+          "baseline": {
+            "median_ms": 2043.431,
+            "samples_ms": [
+              2058.884,
+              2031.342,
+              2035.213,
+              2053.256,
+              2043.431
+            ]
+          }
+        },
+        "cold": {
+          "baseline": {
+            "median_ms": 2029.507,
+            "samples_ms": [
+              2029.507,
+              2016.878,
+              2035.295,
+              2017.414,
+              2039.142
+            ]
+          }
+        }
+      },
+      "processes": {
+        "baseline": {
+          "child_processes": 2119,
+          "successful_execs": {
+            "grep": 448,
+            "pacman-conf": 40,
+            "tput": 35,
+            "mv": 16,
+            "cp": 12,
+            "mount": 12,
+            "gpgconf": 12,
+            "gpg": 12,
+            "sed": 10,
+            "python3": 9,
+            "awk": 9,
+            "seq": 9,
+            "ps": 8,
+            "jq": 8,
+            "pacman": 8,
+            "sleep": 6,
+            "gettext": 6,
+            "mkdir": 6,
+            "git": 5,
+            "mktemp": 4,
+            "nproc": 4,
+            "sort": 4,
+            "wc": 4,
+            "unshare": 4,
+            "setpriv": 4,
+            "bsdtar": 4,
+            "gpgsm": 4,
+            "python": 2,
+            "pkgctl": 2,
+            "cat": 2,
+            "nvchecker": 2,
+            "vercmp": 2,
+            "rm": 2,
+            "makepkg": 2,
+            "mise": 1,
+            "sh": 1,
+            "update": 1
+          },
+          "by_group": {
+            "mise and worker startup": {
+              "python": 2,
+              "sh": 1,
+              "git": 1
+            },
+            "staging": {
+              "cp": 12,
+              "git": 4
+            },
+            "pkgctl and shell helpers": {
+              "(fork without exec)": 52,
+              "tput": 35,
+              "grep": 18,
+              "mv": 16,
+              "sed": 10,
+              "awk": 9,
+              "seq": 9,
+              "ps": 8,
+              "jq": 8,
+              "sleep": 6,
+              "mktemp": 4,
+              "pkgctl": 2,
+              "cat": 2,
+              "vercmp": 2,
+              "rm": 2
+            },
+            "nvchecker": {
+              "nvchecker": 2
+            },
+            "makepkg": {
+              "(fork without exec)": 1358,
+              "grep": 430,
+              "gettext": 6,
+              "mkdir": 6,
+              "nproc": 4,
+              "sort": 4,
+              "wc": 4,
+              "makepkg": 2
+            },
+            "native": {
+              "(fork without exec)": 28,
+              "pacman-conf": 20,
+              "mount": 12,
+              "gpgconf": 12,
+              "gpg": 12,
+              "unshare": 4,
+              "pacman": 4,
+              "bsdtar": 4,
+              "gpgsm": 4
+            }
+          }
+        }
+      },
+      "profile": {
+        "baseline": {
+          "commit_names": {
+            "calls_per_command": 2,
+            "samples_ms": [
+              0.127,
+              0.119,
+              0.123
+            ]
+          },
+          "stage_recipe": {
+            "calls_per_command": 2,
+            "samples_ms": [
+              9.624,
+              9.348,
+              9.085
+            ]
+          },
+          "pkgctl": {
+            "calls_per_command": 2,
+            "samples_ms": [
+              463.624,
+              432.288,
+              466.317
+            ]
+          },
+          "makepkg": {
+            "calls_per_command": 2,
+            "samples_ms": [
+              807.174,
+              786.455,
+              803.223
+            ]
+          },
+          "recipe_facts": {
+            "calls_per_command": 2,
+            "samples_ms": [
+              0.586,
+              0.634,
+              0.573
+            ]
+          },
+          "mounts": {
+            "calls_per_command": 4,
+            "samples_ms": [
+              10.561,
+              10.571,
+              10.662
+            ]
+          },
+          "namespace_ready": {
+            "calls_per_command": 4,
+            "samples_ms": [
+              255.338,
+              256.12,
+              256.194
+            ]
+          },
+          "configured": {
+            "calls_per_command": 20,
+            "samples_ms": [
+              131.173,
+              134.275,
+              135.437
+            ]
+          },
+          "absolute": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              52.19,
+              54.876,
+              55.365
+            ]
+          },
+          "local_database": {
+            "calls_per_command": 4,
+            "samples_ms": [
+              7.693,
+              7.82,
+              7.235
+            ]
+          },
+          "check_archive": {
+            "calls_per_command": 4,
+            "samples_ms": [
+              16.647,
+              16.271,
+              16.105
+            ]
+          },
+          "inspect_repositories": {
+            "calls_per_command": 4,
+            "samples_ms": [
+              96.122,
+              96.175,
+              96.703
+            ]
+          },
+          "copy_trust": {
+            "calls_per_command": 4,
+            "samples_ms": [
+              2.411,
+              2.503,
+              2.451
+            ]
+          },
+          "inspect_target": {
+            "calls_per_command": 4,
+            "samples_ms": [
+              538.853,
+              544.402,
+              532.758
+            ]
+          },
+          "publish": {
+            "calls_per_command": 2,
+            "samples_ms": [
+              0.799,
+              0.793,
+              0.963
+            ]
+          }
+        }
+      }
+    },
+    "full": {
+      "timing": {
+        "warm": {
+          "baseline": {
+            "median_ms": 7624.572,
+            "samples_ms": [
+              7624.572,
+              7776.514,
+              7759.715,
+              7596.833,
+              7616.899
+            ]
+          }
+        },
+        "cold": {
+          "baseline": {
+            "median_ms": 7769.134,
+            "samples_ms": [
+              7576.362,
+              7650.198,
+              7769.134,
+              7841.683,
+              7770.908
+            ]
+          }
+        }
+      },
+      "processes": {
+        "baseline": {
+          "child_processes": 2087,
+          "successful_execs": {
+            "grep": 448,
+            "tput": 41,
+            "pacman-conf": 40,
+            "mv": 20,
+            "cp": 12,
+            "mount": 12,
+            "awk": 11,
+            "seq": 11,
+            "sed": 10,
+            "python3": 9,
+            "ps": 9,
+            "jq": 8,
+            "bsdtar": 8,
+            "pacman": 8,
+            "sleep": 7,
+            "gettext": 6,
+            "mkdir": 6,
+            "git": 5,
+            "mktemp": 4,
+            "nproc": 4,
+            "sort": 4,
+            "wc": 4,
+            "unshare": 4,
+            "setpriv": 4,
+            "python": 2,
+            "pkgctl": 2,
+            "cat": 2,
+            "nvchecker": 2,
+            "vercmp": 2,
+            "rm": 2,
+            "makepkg": 2,
+            "mise": 1,
+            "sh": 1,
+            "update": 1
+          },
+          "by_group": {
+            "mise and worker startup": {
+              "python": 2,
+              "sh": 1,
+              "git": 1
+            },
+            "staging": {
+              "cp": 12,
+              "git": 4
+            },
+            "pkgctl and shell helpers": {
+              "(fork without exec)": 56,
+              "tput": 41,
+              "mv": 20,
+              "grep": 18,
+              "awk": 11,
+              "seq": 11,
+              "sed": 10,
+              "ps": 9,
+              "jq": 8,
+              "sleep": 7,
+              "mktemp": 4,
+              "pkgctl": 2,
+              "cat": 2,
+              "vercmp": 2,
+              "rm": 2
+            },
+            "nvchecker": {
+              "nvchecker": 2
+            },
+            "makepkg": {
+              "(fork without exec)": 1358,
+              "grep": 430,
+              "gettext": 6,
+              "mkdir": 6,
+              "nproc": 4,
+              "sort": 4,
+              "wc": 4,
+              "makepkg": 2
+            },
+            "native": {
+              "pacman-conf": 20,
+              "mount": 12,
+              "bsdtar": 8,
+              "unshare": 4,
+              "pacman": 4
+            }
+          }
+        }
+      },
+      "profile": {
+        "baseline": {
+          "commit_names": {
+            "calls_per_command": 2,
+            "samples_ms": [
+              0.124,
+              0.119,
+              0.122
+            ]
+          },
+          "stage_recipe": {
+            "calls_per_command": 2,
+            "samples_ms": [
+              8.992,
+              9.344,
+              9.349
+            ]
+          },
+          "pkgctl": {
+            "calls_per_command": 2,
+            "samples_ms": [
+              436.954,
+              427.99,
+              432.42
+            ]
+          },
+          "makepkg": {
+            "calls_per_command": 2,
+            "samples_ms": [
+              787.993,
+              784.897,
+              785.19
+            ]
+          },
+          "recipe_facts": {
+            "calls_per_command": 2,
+            "samples_ms": [
+              0.586,
+              0.587,
+              0.537
+            ]
+          },
+          "mounts": {
+            "calls_per_command": 4,
+            "samples_ms": [
+              10.444,
+              16.614,
+              10.462
+            ]
+          },
+          "namespace_ready": {
+            "calls_per_command": 4,
+            "samples_ms": [
+              264.402,
+              267.039,
+              256.868
+            ]
+          },
+          "configured": {
+            "calls_per_command": 20,
+            "samples_ms": [
+              135.18,
+              144.012,
+              134.096
+            ]
+          },
+          "absolute": {
+            "calls_per_command": 4,
+            "samples_ms": [
+              27.503,
+              27.94,
+              27.211
+            ]
+          },
+          "local_database": {
+            "calls_per_command": 4,
+            "samples_ms": [
+              577.12,
+              587.943,
+              584.93
+            ]
+          },
+          "check_archive": {
+            "calls_per_command": 8,
+            "samples_ms": [
+              5165.485,
+              5084.19,
+              5071.834
+            ]
+          },
+          "inspect_repositories": {
+            "calls_per_command": 4,
+            "samples_ms": [
+              5273.791,
+              5200.926,
+              5179.349
+            ]
+          },
+          "inspect_target": {
+            "calls_per_command": 4,
+            "samples_ms": [
+              6244.858,
+              6176.657,
+              6151.472
+            ]
+          },
+          "publish": {
+            "calls_per_command": 2,
+            "samples_ms": [
+              0.908,
+              0.842,
+              0.831
+            ]
+          }
+        }
+      }
+    }
+  }
+}
