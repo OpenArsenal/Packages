@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 7 contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
+import errno
 import os
 import subprocess
 import sys
@@ -160,3 +161,21 @@ def test_update_rejects_invalid_query_batch(
     with pytest.raises(ValueError, match="metadata|inspect matching archive"):
         publication.update(tmp_path, str(tmp_path / "db"))
     assert capsys.readouterr().out == ""
+
+
+def test_strict_inspection_survives_argument_limit_split(monkeypatch):
+    calls = []
+
+    def pacman(args, **kwargs):
+        paths = tuple(args[3:])
+        calls.append(paths)
+        if len(paths) > 1:
+            raise OSError(errno.E2BIG, "argument list too long")
+        stderr = b"native warning\n" if paths == ("second",) else b""
+        return subprocess.CompletedProcess(args, 0, b"demo 1-1\n", stderr)
+
+    monkeypatch.setattr(subprocess, "run", pacman)
+    archives = publication.inspect_archives(("first", "second"), strict=True)
+    with pytest.raises(ValueError, match="read package metadata: second"):
+        next(archives)
+    assert calls == [("first", "second"), ("first",), ("second",)]

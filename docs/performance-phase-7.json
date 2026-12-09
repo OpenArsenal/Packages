@@ -1,0 +1,617 @@
+{
+  "before_revision": "588b6146705fc0ceb60957a6e41767dd9589572a",
+  "versions": {
+    "mise": "2026.12.5 linux-x64 (2026-12-08)",
+    "/usr/bin/pacman": ".--.                  Pacman v7.1.0 - libalpm v16.0.1",
+    "paccache": "paccache 1.13.1"
+  },
+  "strace": "strace -- version 7.3",
+  "after_source_sha256": {
+    "prune.py": "8fa37b0244ca0c15a1d6cc1299ce73090f47ba47568fdd4dd4d112bac41bf899",
+    "publication.py": "f518623d523d4dee8a1253919231fdb63bce87a2a0b3d06ebea99dfa8c2079f3"
+  },
+  "before": {
+    "64-preview": {
+      "warm": {
+        "median_ms": 563.331,
+        "samples_ms": [
+          563.331,
+          566.443,
+          575.898,
+          549.421,
+          546.811
+        ],
+        "pacman_launches": 32,
+        "child_processes": 53,
+        "filesystem_calls": 11750,
+        "getdents64": 220
+      },
+      "application-cold": {
+        "median_ms": 555.706,
+        "samples_ms": [
+          555.706,
+          543.396,
+          555.861,
+          547.4,
+          573.619
+        ],
+        "pacman_launches": 32,
+        "child_processes": 53,
+        "filesystem_calls": 11828,
+        "getdents64": 220
+      }
+    },
+    "64-apply": {
+      "warm": {
+        "median_ms": 561.866,
+        "samples_ms": [
+          563.429,
+          554.705,
+          549.354,
+          561.866,
+          565.494
+        ],
+        "pacman_launches": 32,
+        "child_processes": 53,
+        "filesystem_calls": 12246,
+        "getdents64": 304
+      },
+      "application-cold": {
+        "median_ms": 554.797,
+        "samples_ms": [
+          554.797,
+          566.922,
+          558.702,
+          541.511,
+          549.381
+        ],
+        "pacman_launches": 32,
+        "child_processes": 53,
+        "filesystem_calls": 12324,
+        "getdents64": 304
+      },
+      "remove_archives": {
+        "calls": 1,
+        "self_ms": 0.324,
+        "cumulative_ms": 1.907
+      },
+      "current_entries": {
+        "calls": 42,
+        "self_ms": 0.036,
+        "cumulative_ms": 0.513
+      }
+    },
+    "64-malformed": {
+      "warm": {
+        "median_ms": 320.862,
+        "samples_ms": [
+          311.627,
+          327.486,
+          325.358,
+          320.862,
+          309.141
+        ],
+        "pacman_launches": 4,
+        "child_processes": 25,
+        "filesystem_calls": 7471,
+        "getdents64": 162
+      },
+      "application-cold": {
+        "median_ms": 334.085,
+        "samples_ms": [
+          334.085,
+          341.972,
+          345.619,
+          319.221,
+          311.204
+        ],
+        "pacman_launches": 4,
+        "child_processes": 25,
+        "filesystem_calls": 7549,
+        "getdents64": 162
+      }
+    },
+    "256-preview": {
+      "warm": {
+        "median_ms": 1428.583,
+        "samples_ms": [
+          1369.276,
+          1370.598,
+          1428.583,
+          1485.039,
+          1442.227
+        ],
+        "pacman_launches": 128,
+        "child_processes": 149,
+        "filesystem_calls": 27446,
+        "getdents64": 412
+      },
+      "application-cold": {
+        "median_ms": 1383.792,
+        "samples_ms": [
+          1383.792,
+          1367.303,
+          1379.189,
+          1400.096,
+          1392.97
+        ],
+        "pacman_launches": 128,
+        "child_processes": 149,
+        "filesystem_calls": 27524,
+        "getdents64": 412
+      }
+    },
+    "256-apply": {
+      "warm": {
+        "median_ms": 1377.063,
+        "samples_ms": [
+          1436.25,
+          1399.468,
+          1376.869,
+          1377.063,
+          1374.882
+        ],
+        "pacman_launches": 128,
+        "child_processes": 149,
+        "filesystem_calls": 29382,
+        "getdents64": 736
+      },
+      "application-cold": {
+        "median_ms": 1375.285,
+        "samples_ms": [
+          1477.93,
+          1400.536,
+          1365.006,
+          1368.729,
+          1375.285
+        ],
+        "pacman_launches": 128,
+        "child_processes": 149,
+        "filesystem_calls": 29460,
+        "getdents64": 736
+      },
+      "remove_archives": {
+        "calls": 1,
+        "self_ms": 1.395,
+        "cumulative_ms": 12.085
+      },
+      "current_entries": {
+        "calls": 162,
+        "self_ms": 0.139,
+        "cumulative_ms": 5.872
+      }
+    },
+    "256-malformed": {
+      "warm": {
+        "median_ms": 327.414,
+        "samples_ms": [
+          327.414,
+          323.662,
+          328.4,
+          323.285,
+          351.341
+        ],
+        "pacman_launches": 4,
+        "child_processes": 25,
+        "filesystem_calls": 8575,
+        "getdents64": 162
+      },
+      "application-cold": {
+        "median_ms": 324.957,
+        "samples_ms": [
+          323.72,
+          324.837,
+          326.125,
+          330.036,
+          324.957
+        ],
+        "pacman_launches": 4,
+        "child_processes": 25,
+        "filesystem_calls": 8653,
+        "getdents64": 162
+      }
+    },
+    "1024-preview": {
+      "warm": {
+        "median_ms": 4659.071,
+        "samples_ms": [
+          4659.071,
+          4630.931,
+          4671.639,
+          4641.277,
+          4692.315
+        ],
+        "pacman_launches": 512,
+        "child_processes": 533,
+        "filesystem_calls": 90236,
+        "getdents64": 1186
+      },
+      "application-cold": {
+        "median_ms": 4629.473,
+        "samples_ms": [
+          4623.603,
+          4681.217,
+          4629.473,
+          4768.303,
+          4608.844
+        ],
+        "pacman_launches": 512,
+        "child_processes": 533,
+        "filesystem_calls": 90314,
+        "getdents64": 1186
+      }
+    },
+    "1024-apply": {
+      "warm": {
+        "median_ms": 4774.128,
+        "samples_ms": [
+          4801.618,
+          4733.871,
+          4774.128,
+          5289.953,
+          4762.53
+        ],
+        "pacman_launches": 512,
+        "child_processes": 533,
+        "filesystem_calls": 98572,
+        "getdents64": 3110
+      },
+      "application-cold": {
+        "median_ms": 4759.154,
+        "samples_ms": [
+          4722.636,
+          4743.896,
+          4830.432,
+          4759.154,
+          4825.162
+        ],
+        "pacman_launches": 512,
+        "child_processes": 533,
+        "filesystem_calls": 98650,
+        "getdents64": 3110
+      },
+      "remove_archives": {
+        "calls": 1,
+        "self_ms": 9.333,
+        "cumulative_ms": 137.314
+      },
+      "current_entries": {
+        "calls": 642,
+        "self_ms": 0.669,
+        "cumulative_ms": 90.432
+      }
+    },
+    "1024-malformed": {
+      "warm": {
+        "median_ms": 359.296,
+        "samples_ms": [
+          359.43,
+          356.404,
+          359.885,
+          355.675,
+          359.296
+        ],
+        "pacman_launches": 4,
+        "child_processes": 25,
+        "filesystem_calls": 12995,
+        "getdents64": 166
+      },
+      "application-cold": {
+        "median_ms": 357.326,
+        "samples_ms": [
+          359.674,
+          363.913,
+          357.326,
+          355.142,
+          355.401
+        ],
+        "pacman_launches": 4,
+        "child_processes": 25,
+        "filesystem_calls": 13073,
+        "getdents64": 166
+      }
+    }
+  },
+  "after": {
+    "64-preview": {
+      "warm": {
+        "median_ms": 293.972,
+        "samples_ms": [
+          304.502,
+          288.851,
+          291.722,
+          293.972,
+          297.569
+        ],
+        "pacman_launches": 1,
+        "child_processes": 22,
+        "filesystem_calls": 7364,
+        "getdents64": 158
+      },
+      "application-cold": {
+        "median_ms": 289.561,
+        "samples_ms": [
+          296.432,
+          289.561,
+          287.926,
+          301.799,
+          289.541
+        ],
+        "pacman_launches": 1,
+        "child_processes": 22,
+        "filesystem_calls": 7442,
+        "getdents64": 158
+      }
+    },
+    "64-apply": {
+      "warm": {
+        "median_ms": 302.855,
+        "samples_ms": [
+          308.107,
+          307.145,
+          297.207,
+          302.855,
+          296.956
+        ],
+        "pacman_launches": 1,
+        "child_processes": 22,
+        "filesystem_calls": 7860,
+        "getdents64": 242
+      },
+      "application-cold": {
+        "median_ms": 294.183,
+        "samples_ms": [
+          294.507,
+          288.556,
+          294.183,
+          298.456,
+          289.821
+        ],
+        "pacman_launches": 1,
+        "child_processes": 22,
+        "filesystem_calls": 7938,
+        "getdents64": 242
+      },
+      "remove_archives": {
+        "calls": 1,
+        "self_ms": 0.321,
+        "cumulative_ms": 1.871
+      },
+      "current_entries": {
+        "calls": 42,
+        "self_ms": 0.036,
+        "cumulative_ms": 0.52
+      }
+    },
+    "64-malformed": {
+      "warm": {
+        "median_ms": 291.819,
+        "samples_ms": [
+          289.809,
+          292.382,
+          291.819,
+          287.595,
+          308.753
+        ],
+        "pacman_launches": 1,
+        "child_processes": 22,
+        "filesystem_calls": 7175,
+        "getdents64": 156
+      },
+      "application-cold": {
+        "median_ms": 291.542,
+        "samples_ms": [
+          293.733,
+          298.078,
+          291.542,
+          290.431,
+          287.004
+        ],
+        "pacman_launches": 1,
+        "child_processes": 22,
+        "filesystem_calls": 7253,
+        "getdents64": 156
+      }
+    },
+    "256-preview": {
+      "warm": {
+        "median_ms": 322.042,
+        "samples_ms": [
+          315.332,
+          318.21,
+          333.414,
+          322.042,
+          331.466
+        ],
+        "pacman_launches": 2,
+        "child_processes": 23,
+        "filesystem_calls": 9618,
+        "getdents64": 160
+      },
+      "application-cold": {
+        "median_ms": 320.234,
+        "samples_ms": [
+          312.529,
+          319.914,
+          321.789,
+          320.234,
+          320.542
+        ],
+        "pacman_launches": 2,
+        "child_processes": 23,
+        "filesystem_calls": 9696,
+        "getdents64": 160
+      }
+    },
+    "256-apply": {
+      "warm": {
+        "median_ms": 328.953,
+        "samples_ms": [
+          331.214,
+          322.838,
+          328.953,
+          333.675,
+          321.415
+        ],
+        "pacman_launches": 2,
+        "child_processes": 23,
+        "filesystem_calls": 11554,
+        "getdents64": 484
+      },
+      "application-cold": {
+        "median_ms": 325.934,
+        "samples_ms": [
+          325.86,
+          328.545,
+          325.934,
+          323.837,
+          347.234
+        ],
+        "pacman_launches": 2,
+        "child_processes": 23,
+        "filesystem_calls": 11632,
+        "getdents64": 484
+      },
+      "remove_archives": {
+        "calls": 1,
+        "self_ms": 1.399,
+        "cumulative_ms": 12.177
+      },
+      "current_entries": {
+        "calls": 162,
+        "self_ms": 0.149,
+        "cumulative_ms": 5.923
+      }
+    },
+    "256-malformed": {
+      "warm": {
+        "median_ms": 304.023,
+        "samples_ms": [
+          306.404,
+          302.411,
+          304.023,
+          307.387,
+          303.643
+        ],
+        "pacman_launches": 1,
+        "child_processes": 22,
+        "filesystem_calls": 8431,
+        "getdents64": 156
+      },
+      "application-cold": {
+        "median_ms": 301.846,
+        "samples_ms": [
+          301.077,
+          302.834,
+          308.511,
+          298.059,
+          301.846
+        ],
+        "pacman_launches": 1,
+        "child_processes": 22,
+        "filesystem_calls": 8509,
+        "getdents64": 156
+      }
+    },
+    "1024-preview": {
+      "warm": {
+        "median_ms": 420.993,
+        "samples_ms": [
+          411.786,
+          422.43,
+          418.746,
+          420.993,
+          431.516
+        ],
+        "pacman_launches": 8,
+        "child_processes": 29,
+        "filesystem_calls": 18924,
+        "getdents64": 178
+      },
+      "application-cold": {
+        "median_ms": 413.34,
+        "samples_ms": [
+          412.471,
+          416.006,
+          413.34,
+          413.214,
+          419.369
+        ],
+        "pacman_launches": 8,
+        "child_processes": 29,
+        "filesystem_calls": 19002,
+        "getdents64": 178
+      }
+    },
+    "1024-apply": {
+      "warm": {
+        "median_ms": 537.585,
+        "samples_ms": [
+          536.115,
+          542.818,
+          545.829,
+          537.585,
+          532.515
+        ],
+        "pacman_launches": 8,
+        "child_processes": 29,
+        "filesystem_calls": 27260,
+        "getdents64": 2102
+      },
+      "application-cold": {
+        "median_ms": 543.924,
+        "samples_ms": [
+          537.392,
+          539.556,
+          545.805,
+          543.924,
+          545.125
+        ],
+        "pacman_launches": 8,
+        "child_processes": 29,
+        "filesystem_calls": 27338,
+        "getdents64": 2102
+      },
+      "remove_archives": {
+        "calls": 1,
+        "self_ms": 10.112,
+        "cumulative_ms": 142.195
+      },
+      "current_entries": {
+        "calls": 642,
+        "self_ms": 0.722,
+        "cumulative_ms": 92.866
+      }
+    },
+    "1024-malformed": {
+      "warm": {
+        "median_ms": 335.39,
+        "samples_ms": [
+          330.368,
+          335.39,
+          335.155,
+          348.77,
+          349.26
+        ],
+        "pacman_launches": 1,
+        "child_processes": 22,
+        "filesystem_calls": 12851,
+        "getdents64": 160
+      },
+      "application-cold": {
+        "median_ms": 329.061,
+        "samples_ms": [
+          326.952,
+          328.233,
+          337.09,
+          340.53,
+          329.061
+        ],
+        "pacman_launches": 1,
+        "child_processes": 22,
+        "filesystem_calls": 12929,
+        "getdents64": 160
+      }
+    }
+  }
+}

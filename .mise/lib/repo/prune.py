@@ -14,7 +14,7 @@ from toolz import unique
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from host import required
 from prune_capture import entry, remove_archives, stamp
-from publication import flag, identity
+from publication import flag, inspect_archives
 from records import FILENAME, read_packages
 
 
@@ -168,22 +168,28 @@ def prune(directory, db, fd):
         for parent, _, children, _ in os.fwalk(".", dir_fd=fd, onerror=fail_walk):
             if parent != "." and listed.intersection(children):
                 raise ValueError("ambiguous nested paccache candidate")
-    orphans = {}
-    for name, expected in inspected.items():
-        if name.endswith(".sig") or name in protected:
-            continue
-        if "\n" in name:
-            raise ValueError(f"invalid repository archive filename: {directory / name}")
-        if not stat.S_ISREG(expected[3]):
-            if name not in retention:
+    chain_entries = {}
+
+    def candidates():
+        for name, expected in inspected.items():
+            if name.endswith(".sig") or name in protected:
                 continue
-            chain(fd, physical, name)
-        try:
-            package = identity(str(directory / name), strict=True)
-        except OSError as exc:
-            raise ValueError(
-                f"unable to inspect package archive {directory / name}: {exc}"
-            ) from exc
+            if "\n" in name:
+                raise ValueError(
+                    f"invalid repository archive filename: {directory / name}"
+                )
+            if not stat.S_ISREG(expected[3]):
+                if name not in listed:
+                    continue
+                # Backing entries need not have an archive suffix.
+                for member, snapshot in chain(fd, physical, name).items():
+                    chain_entries.setdefault(member, snapshot)
+            yield str(directory / name)
+
+    orphans = {}
+    for package in inspect_archives(candidates(), strict=True):
+        name = Path(package.path).name
+        expected = inspected[name]
         if stamp(entry(fd, name)) != expected:
             raise ValueError(f"prune candidate changed: {directory / name}")
         if package.name not in names and stat.S_ISREG(expected[3]):
@@ -198,6 +204,9 @@ def prune(directory, db, fd):
             members.append(sig)
         plans.append((name, reason, members))
     check()
+    for name, expected in chain_entries.items():
+        if stamp(entry(fd, name)) != expected:
+            raise ValueError(f"prune candidate changed: {directory / name}")
     if {
         n: stamp(entry(fd, n)) for n in os.listdir(fd) if ".pkg.tar." in n
     } != inspected:

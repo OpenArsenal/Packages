@@ -47,22 +47,22 @@ class Archive:
     version: str
 
 
-def identity(path, cwd=None, *, strict=False):
-    return inspect_batch((path,), cwd, strict=strict)[0]
-
-
 def inspect_batch(paths, cwd, *, strict=False):
     try:
         result = subprocess.run(
             ["pacman", "-Qp", "--", *paths], cwd=cwd, capture_output=True, check=False
         )
     except OSError as exc:
-        if exc.errno != errno.E2BIG or len(paths) == 1:
-            raise
-        middle = len(paths) // 2
-        return inspect_batch(paths[:middle], cwd, strict=strict) + inspect_batch(
-            paths[middle:], cwd, strict=strict
-        )
+        if exc.errno == errno.E2BIG and len(paths) > 1:
+            middle = len(paths) // 2
+            return inspect_batch(paths[:middle], cwd, strict=strict) + inspect_batch(
+                paths[middle:], cwd, strict=strict
+            )
+        if strict:
+            raise ValueError(
+                f"unable to inspect package archive {paths[0]}: {exc}"
+            ) from exc
+        raise
     if result.returncode or (strict and result.stderr):
         subject = paths[0]
         if len(paths) > 1:
@@ -96,9 +96,9 @@ def inspect_batch(paths, cwd, *, strict=False):
     return archives
 
 
-def inspect_archives(paths, cwd=None):
+def inspect_archives(paths, cwd=None, *, strict=False):
     for batch in batched(paths, 64):
-        yield from inspect_batch(batch, cwd)
+        yield from inspect_batch(batch, cwd, strict=strict)
 
 
 def matches(directory, pattern):

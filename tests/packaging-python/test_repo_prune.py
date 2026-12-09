@@ -28,7 +28,14 @@ def prepare(tmp_path, monkeypatch):
     data = f"%NAME%\ndemo\n%VERSION%\n1-1\n%FILENAME%\n{KEEP}\n".encode()
     archive(db, [("demo/desc", data)])
     pacman = tmp_path / "pacman"
-    pacman.write_text('#!/bin/sh\nname=${3##*/}\necho "${name%%-*} 1-1"\n')
+    pacman.write_text("""#!/bin/sh
+[ "$1:$2" = -Qp:-- ] || exit 2
+shift 2
+for path do
+    name=${path##*/}
+    echo "${name%%-*} 1-1"
+done
+""")
     pacman.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin")
     monkeypatch.setenv("REPO_DIR", str(alias))
@@ -134,7 +141,19 @@ def test_nested_basename_on_native_age_scan(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("dry_run", [False, True])
 @pytest.mark.parametrize(
-    "fault", ["unreadable", "corrupt", "partial", "warning", "malformed"]
+    "fault",
+    [
+        "unreadable",
+        "corrupt",
+        "partial",
+        "warning",
+        "malformed",
+        "missing",
+        "extra",
+        "blank",
+        "bad-name",
+        "bad-version",
+    ],
 )
 def test_failed_archive_inspection_preserves_valid_candidates(
     tmp_path, monkeypatch, capsys, dry_run, fault
@@ -147,17 +166,29 @@ def test_failed_archive_inspection_preserves_valid_candidates(
     mock_cache(tmp_path, report([OLD, OLD + ".sig"], 1))
     native = tmp_path / "pacman"
     native.write_text("""#!/bin/sh
-case "${3##*/}" in
-    broken-*)
-        case "$FAULT" in
-            unreadable) cat -- "$3" || exit 1 ;;
-            corrupt) exit 1 ;;
-            partial) echo 'broken 1-1'; exit 42 ;;
-            warning) echo 'broken 1-1'; echo 'corrupt archive' >&2 ;;
-            malformed) echo 'invalid metadata here' ;;
-        esac ;;
-    *) name=${3##*/}; echo "${name%%-*} 1-1" ;;
-esac
+[ "$1:$2" = -Qp:-- ] && [ "$#" = 5 ] || exit 99
+shift 2
+status=0
+for path do
+    name=${path##*/}
+    if [ "${name%%-*}" != broken ]; then
+        echo "${name%%-*} 1-1"
+        continue
+    fi
+    case "$FAULT" in
+        unreadable) cat -- "$path" >/dev/null || :; echo "unreadable: $path" >&2; status=1 ;;
+        corrupt) echo "corrupt: $path" >&2; status=1 ;;
+        partial) echo 'broken 1-1'; echo "failed: $path" >&2; status=42 ;;
+        warning) echo 'broken 1-1'; echo "warning: $path" >&2 ;;
+        malformed) echo 'invalid metadata here' ;;
+        missing) ;;
+        extra) printf '%s\n' 'broken 1-1' 'extra 1-1' ;;
+        blank) printf '%s\n' 'broken 1-1' '' ;;
+        bad-name) echo '../broken 1-1' ;;
+        bad-version) echo 'broken 1/1' ;;
+    esac
+done
+exit "$status"
 """)
     monkeypatch.setenv("usage_dry_run", str(dry_run).lower())
     monkeypatch.setenv("FAULT", fault)
@@ -176,10 +207,64 @@ esac
     try:
         assert prune.main() == 1
         captured = capsys.readouterr()
+        assert not captured.out
         assert (
-            not captured.out and str(tmp_path / "repo" / damaged.name) in captured.err
-        )
+            "did not report one row per archive"
+            if fault in ("missing", "extra", "blank")
+            else str(tmp_path / "repo" / damaged.name)
+        ) in captured.err
         assert state() == before
     finally:
         damaged.chmod(0o600)
     assert damaged.read_text() == "not a package"
+
+
+@pytest.mark.parametrize(
+    "mutation", [None, "replace", "later-batch", "backing", "signature"]
+)
+def test_batched_inspection_detects_concurrent_changes(
+    tmp_path, monkeypatch, capsys, mutation
+):
+    repo = prepare(tmp_path, monkeypatch)
+    mock_cache(tmp_path, report([OLD, OLD + ".sig"], 1))
+    for i in range(64):
+        (repo / f"stale-{i}-1-1-any.pkg.tar.zst").touch()
+    backing = repo / "backing"
+    if mutation == "backing":
+        (repo / OLD).rename(backing)
+        (repo / OLD).symlink_to(backing.name)
+    queries = []
+    run = subprocess.run
+
+    def inspect(args, **kwargs):
+        result = run(args, **kwargs)
+        if args[:3] == ["pacman", "-Qp", "--"]:
+            queries.append([Path(path) for path in args[3:]])
+            if mutation == "replace":
+                replacement = tmp_path / "replacement"
+                replacement.write_text(ORPHAN)
+                replacement.replace(repo / ORPHAN)
+            elif mutation == "later-batch" and len(queries) == 2:
+                queries[0][0].write_text("changed after earlier batch was checked")
+            elif mutation == "backing":
+                backing.write_text("changed while inspecting a symlink")
+            elif mutation == "signature":
+                (repo / (OLD + ".sig")).write_text("changed signature")
+        return result
+
+    monkeypatch.setattr(subprocess, "run", inspect)
+    if mutation is None:
+        monkeypatch.setenv("usage_dry_run", "true")
+    before = set(repo.iterdir())
+    assert prune.main() == int(mutation is not None)
+    assert set(repo.iterdir()) == before
+    captured = capsys.readouterr()
+    if mutation is None:
+        assert list(map(len, queries)) == [64, 2]
+        paths = [path for batch in queries for path in batch if path.name != OLD]
+        old = next(path for batch in queries for path in batch if path.name == OLD)
+        paths += [old, old.with_name(OLD + ".sig")]
+        assert captured.out.splitlines() == list(map(str, paths))
+    else:
+        assert len(queries[0]) == 64
+        assert not captured.out and "changed" in captured.err
