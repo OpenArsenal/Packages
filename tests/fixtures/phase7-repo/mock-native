@@ -26,8 +26,9 @@ elif name == "pacman" and args == ["-Sy", "--noconfirm"]:
     sys.exit(43 if os.environ["CASE"] == "sync-failure" else 0)
 elif name == "pacman":
     assert args[:2] == ["-Qp", "--"]
-    package, version, _, _ = Path(args[-1]).name.rsplit("-", 3)
-    print(package, version + "-1")
+    for target in args[2:]:
+        package, version, _, _ = Path(target).name.rsplit("-", 3)
+        print(package, version + "-1")
 elif name in ("repo-add", "repo-remove"):
     if args == ["--help"]:
         print("--wait-for-lock")

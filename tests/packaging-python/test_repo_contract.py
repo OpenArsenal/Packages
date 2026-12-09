@@ -9,6 +9,7 @@ import os
 import stat
 import subprocess
 import tarfile
+from itertools import groupby
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,25 @@ CASES = {
     "clean": ("preview", "apply", "split", "invalid-recipe"),
     "prune": ("preview", "apply", "quiet", "links"),
 }
+
+
+def batched_archive_calls(calls):
+    """Translate frozen publication traces to batched queries and skip singleton sorts."""
+    expected = []
+    for query, group in groupby(
+        (call for call in calls if call[0] != "sort"),
+        lambda call: call[0] == "pacman" and call[2:4] == ["-Qp", "--"],
+    ):
+        if query:
+            rows = list(group)
+            paths = dict.fromkeys(
+                str(Path(cwd) / target) if target.startswith("./") else target
+                for _, cwd, _, _, target in rows
+            )
+            expected.append([*rows[0][:4], *paths])
+        else:
+            expected.extend(group)
+    return expected
 
 
 def observe(task, case, root, toolkit):
@@ -142,7 +162,9 @@ def test_frozen_repo(task, case, tmp_path):
     [(t, c) for t in CASES for c in CASES[t]],
 )
 def test_public_repo(task, case, tmp_path):
-    expected = json.loads((REFERENCE / "observations.json").read_text())
+    expected = json.loads((REFERENCE / "observations.json").read_text())[
+        f"{task}/{case}"
+    ]
     actual = observe(task, case, tmp_path, ROOT)
     if case == "empty-apply":
         assert (
@@ -151,4 +173,6 @@ def test_public_repo(task, case, tmp_path):
             and not actual["calls"]
         )
     else:
-        assert actual == expected[f"{task}/{case}"]
+        if task == "update":
+            expected["calls"] = batched_archive_calls(expected["calls"])
+        assert actual == expected

@@ -103,8 +103,9 @@ elif cmd == "makechrootpkg":
         (repo / f"{name}-1-1-any.pkg.tar.gz").write_text(name)
 elif cmd == "pacman":
     if args[:2] == ["-Qp", "--"]:
-        name, ver, rel, _ = Path(args[-1]).name.rsplit("-", 3)
-        print(name, f"{ver}-{rel}")
+        for target in args[2:]:
+            name, ver, rel, _ = Path(target).name.rsplit("-", 3)
+            print(name, f"{ver}-{rel}")
     else:
         assert args in (["-Si", "cachyos-keyring"], ["-Sy", "--noconfirm"])
 elif cmd == "bsdtar":

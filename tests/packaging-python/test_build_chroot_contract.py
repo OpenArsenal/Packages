@@ -14,6 +14,7 @@ import tarfile
 from pathlib import Path
 
 import pytest
+from test_repo_contract import batched_archive_calls
 from test_repo_records import archive
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -258,6 +259,8 @@ def observe(task, case, dest, toolkit):
 def test_task_contract(task, case, tmp_path, toolkit):
     actual = observe(task, case, tmp_path, toolkit)
     expected = json.loads((REF / "observations.json").read_text())[f"{task}/{case}"]
+    if toolkit == ROOT and task in ("pkg:build", "pkg:build-selected"):
+        expected["calls"] = batched_archive_calls(expected["calls"])
     if toolkit == ROOT and task == "chroot:destroy":
         # The frozen shell task combined two mutually exclusive output formats.
         for call in expected["calls"]:

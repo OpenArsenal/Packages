@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Select standalone or freshly built archives and publish with repo-add."""
 
+import errno
 import fnmatch
 import glob
 import locale
@@ -12,6 +13,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from functools import cmp_to_key
+from itertools import batched
 from operator import attrgetter
 from pathlib import Path
 
@@ -46,27 +48,57 @@ class Archive:
 
 
 def identity(path, cwd=None, *, strict=False):
-    result = subprocess.run(
-        ["pacman", "-Qp", "--", path],
-        cwd=cwd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE if strict else subprocess.DEVNULL,
-        check=False,
-    )
+    return inspect_batch((path,), cwd, strict=strict)[0]
+
+
+def inspect_batch(paths, cwd, *, strict=False):
+    try:
+        result = subprocess.run(
+            ["pacman", "-Qp", "--", *paths], cwd=cwd, capture_output=True, check=False
+        )
+    except OSError as exc:
+        if exc.errno != errno.E2BIG or len(paths) == 1:
+            raise
+        middle = len(paths) // 2
+        return inspect_batch(paths[:middle], cwd, strict=strict) + inspect_batch(
+            paths[middle:], cwd, strict=strict
+        )
     if result.returncode or (strict and result.stderr):
+        subject = paths[0]
+        if len(paths) > 1:
+            subject += f" (first of {len(paths)} archives)"
+            if result.stderr:
+                subject += f"\n{os.fsdecode(result.stderr).rstrip()}"
         raise ValueError(
-            f"unable to {'inspect matching archive' if cwd else 'read package metadata'}: {path}"
+            f"unable to {'inspect matching archive' if cwd else 'read package metadata'}: {subject}"
         )
     output = os.fsdecode(result.stdout)
+    # pacman emits one name/version row per successfully queried target, in input order.
+    rows = (
+        (output if strict else output.rstrip("\n"),)
+        if len(paths) == 1
+        else output.removesuffix("\n").split("\n")
+    )
+    if len(rows) != len(paths):
+        raise ValueError("invalid metadata: pacman did not report one row per archive")
     if strict:
-        fields = re.fullmatch(rf"({NAME.pattern})[ \t]+([^\s/\x00]+)\n?", output)
+        pattern = rf"({NAME.pattern})[ \t]+([^\s/\x00]+)\n?"
     else:
-        fields = re.fullmatch(r"(\S+)\s+(\S+)", output.rstrip("\n"))
-    if not fields:
-        raise ValueError(
-            f"invalid metadata for {'matching archive: ' if cwd else ''}{path}"
-        )
-    return Archive(path, *fields.groups())
+        pattern = r"(\S+)\s+(\S+)"
+    archives = []
+    for path, row in zip(paths, rows, strict=True):
+        fields = re.fullmatch(pattern, row)
+        if not fields:
+            raise ValueError(
+                f"invalid metadata for {'matching archive: ' if cwd else ''}{path}"
+            )
+        archives.append(Archive(path, *fields.groups()))
+    return archives
+
+
+def inspect_archives(paths, cwd=None):
+    for batch in batched(paths, 64):
+        yield from inspect_batch(batch, cwd)
 
 
 def matches(directory, pattern):
@@ -93,40 +125,61 @@ def matches(directory, pattern):
     return sorted(paths, key=lambda p: locale.strxfrm(str(p)))
 
 
-def candidates(directory, selector):
-    exact = selector and not (
-        glob.has_magic(selector) or "/" in selector or ".pkg.tar." in selector
-    )
-    pattern = (
-        f"{glob.escape(selector)}-*.pkg.tar.*" if exact else selector or "*.pkg.tar.*"
-    )
-    paths = []
+def archive_root(directory):
     if not directory.is_dir():
         raise ValueError(f"unable to enumerate package archives in {directory}")
-    root = directory.resolve(strict=True)
-    for path in matches(root, pattern):
+    return directory.resolve(strict=True)
+
+
+def archive_paths(paths, *, globbed):
+    for path in paths:
         if path.name.endswith(".sig"):
             continue
         try:
             mode = path.stat().st_mode
         except FileNotFoundError:
-            if path.is_symlink() or not glob.has_magic(pattern):
+            if path.is_symlink() or not globbed:
                 continue
             raise
         if not stat.S_ISREG(mode):
             continue
         if "\n" in str(path):
             raise ValueError("package archive path contains a newline")
-        if exact and identity(f"./{path.name}", root).name != selector:
-            continue
-        paths.append(str(path))
-    if not paths:
-        return ()
+        yield str(path)
+
+
+def version_sort(paths):
+    paths = tuple(paths)
+    if len(paths) < 2:
+        return paths
     # GNU version-sort determines the first archive when package versions tie.
     data = subprocess.check_output(
         ["sort", "-uV"], input=os.fsencode("\n".join(paths) + "\n")
     )
     return tuple(os.fsdecode(data).rstrip("\n").split("\n"))
+
+
+def named_archives(root, names):
+    patterns = {name: f"{glob.escape(name)}-*.pkg.tar.*" for name in names}
+    paths = archive_paths(
+        sorted(
+            (
+                root / entry
+                for entry in os.listdir(root)
+                if any(fnmatch.fnmatchcase(entry, pat) for pat in patterns.values())
+            ),
+            key=lambda p: locale.strxfrm(str(p)),
+        ),
+        globbed=True,
+    )
+    groups = groupby(attrgetter("name"), inspect_archives(paths, root))
+    for name, pattern in patterns.items():
+        by_path = {
+            a.path: a
+            for a in groups.get(name, ())
+            if fnmatch.fnmatchcase(Path(a.path).name, pattern)
+        }
+        yield tuple(by_path[path] for path in version_sort(by_path))
 
 
 def newest(archives, compare=pyalpm.vercmp):
@@ -159,14 +212,22 @@ def validate(directory, paths):
 
 def update(directory, db):
     selector = os.environ.get("usage_package", "")
-    paths = candidates(directory, selector)
-    if not paths:
+    root = archive_root(directory)
+    if selector and not (
+        glob.has_magic(selector) or "/" in selector or ".pkg.tar." in selector
+    ):
+        (archives,) = named_archives(root, (selector,))
+    else:
+        pattern = selector or "*.pkg.tar.*"
+        paths = archive_paths(matches(root, pattern), globbed=glob.has_magic(pattern))
+        archives = tuple(inspect_archives(version_sort(paths)))
+    if not archives:
         print(
             f"No matching package archives found in {directory} for: {selector or '<all>'}",
             file=sys.stderr,
         )
         return 1
-    selected = newest(tuple(map(identity, paths)))
+    selected = newest(archives)
     validate(directory, selected)
     read_packages(Path(db))
     if flag("dry_run"):
@@ -210,11 +271,13 @@ def publish_build(directory, db, recipe, marker):
     if not outputs:
         raise ValueError(f"no package outputs declared for: {recipe.name}")
     selected = []
-    for output in outputs:
+    for output, archives in zip(
+        outputs, named_archives(archive_root(directory), outputs), strict=True
+    ):
         fresh = [
-            p
-            for p in candidates(directory, output)
-            if Path(p).stat().st_mtime_ns > stamp
+            archive.path
+            for archive in archives
+            if Path(archive.path).stat().st_mtime_ns > stamp
         ]
         if not fresh:
             raise ValueError(f"build completed but no new archive found for: {output}")
