@@ -247,6 +247,9 @@ among actual providers. The saved list follows recipe traversal order.
 
 Run all tests from the repository root with `mise run test`. Individual suites are available through `test:unit`, `test:integration`, `test:contracts`, and `test:regressions`.
 
+See the [packaging performance baseline](docs/performance-baseline.md) for the
+opt-in benchmark and instructions for reproducing it.
+
 When contributing a recipe or making a packaging change:
 
 1. Edit or add `packages/<name>/PKGBUILD` and its generated `.SRCINFO`. Add `.nvchecker.toml` when upstream update checks are supported.

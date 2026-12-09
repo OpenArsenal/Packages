@@ -1,0 +1,282 @@
+{
+  "revision": "18c8155f94515e60385e1cb27598283639507704",
+  "timer": "perf_counter",
+  "strace": "strace -- version 7.3",
+  "cases": {
+    "mise-startup": {
+      "warm": {
+        "median_ms": 18.581,
+        "samples_ms": [
+          18.737,
+          18.222,
+          19.733,
+          18.581,
+          18.464
+        ]
+      },
+      "cold": {
+        "median_ms": 18.505,
+        "samples_ms": [
+          18.505,
+          18.405,
+          18.191,
+          19.103,
+          19.86
+        ]
+      },
+      "strace": {
+        "child_processes": 2,
+        "successful_execs": {
+          "mise": 1,
+          "sh": 1,
+          "git": 1
+        },
+        "path_and_directory_syscalls": {
+          "statx": 1273,
+          "readlink": 637,
+          "openat": 143,
+          "newfstatat": 84,
+          "access": 41,
+          "getdents64": 26,
+          "getcwd": 17,
+          "getxattr": 3,
+          "chdir": 2
+        }
+      }
+    },
+    "plan": {
+      "warm": {
+        "median_ms": 358.527,
+        "samples_ms": [
+          373.743,
+          350.232,
+          355.469,
+          358.901,
+          358.527
+        ]
+      },
+      "cold": {
+        "median_ms": 355.566,
+        "samples_ms": [
+          356.386,
+          353.012,
+          349.61,
+          355.566,
+          356.102
+        ]
+      },
+      "strace": {
+        "child_processes": 13,
+        "successful_execs": {
+          "pacman-conf": 14,
+          "python": 2,
+          "bsdtar": 2,
+          "mise": 1,
+          "sh": 1,
+          "git": 1,
+          "plan": 1,
+          "python3": 1
+        },
+        "path_and_directory_syscalls": {
+          "newfstatat": 3107,
+          "openat": 1786,
+          "statx": 1785,
+          "readlink": 1042,
+          "getdents64": 304,
+          "unlinkat": 101,
+          "utimensat": 98,
+          "listxattr": 98,
+          "chmod": 98,
+          "access": 66,
+          "mkdir": 37,
+          "getcwd": 28,
+          "getxattr": 24,
+          "chdir": 3,
+          "open": 3,
+          "unlink": 2,
+          "faccessat2": 1,
+          "rmdir": 1,
+          "renameat": 1
+        }
+      }
+    },
+    "installed": {
+      "warm": {
+        "median_ms": 617.428,
+        "samples_ms": [
+          617.232,
+          615.374,
+          617.428,
+          624.962,
+          633.345
+        ]
+      },
+      "cold": {
+        "median_ms": 622.916,
+        "samples_ms": [
+          661.038,
+          622.916,
+          616.174,
+          624.733,
+          615.561
+        ]
+      },
+      "strace": {
+        "child_processes": 70,
+        "successful_execs": {
+          "pacman": 132,
+          "pacman-conf": 2,
+          "mise": 1,
+          "sh": 1,
+          "git": 1,
+          "select-installed": 1,
+          "python3": 1
+        },
+        "path_and_directory_syscalls": {
+          "openat": 5719,
+          "newfstatat": 5333,
+          "readlink": 1948,
+          "statx": 1785,
+          "getdents64": 254,
+          "access": 210,
+          "getxattr": 204,
+          "getcwd": 87,
+          "faccessat2": 66,
+          "chdir": 3,
+          "mkdir": 2,
+          "open": 1,
+          "unlink": 1,
+          "renameat": 1,
+          "unlinkat": 1
+        }
+      }
+    },
+    "archives": {
+      "warm": {
+        "median_ms": 785.687,
+        "samples_ms": [
+          793.784,
+          785.687,
+          782.715,
+          779.915,
+          793.791
+        ]
+      },
+      "cold": {
+        "median_ms": 781.59,
+        "samples_ms": [
+          781.59,
+          773.759,
+          788.133,
+          777.599,
+          785.931
+        ]
+      },
+      "strace": {
+        "child_processes": 70,
+        "successful_execs": {
+          "pacman": 128,
+          "python": 2,
+          "mise": 1,
+          "sh": 1,
+          "git": 1,
+          "update": 1,
+          "python3": 1,
+          "sort": 1,
+          "bsdtar": 1
+        },
+        "path_and_directory_syscalls": {
+          "newfstatat": 5403,
+          "openat": 5007,
+          "readlink": 1932,
+          "statx": 1785,
+          "getdents64": 276,
+          "getxattr": 195,
+          "faccessat2": 192,
+          "access": 180,
+          "getcwd": 84,
+          "chdir": 3,
+          "open": 3,
+          "mkdir": 2,
+          "unlink": 1,
+          "renameat": 1,
+          "unlinkat": 1
+        }
+      }
+    },
+    "upstream": {
+      "warm": {
+        "median_ms": 1894.672,
+        "samples_ms": [
+          1886.379,
+          1924.25,
+          1915.217,
+          1884.429,
+          1894.672
+        ]
+      },
+      "cold": {
+        "median_ms": 1900.787,
+        "samples_ms": [
+          1873.563,
+          1874.419,
+          1900.787,
+          1908.241,
+          1920.608
+        ]
+      },
+      "strace": {
+        "child_processes": 179,
+        "successful_execs": {
+          "grep": 49,
+          "jq": 41,
+          "nvchecker": 8,
+          "vercmp": 8,
+          "python": 2,
+          "mise": 1,
+          "sh": 1,
+          "git": 1,
+          "update": 1,
+          "python3": 1,
+          "pkgctl": 1,
+          "mktemp": 1,
+          "rm": 1,
+          "tput": 1
+        },
+        "path_and_directory_syscalls": {
+          "newfstatat": 14538,
+          "openat": 7374,
+          "statx": 1785,
+          "readlink": 1523,
+          "getdents64": 1110,
+          "access": 300,
+          "getcwd": 70,
+          "chdir": 19,
+          "open": 11,
+          "getxattr": 6,
+          "mkdir": 3,
+          "unlinkat": 2,
+          "statfs": 1,
+          "unlink": 1,
+          "renameat": 1
+        }
+      }
+    },
+    "pytest": {
+      "cold": {
+        "median_ms": 177412.052,
+        "samples_ms": [
+          177412.052
+        ],
+        "exit_code": 0
+      },
+      "warm": {
+        "median_ms": 178359.481,
+        "samples_ms": [
+          178359.481
+        ],
+        "exit_code": 0
+      }
+    }
+  }
+}
