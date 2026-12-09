@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install pinned test tools with mise
         uses: jdx/mise-action@v5
+        with:
+          install_args: bats shellcheck
       - name: Check Bash helper and task syntax
         run: |
           set -o pipefail
@@ -38,7 +40,8 @@ jobs:
       - name: Lint Bash helpers and mise tasks with ShellCheck
         run: mise run lint:shell
       - name: Install Bats libraries and run shared tests
-        run: mise run test:install-libs && mise run test:unit && mise run test:integration
+        run: |
+          mise run -j 2 test:unit ::: test:integration
 
   package-tests:
     name: Package contracts and regressions
@@ -47,8 +50,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install pinned test tools with mise
         uses: jdx/mise-action@v5
+        with:
+          install_args: bats
       - name: Run contracts and regressions
-        run: mise run test:contracts && mise run test:regressions
+        run: |
+          mise run -j 2 test:contracts ::: test:regressions
 
   native-python:
     name: Native Python on Arch
@@ -109,6 +115,6 @@ jobs:
               mise run doctor --python
               mise run py:lint
               mise run py:fmt --check
-              mise run py:test
+              mise run -j 2 --timings py:test --shard contracts ::: py:test --shard remaining
             '
           git show HEAD:uv.lock | cmp - "$root/work/uv.lock"

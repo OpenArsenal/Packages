@@ -52,8 +52,7 @@ run = "mise tasks"
 
 [tasks.test]
 description = "Run all tests"
-depends = ["test:install-libs"]
-run = ["bats tests/bats", "mise run test:contracts", "mise run test:regressions"]
+depends = ["test:unit", "test:integration", "test:contracts", "test:regressions"]
 
 [tasks."test:unit"]
 description = "Run isolated shared dependency logic tests"
@@ -61,6 +60,7 @@ run = "bats tests/bats/unit.bats"
 
 [tasks."test:integration"]
 description = "Run shared packaging workflow integration tests with mocked external tools"
+depends = ["test:install-libs"]
 run = "find tests/bats -maxdepth 1 -name '*.bats' ! -name unit.bats -exec bats {} +"
 
 [tasks."test:contracts"]

@@ -392,6 +392,18 @@ def dev_task(root: Path, operation: str, fd: int) -> int:
         env.pop("PYTEST_ADDOPTS", None)
         env.pop("PYTEST_PLUGINS", None)
         env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
+        suite = Path("tests/packaging-python")
+        # Keep whole modules together so each shard provisions its fixtures once.
+        contracts = [
+            suite / "test_build_chroot_contract.py",
+            suite / "test_installed_contract.py",
+        ]
+        shard = os.environ.get("usage_shard")
+        paths = [suite]
+        if shard == "contracts":
+            paths = contracts
+        elif shard == "remaining":
+            paths = [suite, *(f"--ignore={path}" for path in contracts)]
         args = [
             venv / "bin/python",
             "-IB",
@@ -401,7 +413,7 @@ def dev_task(root: Path, operation: str, fd: int) -> int:
             "pyproject.toml",
             "-p",
             "no:cacheprovider",
-            "tests/packaging-python",
+            *paths,
         ]
     else:
         flags = (

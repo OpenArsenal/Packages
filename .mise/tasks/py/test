@@ -2,6 +2,9 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5A contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 # MISE description="Test the native binding against isolated package data"
+# USAGE flag "--shard <shard>" help="Run one of the two disjoint CI test shards" default="all" {
+# USAGE   choices "all" "contracts" "remaining"
+# USAGE }
 
 import sys
 from pathlib import Path
