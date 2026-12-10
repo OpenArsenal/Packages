@@ -413,6 +413,10 @@ def dev_task(root: Path, operation: str, fd: int) -> int:
             "pyproject.toml",
             "-p",
             "no:cacheprovider",
+            "-o",
+            "tmp_path_retention_count=1",
+            "-o",
+            "tmp_path_retention_policy=failed",
             *paths,
         ]
     else:
@@ -428,21 +432,11 @@ def dev_task(root: Path, operation: str, fd: int) -> int:
             "--config",
             "pyproject.toml",
             *flags,
-            ".mise/lib/packaging_env.py",
-            ".mise/tasks/doctor",
-            *sorted((root / ".mise/tasks/py").iterdir()),
-            ".mise/lib/chroot.py",
-            *sorted((root / ".mise/lib/pkg").glob("*.py")),
-            *sorted((root / ".mise/tasks/chroot").iterdir()),
-            *sorted((root / ".mise/tasks/pkg").iterdir()),
-            ".mise/lib/aur/import_recipe.py",
-            ".mise/tasks/aur/import",
-            *sorted((root / ".mise/lib/repo").glob("*.py")),
-            ".mise/tasks/check-installed",
+            *sorted((root / ".mise/lib").rglob("*.py")),
             *sorted(
                 path
-                for path in (root / ".mise/tasks/repo").iterdir()
-                if path.suffix != ".toml"
+                for path in (root / ".mise/tasks").rglob("*")
+                if path.is_file() and path.suffix in ("", ".py")
             ),
             "tests/packaging-python",
         ]

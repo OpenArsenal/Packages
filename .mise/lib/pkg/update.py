@@ -21,7 +21,7 @@ import pyalpm
 from toolz import groupby
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from catalog import Recipe, Requirement, candidate_index, parse_recipe, parse_spec
+from catalog import Recipe, Requirement, candidate_index, parse_spec, recipe_facts
 from native_probe import InspectionError, inspect_target
 from request_file import read_requested
 from staging import stage_recipe
@@ -261,16 +261,6 @@ def published_versions(database: str) -> dict[str, list[str]]:
     for name, version in versions.items():
         aliases.setdefault(name, []).insert(0, version)
     return aliases
-
-
-def recipe_facts(path: Path, arch: str) -> Recipe:
-    info = path / ".SRCINFO"
-    data = (
-        info.read_bytes()
-        if info.is_file()
-        else subprocess.check_output(["makepkg", "--printsrcinfo"], cwd=path)
-    )
-    return parse_recipe(str(path), os.fsdecode(data), arch, locale.strxfrm)
 
 
 def local_match(recipe: Recipe, req: Requirement) -> bool:

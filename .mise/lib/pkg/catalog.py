@@ -2,11 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Recipe metadata and ordered catalog shared by planning and maintenance."""
 
+import locale
+import os
 import re
+import subprocess
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from itertools import chain
-from pathlib import PurePath
+from pathlib import Path, PurePath
 
 from toolz import pipe
 from toolz.curried import groupby, unique, valmap
@@ -90,6 +93,16 @@ def parse_recipe(path: str, text: str, arch: str, sort_key: SortKey) -> Recipe:
         specs("depends", "makedepends", "checkdepends"),
         specs("provides"),
     )
+
+
+def recipe_facts(path: Path, arch: str) -> Recipe:
+    info = path / ".SRCINFO"
+    data = (
+        info.read_bytes()
+        if info.is_file()
+        else subprocess.check_output(["makepkg", "--printsrcinfo"], cwd=path)
+    )
+    return parse_recipe(str(path), os.fsdecode(data), arch, locale.strxfrm)
 
 
 def candidate_index(recipes: tuple[Recipe, ...]) -> dict[str, tuple[Recipe, ...]]:

@@ -25,7 +25,7 @@ from host import create_dir, refresh, required
 from records import NAME, read_packages
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pkg"))
-from catalog import parse_recipe
+from catalog import recipe_facts
 
 
 def flag(name):
@@ -249,12 +249,7 @@ def update(directory, db):
 
 
 def recipe_outputs(recipe):
-    srcinfo = recipe / ".SRCINFO"
-    if srcinfo.is_file():
-        data = srcinfo.read_bytes()
-    else:
-        data = subprocess.check_output(["makepkg", "--printsrcinfo"], cwd=recipe)
-    outputs = parse_recipe(str(recipe), os.fsdecode(data), "", locale.strxfrm).outputs
+    outputs = recipe_facts(recipe, "").outputs
     if any(not NAME.fullmatch(name) for name in outputs):
         raise ValueError(f"invalid package outputs: {recipe}")
     return outputs
