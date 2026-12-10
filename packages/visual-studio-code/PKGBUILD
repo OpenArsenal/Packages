@@ -1,6 +1,6 @@
 pkgname=visual-studio-code
 _pkgname=visual-studio-code
-pkgver=1.149.0
+pkgver=1.150.0
 pkgrel=1
 pkgdesc="Editor for building and debugging modern web and cloud applications (official version)"
 arch=('x86_64' 'aarch64' 'armv7h')
@@ -32,9 +32,9 @@ sha256sums=('2b36d3a8c70fcead5258dd0855be0782305b23a00448f0eef11ee4ea462193a0'
             'c361efa7e02fcad759ed80d2fbab67877f33219b981578af6fffaf18aeb12d9b'
             '3af748dd6578a1775e8eb7248ba397b7e11840df2ea6ee234ff76fee3dc306cf'
             'a87ff5fd48643070d2ab7dfea1560dc3c63c72bab1611d1af78fcd9a4944555e')
-sha256sums_x86_64=('f1ded37104f5e121d475256593bf47de8863ad404237e8c7110d8edf54e19d46')
-sha256sums_aarch64=('0cf3edaa10f767a8454aef1edfb0c0c739ef5394da470210a71dff8d02fb210a')
-sha256sums_armv7h=('85a3b0545be5e2a7189a1dfba1e3b8ede90e7de97107794bec946fb0a9113232')
+sha256sums_x86_64=('eec9b2fef7f202ea964c29f4ad27a0925f5980e4b9932207a6555cd875661105')
+sha256sums_aarch64=('5aba3c2d13be3700f0b69e33468d63b9be8eccd1e23b5b7d4dcb3162389b1858')
+sha256sums_armv7h=('24488300be1b0057a1c631a73991e0daadf2a872ae77f5e4dd1da124fccfeb65')
 
 _set_meta_info() {
   sed 's/@@NAME_LONG@@/Visual Studio Code/g' "$1" |
