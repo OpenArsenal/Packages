@@ -10,6 +10,7 @@ import subprocess
 import tarfile
 import tempfile
 import time
+from contextlib import suppress
 from pathlib import Path
 
 from baseline import ROOT, capture, fixture, member, timing, trace_counts
@@ -18,6 +19,14 @@ SOURCES = ("prune.py", "publication.py")
 
 
 def archives(template, count):
+    def package(path, pkgname, version):
+        with tarfile.open(template / path, "w:gz") as tar:
+            member(
+                tar,
+                ".PKGINFO",
+                f"pkgname = {pkgname}\npkgver = {version}-1\narch = any\n".encode(),
+            )
+
     template.mkdir()
     removed = set()
     with tarfile.open(template / "bench.db", "w:gz") as db:
@@ -27,14 +36,6 @@ def archives(template, count):
             old_link, old, retained, published = (
                 f"{name}-{version}-1-any.pkg.tar.gz" for version in range(4)
             )
-
-            def package(path, pkgname, version):
-                with tarfile.open(template / path, "w:gz") as tar:
-                    member(
-                        tar,
-                        ".PKGINFO",
-                        f"pkgname = {pkgname}\npkgver = {version}-1\narch = any\n".encode(),
-                    )
 
             backing = f"backing-{i}.pkg.tar.gz"
             middle = f"middle-{i}.pkg.tar.gz"
@@ -50,15 +51,7 @@ def archives(template, count):
             for archive in (old, orphan, backing):
                 (template / (archive + ".sig")).write_text("fixture signature")
             (template / (published + ".sig")).symlink_to(backing + ".sig")
-            removed.update(
-                (
-                    old_link,
-                    old,
-                    old + ".sig",
-                    orphan,
-                    orphan + ".sig",
-                )
-            )
+            removed.update((old_link, old, old + ".sig", orphan, orphan + ".sig"))
             desc = f"%NAME%\n{name}\n\n%VERSION%\n3-1\n\n%FILENAME%\n{published}\n\n"
             member(db, f"{name}-3-1/desc", desc.encode())
     return removed
@@ -76,8 +69,10 @@ def benchmark_case(runs, template, removed, mode, strace, output, *, work, env):
     malformed = template / "orphan-0-1-1-any.pkg.tar.gz"
     if mode == "malformed":
         malformed.write_bytes(b"not a package\n")
-    before = manifest(template)
-    after = {name: data for name, data in before.items() if name not in removed}
+    expected = manifest(template)
+    if mode == "apply":
+        for name in removed:
+            expected.pop(name, None)
     command = (shutil.which("mise"), "run", "--skip-tools", "repo:prune")
     invocation = (*command, "--dry-run" if mode == "preview" else "--quiet")
     status = int(mode == "malformed")
@@ -88,7 +83,8 @@ def benchmark_case(runs, template, removed, mode, strace, output, *, work, env):
         shutil.copytree(template, repo, symlinks=True)
         if cold:
             for var in ("MISE_CACHE_DIR", "MISE_STATE_DIR"):
-                shutil.rmtree(env[var], ignore_errors=True)
+                with suppress(FileNotFoundError):
+                    shutil.rmtree(env[var])
         start = time.perf_counter()
         result = subprocess.run(
             cmd,
@@ -114,7 +110,7 @@ def benchmark_case(runs, template, removed, mode, strace, output, *, work, env):
             mode == "malformed" and os.fsencode(malformed.name) not in result.stderr
         ):
             raise ValueError(f"unexpected output: {result.stdout!r}, {result.stderr!r}")
-        if manifest(repo) != (after if mode == "apply" else before):
+        if manifest(repo) != expected:
             raise ValueError(f"unexpected repository state after {mode}")
         shutil.rmtree(repo)
         return elapsed
@@ -151,33 +147,35 @@ def benchmark_case(runs, template, removed, mode, strace, output, *, work, env):
                 filesystem_calls=sum(counts["path_and_directory_syscalls"].values()),
                 getdents64=counts["path_and_directory_syscalls"]["getdents64"],
             )
-    if mode == "apply":
-        profile = output.with_suffix(".prof")
-        run(
-            (
-                work / ".venv/bin/python",
-                "-IB",
-                "-m",
-                "cProfile",
-                "-o",
-                profile,
-                ".mise/lib/repo/prune.py",
-            ),
-            profile=True,
-        )
-        for (_, _, func), (calls, _, self_time, total, _) in pstats.Stats(
-            str(profile)
-        ).stats.items():
-            if func in ("current_entries", "remove_archives"):
-                row[func] = {
-                    "calls": calls,
-                    "self_ms": round(self_time * 1000, 3),
-                    "cumulative_ms": round(total * 1000, 3),
-                }
+    if mode != "apply":
+        return row, preview
+
+    profile = output.with_suffix(".prof")
+    run(
+        (
+            work / ".venv/bin/python",
+            "-IB",
+            "-m",
+            "cProfile",
+            "-o",
+            profile,
+            ".mise/lib/repo/prune.py",
+        ),
+        profile=True,
+    )
+    for (_, _, func), (calls, _, self_time, total, _) in pstats.Stats(
+        str(profile)
+    ).stats.items():
+        if func in ("current_entries", "remove_archives"):
+            row[func] = {
+                "calls": calls,
+                "self_ms": round(self_time * 1000, 3),
+                "cumulative_ms": round(total * 1000, 3),
+            }
     return row, preview
 
 
-def benchmark(args, work, env, strace, output):
+def benchmark(runs, work, env, strace, output):
     repo = Path(env["REPO_DIR"])
     shutil.rmtree(repo)  # Only the Phase 0 fixture's archive directory.
     env["REPO_DB"] = str(repo / "bench.db")
@@ -190,7 +188,7 @@ def benchmark(args, work, env, strace, output):
             key = f"{count}-{mode}"
             print(key, flush=True)
             results[key], preview = benchmark_case(
-                args.runs,
+                runs,
                 template,
                 removed,
                 mode,
@@ -279,7 +277,7 @@ def main():
             output = args.output / label
             output.mkdir()
             result[label], plans = benchmark(
-                args, work, fixture(work, stage), strace, output
+                args.runs, work, fixture(work, stage), strace, output
             )
             if label == "before":
                 before_plans = plans

@@ -47,7 +47,7 @@ class Archive:
     version: str
 
 
-def inspect_batch(paths, cwd, *, strict=False):
+def inspect_batch(paths, cwd, *, strict):
     try:
         result = subprocess.run(
             ["pacman", "-Qp", "--", *paths], cwd=cwd, capture_output=True, check=False

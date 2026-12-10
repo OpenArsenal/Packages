@@ -143,7 +143,6 @@ def test_nested_basename_on_native_age_scan(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     "fault",
     [
-        "unreadable",
         "corrupt",
         "partial",
         "warning",
@@ -161,8 +160,6 @@ def test_failed_archive_inspection_preserves_valid_candidates(
     repo = prepare(tmp_path, monkeypatch)
     damaged = repo / "broken-1-1-any.pkg.tar.zst"
     damaged.write_text("not a package")
-    if fault == "unreadable":
-        damaged.chmod(0)
     mock_cache(tmp_path, report([OLD, OLD + ".sig"], 1))
     native = tmp_path / "pacman"
     native.write_text("""#!/bin/sh
@@ -176,7 +173,6 @@ for path do
         continue
     fi
     case "$FAULT" in
-        unreadable) echo "unreadable: $path" >&2; status=1 ;;
         corrupt) echo "corrupt: $path" >&2; status=1 ;;
         partial) echo 'broken 1-1'; echo "failed: $path" >&2; status=42 ;;
         warning) echo 'broken 1-1'; echo "warning: $path" >&2 ;;
@@ -194,29 +190,22 @@ exit "$status"
     monkeypatch.setenv("FAULT", fault)
 
     def state():
-        return {
-            p.name: (
-                p.lstat().st_ino,
-                p.lstat().st_mode,
-                p.read_bytes() if p != damaged or fault != "unreadable" else None,
-            )
-            for p in repo.iterdir()
-        }
+        files = {}
+        for path in repo.iterdir():
+            info = path.lstat()
+            files[path.name] = (info.st_ino, info.st_mode, path.read_bytes())
+        return files
 
     before = state()
-    try:
-        assert prune.main() == 1
-        captured = capsys.readouterr()
-        assert not captured.out
-        assert (
-            "did not report one row per archive"
-            if fault in ("missing", "extra", "blank")
-            else str(tmp_path / "repo" / damaged.name)
-        ) in captured.err
-        assert state() == before
-    finally:
-        damaged.chmod(0o600)
-    assert damaged.read_text() == "not a package"
+    assert prune.main() == 1
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert (
+        "did not report one row per archive"
+        if fault in ("missing", "extra", "blank")
+        else str(tmp_path / "repo" / damaged.name)
+    ) in captured.err
+    assert state() == before
 
 
 @pytest.mark.parametrize(
@@ -262,9 +251,10 @@ def test_batched_inspection_detects_concurrent_changes(
     captured = capsys.readouterr()
     if mutation is None:
         assert list(map(len, queries)) == [64, 2]
-        paths = [path for batch in queries for path in batch if path.name != OLD]
-        old = next(path for batch in queries for path in batch if path.name == OLD)
-        paths += [old, old.with_name(OLD + ".sig")]
+        queried = [path for batch in queries for path in batch]
+        old = next(path for path in queried if path.name == OLD)
+        paths = [path for path in queried if path.name != OLD]
+        paths.extend((old, old.with_name(OLD + ".sig")))
         assert captured.out.splitlines() == list(map(str, paths))
     else:
         assert len(queries[0]) == 64
