@@ -71,8 +71,7 @@ def manifest(directory):
     }
 
 
-def benchmark_case(runs, template, context, removed, mode, strace, output):
-    env, work = context["env"], context["cwd"]
+def benchmark_case(runs, template, removed, mode, strace, output, *, work, env):
     repo = Path(env["REPO_DIR"])
     malformed = template / "orphan-0-1-1-any.pkg.tar.gz"
     if mode == "malformed":
@@ -96,9 +95,8 @@ def benchmark_case(runs, template, context, removed, mode, strace, output):
             capture_output=True,
             check=False,
             timeout=60,
-            **(
-                context | {"env": env | {"usage_quiet": "true"}} if profile else context
-            ),
+            cwd=work,
+            env=env | {"usage_quiet": "true"} if profile else env,
         )
         elapsed = time.perf_counter() - start
         if result.returncode != status:
@@ -122,11 +120,10 @@ def benchmark_case(runs, template, context, removed, mode, strace, output):
         return elapsed
 
     row = {}
+    for _ in range(2):
+        run(invocation)
     for cache in ("warm", "application-cold"):
         cold = cache != "warm"
-        if not cold:
-            for _ in range(2):
-                run(invocation)
         row[cache] = timing([run(invocation, cold=cold) for _ in range(runs)])
         if strace:
             trace = output.with_name(f"{output.name}-{cache}.strace")
@@ -184,7 +181,6 @@ def benchmark(args, work, env, strace, output):
     repo = Path(env["REPO_DIR"])
     shutil.rmtree(repo)  # Only the Phase 0 fixture's archive directory.
     env["REPO_DB"] = str(repo / "bench.db")
-    context = {"cwd": work, "env": env}
     plans = {}
     results = {}
     for count in (64, 256, 1024):
@@ -194,7 +190,14 @@ def benchmark(args, work, env, strace, output):
             key = f"{count}-{mode}"
             print(key, flush=True)
             results[key], preview = benchmark_case(
-                args.runs, template, context, removed, mode, strace, output / key
+                args.runs,
+                template,
+                removed,
+                mode,
+                strace,
+                output / key,
+                work=work,
+                env=env,
             )
             if preview is not None:
                 plans[count] = preview

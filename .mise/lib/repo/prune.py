@@ -178,10 +178,10 @@ def prune(directory, db, fd):
                 raise ValueError(
                     f"invalid repository archive filename: {directory / name}"
                 )
-            if not stat.S_ISREG(expected[3]):
-                if name not in listed:
-                    continue
-                # Backing entries need not have an archive suffix.
+            regular = stat.S_ISREG(expected[3])
+            if not regular and name not in listed:
+                continue
+            if not regular:
                 for member, snapshot in chain(fd, physical, name).items():
                     chain_entries.setdefault(member, snapshot)
             yield str(directory / name)
@@ -204,6 +204,7 @@ def prune(directory, db, fd):
             members.append(sig)
         plans.append((name, reason, members))
     check()
+    # The archive listing below misses symlink targets without an archive suffix.
     for name, expected in chain_entries.items():
         if stamp(entry(fd, name)) != expected:
             raise ValueError(f"prune candidate changed: {directory / name}")

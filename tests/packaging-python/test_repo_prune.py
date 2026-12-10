@@ -176,7 +176,7 @@ for path do
         continue
     fi
     case "$FAULT" in
-        unreadable) cat -- "$path" >/dev/null || :; echo "unreadable: $path" >&2; status=1 ;;
+        unreadable) echo "unreadable: $path" >&2; status=1 ;;
         corrupt) echo "corrupt: $path" >&2; status=1 ;;
         partial) echo 'broken 1-1'; echo "failed: $path" >&2; status=42 ;;
         warning) echo 'broken 1-1'; echo "warning: $path" >&2 ;;
@@ -238,18 +238,19 @@ def test_batched_inspection_detects_concurrent_changes(
 
     def inspect(args, **kwargs):
         result = run(args, **kwargs)
-        if args[:3] == ["pacman", "-Qp", "--"]:
-            queries.append([Path(path) for path in args[3:]])
-            if mutation == "replace":
-                replacement = tmp_path / "replacement"
-                replacement.write_text(ORPHAN)
-                replacement.replace(repo / ORPHAN)
-            elif mutation == "later-batch" and len(queries) == 2:
-                queries[0][0].write_text("changed after earlier batch was checked")
-            elif mutation == "backing":
-                backing.write_text("changed while inspecting a symlink")
-            elif mutation == "signature":
-                (repo / (OLD + ".sig")).write_text("changed signature")
+        if args[:3] != ["pacman", "-Qp", "--"]:
+            return result
+        queries.append([Path(path) for path in args[3:]])
+        if mutation == "replace":
+            replacement = tmp_path / "replacement"
+            replacement.write_text(ORPHAN)
+            replacement.replace(repo / ORPHAN)
+        elif mutation == "later-batch" and len(queries) == 2:
+            queries[0][0].write_text("changed after earlier batch was checked")
+        elif mutation == "backing":
+            backing.write_text("changed while inspecting a symlink")
+        elif mutation == "signature":
+            (repo / (OLD + ".sig")).write_text("changed signature")
         return result
 
     monkeypatch.setattr(subprocess, "run", inspect)

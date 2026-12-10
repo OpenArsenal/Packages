@@ -56,7 +56,7 @@ of the real binary count as one launch.
 Measured on x86_64 CachyOS with an Intel Core i7-8700K and tmpfs, using
 mise 2026.12.5, pacman 7.1.0/libalpm 16.0.1, paccache 1.13.1, and strace 7.3.
 The full [raw results](performance-phase-7.json) include samples, profile
-times, and hashes of the two optimized sources.
+times, and source hashes for the snapshot measured.
 
 All numbers are baseline → batched. Pacman launches and child-process totals
 were identical in the warm and application-cold replays for each revision.
