@@ -18,6 +18,7 @@ import pyalpm
 # -I excludes the script directory. Add only the trusted toolkit directory.
 LIB = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from native_trust import command, copy_trust
 from planner_core import (
     Diagnostic,
     Failure,
@@ -29,9 +30,6 @@ from planner_core import (
     parse_spec,
     plan,
 )
-
-sys.path.insert(0, str(LIB / "pkg"))
-from native_trust import command, copy_trust
 
 sys.path.insert(0, str(LIB / "repo"))
 from records import read_packages

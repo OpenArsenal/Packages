@@ -11,18 +11,16 @@ def read_requested(selection: str) -> list[str]:
             lines = file.read_bytes().split(b"\n")
         except OSError:
             raise ValueError(f"unable to read package selection: {selection}") from None
-        names = [
+        return [
             os.fsdecode(name)
             for line in lines
             if (name := line.split(b"#", 1)[0].strip())
         ]
-    elif (
+    if (
         not os.path.lexists(selection)
         and file.parent.is_dir()
         and os.access(file.parent, os.X_OK)
         and not selection.endswith("/")
     ):
-        names = []
-    else:
-        raise ValueError(f"invalid package selection file: {selection}")
-    return names
+        return []
+    raise ValueError(f"invalid package selection file: {selection}")

@@ -145,7 +145,7 @@ def copy_trust(original: Path, keyring: Path) -> None:
             option = fields[0]
             value = fields[1].strip() if len(fields) == 2 else ""
             if option not in allowed or (
-                option == "trust-model" and value.strip() not in TRUST_MODELS
+                option == "trust-model" and value not in TRUST_MODELS
             ):
                 if option == "trust-model" and value in {"tofu", "tofu+pgp"}:
                     raise ValueError(f"unsupported active GnuPG trust model: {value}")

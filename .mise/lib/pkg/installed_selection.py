@@ -222,7 +222,7 @@ def write_selected(destination: str, selected: list[str]) -> None:
         signal.pthread_sigmask(signal.SIG_SETMASK, mask)
 
 
-def terminate(number, frame):
+def terminate(number, _frame):
     raise SystemExit(128 + number)
 
 

@@ -81,10 +81,7 @@ def inspect_batch(paths, cwd, *, strict):
     )
     if len(rows) != len(paths):
         raise ValueError("invalid metadata: pacman did not report one row per archive")
-    if strict:
-        pattern = rf"({NAME.pattern})[ \t]+([^\s/\x00]+)\n?"
-    else:
-        pattern = r"(\S+)\s+(\S+)"
+    pattern = rf"({NAME.pattern})[ \t]+([^\s/\x00]+)\n?" if strict else r"(\S+)\s+(\S+)"
     archives = []
     for path, row in zip(paths, rows, strict=True):
         fields = re.fullmatch(pattern, row)

@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Select, check and stage release or commit-based recipe updates."""
 
-import ctypes
 import json
 import locale
 import os
@@ -19,6 +18,7 @@ from contextlib import ExitStack
 from pathlib import Path
 
 import pyalpm
+from toolz import groupby
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from catalog import Recipe, Requirement, candidate_index, parse_recipe, parse_spec
@@ -121,15 +121,10 @@ def check_results(mode, verbose, directories):
     if not commits <= names:
         raise ValueError("missing Git package results")
 
-    failures = [item for item in results if item["status"] == "failure"]
-    outdated = [
-        item for item in results if item["status"] != "failure" and item["out_of_date"]
-    ]
-    current = [
-        item
-        for item in results
-        if item["status"] != "failure" and not item["out_of_date"]
-    ]
+    by_failure = groupby(lambda item: item["status"] == "failure", results)
+    failures = by_failure.get(True, [])
+    by_outdated = groupby("out_of_date", by_failure.get(False, []))
+    outdated, current = by_outdated.get(True, []), by_outdated.get(False, [])
 
     if mode == "json":
         json.dump(results if verbose else failures + outdated, sys.stdout, indent=2)
@@ -408,32 +403,13 @@ def publish(directory: Path, stage: Path, originals, original_mode: int) -> None
 
 def quote_command_path(path: str) -> str:
     """Spell the runnable pathname like Bash printf %q in rebuild advice."""
-    escapes = {
-        "\a": r"\a",
-        "\b": r"\b",
-        "\t": r"\t",
-        "\n": r"\n",
-        "\v": r"\v",
-        "\f": r"\f",
-        "\r": r"\r",
-        "\x1b": r"\E",
-    }
-    # Bash uses the current C library locale to classify printable characters.
-    isprint = ctypes.CDLL(None).iswprint
-    if any(not isprint(ord(c)) for c in path):
-        parts = []
-        for c in path:
-            if c in escapes:
-                parts.append(escapes[c])
-            elif not isprint(ord(c)):
-                parts.extend(f"\\{byte:03o}" for byte in os.fsencode(c))
-            else:
-                parts.append(("\\" if c in "'\\" else "") + c)
-        return "$'" + "".join(parts) + "'"
-    special = set(" \t\\'\"!$&()*,;<>?[]^`{|}")
-    return "".join(
-        ("\\" if c in special or (i == 0 and c in "#~") else "") + c
-        for i, c in enumerate(path)
+    if not path:
+        return ""
+    return os.fsdecode(
+        subprocess.check_output(
+            ["/usr/bin/bash", "-p", "-c", 'printf "%q" "$1"', "bash", path],
+            env={**os.environ, "LC_ALL": locale.setlocale(locale.LC_CTYPE)},
+        )
     )
 
 
@@ -539,10 +515,11 @@ def main() -> int:
     if not dirs:
         return 0
     try:
-        kinds = [bool(commit_names(d)) for d in dirs]
+        by_commit = groupby(lambda d: bool(commit_names(d)), dirs)
     except (OSError, TypeError, ValueError) as exc:
         print(f"error: version check: {exc}", file=sys.stderr)
         return 1
+    vcs, releases = by_commit.get(True, []), by_commit.get(False, [])
     verbose = enabled("verbose")
     if enabled("apply"):
         for flag in ("json", "list_outdated"):
@@ -552,7 +529,6 @@ def main() -> int:
                     file=sys.stderr,
                 )
                 return 2
-        vcs = [d for d, k in zip(dirs, kinds) if k]
         if vcs:
             rc = check("apply", verbose or len(vcs) == 1, vcs)
             if rc:
@@ -563,24 +539,23 @@ def main() -> int:
         if enabled("no_update_checksums"):
             args.append("--no-update-checksums")
         rc = 0
-        for d, k in zip(dirs, kinds):
-            if not k:
-                try:
-                    rc = release(d, args, Path(root)) or rc
-                except InspectionError as exc:
-                    print(
-                        f"error: {exc}; preserving existing metadata for {d.name}",
-                        file=sys.stderr,
-                    )
-                    return 1
-                except (OSError, ValueError, subprocess.SubprocessError) as exc:
-                    print(f"error: {exc}", file=sys.stderr)
-                    rc = 1
+        for d in releases:
+            try:
+                rc = release(d, args, Path(root)) or rc
+            except InspectionError as exc:
+                print(
+                    f"error: {exc}; preserving existing metadata for {d.name}",
+                    file=sys.stderr,
+                )
+                return 1
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                rc = 1
         return rc
     if enabled("no_update_checksums"):
         print("error: --no-update-checksums requires --apply", file=sys.stderr)
         return 2
-    if any(kinds):
+    if vcs:
         mode = (
             "json"
             if enabled("json")
@@ -600,7 +575,7 @@ def main() -> int:
     return 0 if rc == 2 else rc
 
 
-def interrupt(number, frame):
+def interrupt(number, _frame):
     raise SystemExit(128 + number)
 
 

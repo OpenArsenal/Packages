@@ -122,7 +122,7 @@ def import_one(destination: Path, package: str, source: str, force: bool) -> Non
                     backup.rmdir()
 
 
-def interrupt(number, frame):
+def interrupt(number, _frame):
     raise SystemExit(128 + number)
 
 

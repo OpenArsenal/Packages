@@ -62,7 +62,7 @@ def discover(root, path):
 def remove(parent, name):
     failed = False
 
-    def report_error(operation, path, error):
+    def report_error(_operation, path, error):
         nonlocal failed
         if isinstance(error, FileNotFoundError) or (
             failed and error.errno == errno.ENOTEMPTY

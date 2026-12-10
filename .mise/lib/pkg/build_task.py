@@ -23,10 +23,8 @@ def main(task):
             required("REPO_DB")
             required("CHROOT_DIR")
         entry = os.environ.get("usage_package")
-        if task == "build":
+        if task == "build" or (task == "plan" and entry):
             entries = [entry or os.getcwd()]
-        elif task == "plan" and entry:
-            entries = [entry]
         else:
             selection = os.environ["PACKAGES_FILE"]
             entries = read_requested(selection)

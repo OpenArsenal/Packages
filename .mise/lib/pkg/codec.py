@@ -46,15 +46,15 @@ def field(recipe, name):
 
 
 def set_field(recipe, name, value):
-    field(recipe, name)
-    recipe.write_text(
-        re.sub(
-            r"^" + re.escape(name) + r"=[^\n]+$",
-            f"{name}={value}",
-            recipe.read_text(),
-            flags=re.MULTILINE,
-        )
+    content, count = re.subn(
+        r"^" + re.escape(name) + r"=[^\n]+$",
+        f"{name}={value}",
+        recipe.read_text(),
+        flags=re.MULTILINE,
     )
+    if count != 1:
+        raise ValueError(f"expected one {name} assignment in {recipe}")
+    recipe.write_text(content)
 
 
 def validate(version, pattern, label):
