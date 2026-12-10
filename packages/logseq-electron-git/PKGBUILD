@@ -4,7 +4,7 @@ _nodeversion=24
 _electron_version=42
 
 pkgname=logseq-electron-git
-pkgver=2.0.4.r26132.g1614bddaa3
+pkgver=2.0.4.r26179.gfc2c56a8c2
 pkgrel=1
 pkgdesc="Privacy-first knowledge management (system Electron; git)"
 arch=('x86_64')
