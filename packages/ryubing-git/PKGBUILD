@@ -1,5 +1,5 @@
 pkgname=ryubing-git
-pkgver=1.4.0.r5.g12f681afd
+pkgver=1.4.0.r6.gc2c26dee1
 pkgrel=1
 pkgdesc='Experimental Nintendo Switch emulator written in C# (Ryubing fork of Ryujinx, git build)'
 arch=('x86_64' 'aarch64')
