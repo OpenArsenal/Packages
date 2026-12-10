@@ -3,13 +3,13 @@
 import hashlib
 import io
 import os
-from pathlib import Path
 import re
 import subprocess
 import tarfile
 import tempfile
 import tomllib
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGES = ROOT / "packages"
@@ -108,7 +108,7 @@ class ChromeBrowserContracts(unittest.TestCase):
                     info = (directory / ".SRCINFO").read_text()
                     for filename in ["eula_text.html", f"google-chrome-{channel}.sh"]:
                         self.assertIn(hashlib.sha512((directory / filename).read_bytes()).hexdigest(), info)
-                    for field in re.findall(r"^\s*source(?:_[a-z0-9_]+)? = (https?://\S+)", info, re.M):
+                    for field in re.findall(r"^\s*source(?:_[a-z0-9_]+)? = (https?://\S+)", info, re.MULTILINE):
                         self.assertTrue(field.startswith("https://dl.google.com/linux/chrome/deb/"))
                     if name in {"google-chrome", "google-chrome-canary"}:
                         self.assertIn(f"\tconflicts = {name}-ffmpeg\n", info)

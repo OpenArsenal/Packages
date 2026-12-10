@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Unit tests for the generic contract harness (no package tools required)."""
 
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 from check import launcher_contract, validate_metadata, validate_registry
 

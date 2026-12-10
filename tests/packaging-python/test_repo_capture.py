@@ -18,7 +18,7 @@ ORPHAN = "orphan-1-1-any.pkg.tar.zst"
 
 
 def assert_recovery(repo, diagnostics, expected):
-    retained = {path for path in repo.glob(".prune-*/*")}
+    retained = set(repo.glob(".prune-*/*"))
     reported = []
     for line in diagnostics.splitlines():
         prefix = "retained prune recovery entry: "

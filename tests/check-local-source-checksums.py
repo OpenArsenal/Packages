@@ -8,9 +8,9 @@ entries with SKIP checksums are not hashed.
 from __future__ import annotations
 
 import hashlib
+import sys
 from collections import defaultdict
 from pathlib import Path
-import sys
 
 HASHES = {
     "md5sums": hashlib.md5,

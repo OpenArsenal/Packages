@@ -9,15 +9,15 @@ adapters; the manifest checks that those contracts remain wired up.
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
 import tomllib
+from collections import defaultdict
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = Path(__file__).with_name("capabilities.toml")

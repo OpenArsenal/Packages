@@ -13,7 +13,7 @@ from installed_selection import qualifying, resolve, write_selected
 
 def test_shared_outputs_byte_order():
     dirs = ["affine", "affine-git"]
-    index = {key: dirs for key in (b"affine", b"affine-git", b"unmatched")}
+    index = dict.fromkeys((b"affine", b"affine-git", b"unmatched"), dirs)
     index[b"aaa"] = ["alt", "other"]
     assert resolve(dirs, index, list(reversed(index))) == (
         ["affine"],
