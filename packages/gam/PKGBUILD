@@ -1,6 +1,6 @@
 # Maintainer: OpenArensel package maintainers
 pkgname=gam
-pkgver=7.55.00
+pkgver=7.56.00
 pkgrel=1
 pkgdesc='Command-line administration tool for Google Workspace (GAM7)'
 arch=('x86_64' 'aarch64')
@@ -11,8 +11,8 @@ depends=('glibc>=2.35' 'gcc-libs' 'zlib' 'ca-certificates' 'pcsclite' 'libusb')
 options=('!strip' '!debug' '!purge' 'emptydirs')
 source_x86_64=("${url}/releases/download/v${pkgver}/gam-${pkgver}-linux-x86_64-glibc2.35.tar.xz")
 source_aarch64=("${url}/releases/download/v${pkgver}/gam-${pkgver}-linux-arm64-glibc2.35.tar.xz")
-sha256sums_x86_64=('e65e3d027289a6bbea06d04223d89cb0063c491da95950069df85859208cda05')
-sha256sums_aarch64=('b130b6160e4374f5f2a93a0ca951cda671b4ad05acdbc2ee25b4fe22a23a7fd7')
+sha256sums_x86_64=('e1e90bc55c2a1e5e74b1bf7b5af641b024900b315e7e59cc12d9e2e67bc5e6e2')
+sha256sums_aarch64=('f3b270210247c19e390e520199f030c0c195210f85fcce2afb1950c2c7426323')
 
 package() {
   cd "${srcdir}/gam7"
