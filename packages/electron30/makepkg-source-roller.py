@@ -1,13 +1,14 @@
-from collections import OrderedDict
-from importlib.util import spec_from_loader, module_from_spec
-from importlib.machinery import SourceFileLoader
-from tempfile import NamedTemporaryFile
-from heapq import heappush
-import sys
-import requests
 import base64
-import re
 import os
+import re
+import sys
+from collections import OrderedDict
+from heapq import heappush
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+from tempfile import NamedTemporaryFile
+
+import requests
 
 
 def eprint(*args, **kwargs):
@@ -20,14 +21,12 @@ def fetch_deps(url, rev):
         response = requests.get(f"{url}/+/{rev}/DEPS?format=text")
         response.raise_for_status()
         return base64.b64decode(response.text).decode("utf-8")
-    elif url.startswith("https://github.com/"):
-        if url.endswith(".git"):
-            url = url[: -len(".git")]
+    if url.startswith("https://github.com/"):
+        url = url.removesuffix(".git")
         response = requests.get(f"{url}/raw/{rev}/DEPS")
         response.raise_for_status()
         return response.text
-    else:
-        raise Exception(f"Unimplemented for URL {url}")
+    raise Exception(f"Unimplemented for URL {url}")
 
 
 class Str:
@@ -188,8 +187,7 @@ def generate_fragment(rev):
     if "." in rev:
         # Treat revisions that contain dot as tags
         return f"tag={rev}"
-    else:
-        return f"commit={rev}"
+    return f"commit={rev}"
 
 
 preferred_url_map = {
@@ -293,12 +291,11 @@ def update_pkgbuild(real_deps, reverse_map, extra_sources):
 def pyobj_to_gn_arg(k, v):
     if isinstance(v, Str):
         return f'{k} = "{v.inner}"'
-    elif isinstance(v, str):
+    if isinstance(v, str):
         return f'{k} = "{v}"'
-    elif isinstance(v, bool):
+    if isinstance(v, bool):
         return f"{k} = {'true' if v else 'false'}"
-    else:
-        raise Exception(f"Cannot convert {k}={v} ({type(v)})to gn arg")
+    raise Exception(f"Cannot convert {k}={v} ({type(v)})to gn arg")
 
 
 def generate_gclient_args(args):
