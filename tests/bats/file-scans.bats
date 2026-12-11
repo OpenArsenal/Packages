@@ -6,43 +6,6 @@ setup() {
   bats_repo_setup
 }
 
-@test "Build log cleanup refuses a partial directory scan" {
-  (
-  local tmp
-  tmp="$(mktemp -d)"
-  trap 'rm -rf -- "$tmp"' EXIT
-  mkdir -p "$tmp/bin" "$tmp/packages/demo/logs" "$tmp/packages/with spaces/logs"
-  export PKGBUILDS_ROOT="$root" PACKAGES_DIR="$tmp/packages" PATH="$tmp/bin:$PATH"
-
-  cat >"$tmp/bin/find" <<'MOCK'
-#!/usr/bin/env bash
-if [[ "${SCAN_MODE:-ok}" == partial ]]; then
-  printf '%s\0' "$PACKAGES_DIR/demo/logs"
-  exit 47
-fi
-exec /usr/bin/find "$@"
-MOCK
-  chmod +x "$tmp/bin/find"
-
-  if SCAN_MODE=partial usage_force=true bash "$root/.mise/tasks/pkg/clean" >"$tmp/log" 2>&1; then
-    fail 'forced log cleanup accepted a partial directory scan'
-  fi
-  [[ -d "$PACKAGES_DIR/demo/logs" && -d "$PACKAGES_DIR/with spaces/logs" ]] ||
-    fail 'a failed scan deleted package logs'
-  grep -Fq 'unable to enumerate package build logs' "$tmp/log" ||
-    fail 'failed log scan did not explain the error'
-
-  SCAN_MODE=ok usage_force=false bash "$root/.mise/tasks/pkg/clean" >"$tmp/log" 2>&1 ||
-    fail 'valid log preview failed'
-  [[ -d "$PACKAGES_DIR/demo/logs" && -d "$PACKAGES_DIR/with spaces/logs" ]] ||
-    fail 'log preview deleted logs'
-  SCAN_MODE=ok usage_force=true bash "$root/.mise/tasks/pkg/clean" >"$tmp/log" 2>&1 ||
-    fail 'valid log cleanup failed'
-  [[ ! -e "$PACKAGES_DIR/demo/logs" && ! -e "$PACKAGES_DIR/with spaces/logs" ]] ||
-    fail 'valid cleanup left log directories behind'
-  )
-}
-
 @test "Repository pruning refuses a partial archive scan" {
   (
   local tmp orphan

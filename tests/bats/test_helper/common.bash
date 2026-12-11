@@ -2,10 +2,6 @@
 # Shared test setup for the Bats suite. No Arch tooling is required.
 bats_repo_setup() {
   root="$(cd -- "$BATS_TEST_DIRNAME/../.." && pwd -P)" || return 1
-  # The frozen clean-task scan contract still runs without an Arch venv.
-  if [[ "${BATS_TEST_FILENAME##*/}:${BATS_TEST_DESCRIPTION,,}" == "file-scans.bats:build log cleanup refuses a partial directory scan" ]]; then
-    root="$root/tests/fixtures/phase5a-installed"
-  fi
   export MISE_STATE_DIR="$BATS_TEST_TMPDIR/mise-state"
   export MISE_TRUSTED_CONFIG_PATHS="$root"
   set -euo pipefail

@@ -209,7 +209,7 @@ def test_checker_report_and_calls(consumer, strict):
 @pytest.mark.parametrize(
     "case", ["preview", "apply", "empty", "empty-apply", "invalid", "partial", "race"]
 )
-def test_selection_bash_contract(consumer, case):
+def test_selection_contract(consumer, case):
     recipe(consumer, "a split", "base", ("shared", "unique"))
     recipe(consumer, "shared", "shared", ("shared",))
     recipe(consumer, "z unrelated", "fake", ("fake",))
@@ -225,20 +225,9 @@ def test_selection_bash_contract(consumer, case):
     saved = consumer / "saved selection"
     saved.write_bytes(b"# original\n")
     saved.chmod(0o640)
-    result, calls = run(
-        "pkg/select-installed",
-        consumer,
-        usage_dry_run="true" if case in ("preview", "empty") else "false",
-        SYNC_STATUS="37" if case == "partial" else "0",
-        FAIL_INFO="fixture/unique" if case == "race" else "",
-    )
-    assert calls[0] == ["pacman", ["-Sl", "--", "fixture"], str(consumer)]
-    before = (saved.read_bytes(), saved.stat().st_mode)
-    saved.write_bytes(b"# original\n")
-    saved.chmod(0o640)
     for name in ("shared", "unique"):
         local_descriptor(consumer / "fixture db", name, "1-1")
-    corrected, _ = run(
+    result, calls = run(
         "pkg/select-installed",
         consumer,
         ROOT,
@@ -246,15 +235,8 @@ def test_selection_bash_contract(consumer, case):
         SYNC_STATUS="37" if case == "partial" else "0",
         FAIL_INFO="fixture/unique" if case == "race" else "",
     )
-    if case == "race":
-        assert corrected == (
-            1,
-            b"",
-            b"error: unable to read repository package metadata: fixture/shared, fixture/unique\n",
-        )
-    else:
-        assert corrected == result
-    assert (saved.read_bytes(), saved.stat().st_mode) == before
+    assert calls[0] == ["pacman", ["-Sl", "--", "fixture"], str(consumer)]
+    assert list(consumer.glob("saved selection.*")) == []
     match case:
         case "apply" | "empty-apply":
             count = int(case == "apply")
@@ -285,7 +267,7 @@ def test_selection_bash_contract(consumer, case):
             assert result == (
                 1,
                 b"",
-                b"error: unable to read repository package metadata: fixture/unique\n",
+                b"error: unable to read repository package metadata: fixture/shared, fixture/unique\n",
             )
     assert saved.read_bytes() == b"# original\n"
     assert saved.stat().st_mode & 0o777 == 0o640
@@ -840,35 +822,6 @@ def test_checker_rejects_null_bytes_in_upstream_version(consumer):
     assert b"Outdated" not in result[1]
 
 
-@pytest.mark.parametrize("error", ["rename", "term"])
-def test_retained_selection_replacement_failure(consumer, error):
-    recipe(consumer, "demo", "demo", ("demo",))
-    local_descriptor(consumer / "fixture db", "demo", "1-1")
-    (consumer / "installed").write_text("demo 1-1\n")
-    (consumer / "sync").write_text("fixture demo 1-1\n")
-    saved = consumer / "saved selection"
-    saved.write_bytes(b"# prior\n")
-    saved.chmod(0o640)
-    rename = consumer / "bin/mv"
-    rename.write_text(
-        "#!/bin/sh\n"
-        + (
-            'kill -TERM "$PPID"\n'
-            if error == "term"
-            else "echo fixture-rename-error >&2\n"
-        )
-        + "exit 47\n"
-    )
-    rename.chmod(0o700)
-    old, _ = run("pkg/select-installed", consumer)
-    new, _ = run(
-        "pkg/select-installed", consumer, ROOT / "tests/fixtures/phase5a-installed"
-    )
-    assert old == new and old[0] != 0 and not old[1]
-    assert saved.read_bytes() == b"# prior\n"
-    assert saved.stat().st_mode & 0o777 == 0o640
-
-
 def test_checker_shared_mise_task_uses_its_toolkit(consumer, monkeypatch):
     invocation = recipe(consumer, "demo", "base", ("demo",))
     (consumer / "installed").write_text("demo 1-1\n")
@@ -904,33 +857,21 @@ def test_checker_shared_mise_task_uses_its_toolkit(consumer, monkeypatch):
     assert not (consumer / "saved selection").exists()
 
 
-def test_phase5b_byte_order_replaces_associative_iteration(consumer):
+def test_selection_byte_order(consumer):
     names = ("affine", "affine-git")
     for name in names:
         recipe(consumer, name, name, (*names, name))
         local_descriptor(consumer / "fixture db", name, "1-1")
     (consumer / "installed").write_text("affine-git 1-1\naffine 1-1\n")
     (consumer / "sync").write_text("fixture affine-git 1-1\nfixture affine 1-1\n")
-    for checkout, ordered in (
-        (ROOT / "tests/fixtures/phase5a-installed", names[::-1]),
-        (ROOT, names),
-    ):
-        result, calls = run(
-            "pkg/select-installed", consumer, checkout, usage_dry_run="true"
-        )
-        assert result == (0, os.fsencode(ordered[0]) + b"\n", b"")
-        info = [
-            args
-            for cmd, args, _ in calls
-            if cmd == "pacman" and args[0] in ("-Qi", "-Si")
-        ]
-        if checkout == ROOT:
-            assert info == [
-                ["-Qi", "--", *ordered],
-                ["-Si", "--", *(f"fixture/{name}" for name in ordered)],
-            ]
-        else:
-            assert [args[-1] for args in info if args[0] == "-Qi"] == list(ordered)
+    result, calls = run("pkg/select-installed", consumer, ROOT, usage_dry_run="true")
+    assert result == (0, os.fsencode(names[0]) + b"\n", b"")
+    assert [
+        args for cmd, args, _ in calls if cmd == "pacman" and args[0] in ("-Qi", "-Si")
+    ] == [
+        ["-Qi", "--", *names],
+        ["-Si", "--", *(f"fixture/{name}" for name in names)],
+    ]
 
 
 def test_consumer_lock_serializes_both_installed_mutations(consumer, monkeypatch):

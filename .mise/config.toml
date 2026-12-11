@@ -55,10 +55,11 @@ description = "Run all tests"
 depends = ["test:unit", "test:integration", "test:contracts", "test:regressions"]
 
 [tasks."test:unit"]
-description = "Run dependency logic and portable Python bootstrap tests"
+description = "Run dependency logic and portable Python toolkit tests"
 run = [
   "bats tests/bats/unit.bats",
   "python3 -IB -m unittest discover -s tests/packaging-python -p test_entrypoints.py",
+  "python3 -IB -m unittest discover -s tests/packaging-python -p test_portable_files.py",
 ]
 
 [tasks."test:integration"]
