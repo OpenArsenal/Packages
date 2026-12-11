@@ -55,8 +55,11 @@ description = "Run all tests"
 depends = ["test:unit", "test:integration", "test:contracts", "test:regressions"]
 
 [tasks."test:unit"]
-description = "Run isolated shared dependency logic tests"
-run = "bats tests/bats/unit.bats"
+description = "Run dependency logic and portable Python bootstrap tests"
+run = [
+  "bats tests/bats/unit.bats",
+  "python3 -IB -m unittest discover -s tests/packaging-python -p test_entrypoints.py",
+]
 
 [tasks."test:integration"]
 description = "Run shared packaging workflow integration tests with mocked external tools"

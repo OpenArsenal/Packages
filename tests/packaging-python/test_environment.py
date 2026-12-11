@@ -111,62 +111,6 @@ def setup_process(root, **extra):
     )
 
 
-def test_direct_doctor_requires_timeout_not_jq(tmp_path):
-    names = [
-        "arch-nspawn",
-        "bash",
-        "bsdtar",
-        "curl",
-        "findmnt",
-        "git",
-        "gpg",
-        "makechrootpkg",
-        "makepkg",
-        "mkarchroot",
-        "nvchecker",
-        "paccache",
-        "pacman",
-        "pacman-conf",
-        "pkgctl",
-        "python3",
-        "repo-add",
-        "repo-remove",
-        "sudo",
-        "updpkgsums",
-        "vercmp",
-    ]
-    for name in names:
-        (tmp_path / name).symlink_to("/bin/true")
-
-    env = {"PATH": str(tmp_path)}
-    result = invoke(ROOT / ".mise/tasks/doctor", env=env)
-    assert (result.returncode, result.stdout, result.stderr) == (
-        1,
-        b"Missing: timeout\n",
-        b"",
-    )
-
-    (tmp_path / "timeout").symlink_to("/bin/true")
-    result = invoke(ROOT / ".mise/tasks/doctor", env=env)
-    assert (result.returncode, result.stdout, result.stderr) == (0, b"OK\n", b"")
-
-
-def test_missing_doctor_does_not_use_consumer_python(toolkit):
-    foreign = toolkit.parent / "consumer-venv/bin"
-    foreign.mkdir(parents=True)
-    for name in ("uv", "python", "python3"):
-        executable = foreign / name
-        executable.write_text("#!/bin/sh\nexit 95\n")
-        executable.chmod(0o700)
-    modules = toolkit.parent / "consumer-modules"
-    modules.mkdir()
-    (modules / "packaging_env.py").write_text('raise RuntimeError("wrong module")\n')
-    result = task(toolkit, "doctor", usage_python="true", PATH=f"{foreign}:/usr/bin")
-    assert result.returncode == 1
-    assert b"missing .venv" in result.stderr
-    assert not (toolkit / ".venv").exists()
-
-
 @pytest.mark.parametrize("dev", [False, True])
 def test_setup_final_path_and_idempotence(toolkit, dev):
     assert not (toolkit / ".venv").exists()
