@@ -9,7 +9,7 @@ import sys
 import tarfile
 
 import pytest
-from planner_reference import CASES, ROOT, bash_result, inputs
+from planner_reference import CASES, ROOT, inputs
 from test_native import snapshot
 
 SCRIPT = ROOT / ".mise/lib/pkg/planner_cli.py"
@@ -311,7 +311,7 @@ def test_production_build_cannot_provision_after_unsupported_trust(tmp_path):
 
 
 @pytest.mark.parametrize("case", CASES, ids=[case["case"] for case in CASES])
-def test_cli_against_bash_reference(case, tmp_path):
+def test_cli_against_recorded_contract(case, tmp_path):
     recipes = inputs(case, tmp_path)
     sync, conf = fixture(tmp_path)
     archive(
@@ -343,10 +343,6 @@ def test_cli_against_bash_reference(case, tmp_path):
     current = subprocess.run(
         flags, env=env, cwd=tmp_path, capture_output=True, text=True, check=False
     )
-    reference = bash_result(case, tmp_path, ROOT)
-    assert reference.returncode == case["status"]
-    assert reference.stdout == case["stdout"].replace("{root}", str(recipes))
-    assert reference.stderr == case["stderr"].replace("{root}", str(recipes))
     if case["case"] == "forced recipe with missing output baseline gap":
         assert (current.returncode, current.stdout, current.stderr) == (
             1,
@@ -355,7 +351,7 @@ def test_cli_against_bash_reference(case, tmp_path):
         )
     else:
         assert (current.returncode, current.stdout, current.stderr) == (
-            reference.returncode,
-            reference.stdout,
-            reference.stderr,
+            case["status"],
+            case["stdout"].replace("{root}", str(recipes)),
+            case["stderr"].replace("{root}", str(recipes)),
         )

@@ -132,7 +132,7 @@ def fixtures(case, directory: Path):
 
 
 @pytest.mark.parametrize("case", CASES, ids=[case["case"] for case in CASES])
-def test_frozen_bash_contract(case, tmp_path):
+def test_recorded_planner_contract(case, tmp_path):
     root, recipes, index, selected, published = fixtures(case, tmp_path)
     host = {
         dep.raw: dep.raw in case.get("host", [])
