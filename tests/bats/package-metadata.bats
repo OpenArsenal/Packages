@@ -6,9 +6,6 @@
 setup() {
   load 'test_helper/common'
   bats_repo_setup
-  # These Ubuntu-compatible assertions exercise the frozen Bash behavior.
-  # Native Python CI replays the public task against the same oracle.
-  checker_reference="$root/tests/fixtures/installed-bash/.mise/tasks/check-installed"
 }
 
 @test "Package update rejects invalid selections and preserves quoted package boundaries through mise" {
@@ -135,103 +132,6 @@ MOCK
   )
 }
 
-@test "Strict installed version checks fail on unknown results" {
-  (
-  tmp="$(mktemp -d)"
-  trap 'rm -rf -- "$tmp"' EXIT
-  mkdir -p "$tmp/bin" "$tmp/packages/sample"
-  export PKGBUILDS_ROOT="$root" PACKAGES_DIR="$tmp/packages" PATH="$tmp/bin:$PATH"
-  unset GITHUB_TOKEN
-  printf 'pkgbase = sample\n\tpkgname = sample\n' >"$tmp/packages/sample/.SRCINFO"
-  cat >"$tmp/bin/pacman" <<'MOCK'
-#!/usr/bin/env bash
-[[ "$1" == -Q ]] || exit 33
-printf '%s\n' 'sample 1-1'
-MOCK
-  for tool in nvchecker jq vercmp; do
-    printf '#!/usr/bin/env bash\nexit 88\n' >"$tmp/bin/$tool"
-  done
-  cat >"$tmp/bin/timeout" <<'MOCK'
-#!/usr/bin/env bash
-exit 124
-MOCK
-  chmod +x "$tmp/bin/"*
-  output="$(usage_strict=false bash "$checker_reference")" || fail 'non-strict check failed on a skip'
-  [[ "$output" == *'Skipped (1)'* && "$output" == *'no nvchecker config'* ]] || fail 'missing skipped summary'
-  if output="$(usage_strict=true bash "$checker_reference")"; then
-    fail 'strict check accepted a skipped package'
-  fi
-  [[ "$output" == *'Skipped (1)'* ]] || fail 'strict check omitted skipped package'
-  printf '[sample]\nsource = "github"\n' >"$tmp/packages/sample/.nvchecker.toml"
-  output="$(usage_strict=false bash "$checker_reference")" || fail 'non-strict check failed on a warning'
-  [[ "$output" == *'Warnings (1)'* ]] || fail 'upstream timeout warning was not counted'
-  if usage_strict=true bash "$checker_reference" >"$tmp/log" 2>&1; then
-    fail 'strict check accepted an upstream timeout'
-  fi
-  echo 'PASS strict_skipped (missing config and timeout only fail in strict mode)'
-  )
-}
-
-@test "Installed checks reject unsanitized state paths and redact upstream output" {
-  (
-  local tmp config
-  tmp="$(mktemp -d)"
-  trap 'rm -rf -- "$tmp"' EXIT
-  mkdir -p "$tmp/bin" "$tmp/packages/sample"
-  export PKGBUILDS_ROOT="$root" PACKAGES_DIR="$tmp/packages" PATH="$tmp/bin:$PATH" TEST_TMP="$tmp"
-  export GITHUB_TOKEN='test-secret-from-fixture'
-  printf 'pkgbase = sample\n\tpkgname = sample\n' >"$PACKAGES_DIR/sample/.SRCINFO"
-  config="$PACKAGES_DIR/sample/.nvchecker.toml"
-  cat >"$tmp/bin/pacman" <<'MOCK'
-#!/usr/bin/env bash
-[[ "${PACMAN_EMPTY:-false}" == true ]] || printf 'sample 1.0-1\n'
-MOCK
-  cat >"$tmp/bin/timeout" <<'MOCK'
-#!/usr/bin/env bash
-[[ "$1" == --kill-after=1s && "$2" == 30s ]] || exit 89
-shift 2
-exec "$@"
-MOCK
-  cat >"$tmp/bin/nvchecker" <<'MOCK'
-#!/usr/bin/env bash
-touch "$TEST_TMP/called"
-if grep -Fq 'newver' "${@: -1}"; then touch "$TEST_TMP/state-written"; fi
-for ((i=1; i<$#; i++)); do
-  if [[ "${!i}" == --keyfile ]]; then
-    j=$((i+1))
-    stat -c %a -- "${!j}" >"$TEST_TMP/keyfile-mode"
-  fi
-done
-if [[ "${UPSTREAM_MODE:-ok}" == fail ]]; then
-  printf '{"level":"error","event":"upstream echoed %s"}\n' "$GITHUB_TOKEN"
-  exit 1
-fi
-printf '%s\n' 'true' '"non-object log"'
-printf '{"event":"updated","name":"sample","version":"%s"}\n' "$GITHUB_TOKEN"
-MOCK
-  printf '#!/usr/bin/env bash\nexit 89\n' >"$tmp/bin/vercmp"
-  chmod +x "$tmp/bin/"*
-
-  printf '[__config__]\n"newver" = "%s/state"\n[sample]\nsource = "github"\n' "$tmp" >"$config"
-  if usage_strict=true bash "$checker_reference" >"$tmp/log" 2>&1; then
-    fail 'strict check accepted an unsanitized state path'
-  fi
-  grep -Fq 'unable to make nvchecker config read-only' "$tmp/log" || fail 'read-only refusal missing diagnostic'
-  [[ ! -e "$tmp/called" && ! -e "$tmp/state-written" ]] || fail 'unsanitized config reached nvchecker'
-
-  printf '[__config__]\nnewver = "%s/state"\n[sample]\nsource = "github"\n' "$tmp" >"$config"
-  for mode in ok fail; do
-    UPSTREAM_MODE="$mode" bash "$checker_reference" >"$tmp/log" 2>&1 ||
-      fail 'non-strict check failed instead of reporting an upstream warning'
-    grep -Fq '[REDACTED]' "$tmp/log" || fail 'warning did not redact the fixture token'
-    ! grep -Fq "$GITHUB_TOKEN" "$tmp/log" || fail 'warning disclosed the fixture token'
-    [[ ! -e "$tmp/state-written" && "$(cat "$tmp/keyfile-mode")" == 600 ]] || fail 'check did not isolate state or token'
-  done
-  PACMAN_EMPTY=true bash "$checker_reference" >"$tmp/log" 2>&1 || fail 'empty installed list caused an error'
-  grep -Fq 'Checked 0 installed local package(s).' "$tmp/log" || fail 'empty installed list showed phantom packages'
-  )
-}
-
 @test "SRCINFO consistency check rejects missing or stale metadata" {
   (
   tmp="$(mktemp -d)"
@@ -355,71 +255,6 @@ MOCK
   )
 }
 
-@test "Installed version checks treat comparator errors as warnings" {
-  (
-  local tmp
-  tmp="$(mktemp -d)"
-  trap 'rm -rf -- "$tmp"' EXIT
-  mkdir -p "$tmp/bin" "$tmp/packages/sample"
-  export PKGBUILDS_ROOT="$root" PACKAGES_DIR="$tmp/packages" PATH="$tmp/bin:$PATH"
-  unset GITHUB_TOKEN
-
-  printf 'pkgbase = sample\n\tpkgname = sample\n' >"$PACKAGES_DIR/sample/.SRCINFO"
-  printf '[sample]\nsource = "github"\n' >"$PACKAGES_DIR/sample/.nvchecker.toml"
-
-  cat >"$tmp/bin/pacman" <<'MOCK'
-#!/usr/bin/env bash
-[[ "$1" == -Q ]] || exit 2
-printf 'sample 1.0-1\n'
-MOCK
-  cat >"$tmp/bin/timeout" <<'MOCK'
-#!/usr/bin/env bash
-[[ "$1" == --kill-after=1s && "$2" == 30s ]] || exit 2
-shift 2
-exec "$@"
-MOCK
-  cat >"$tmp/bin/nvchecker" <<'MOCK'
-#!/usr/bin/env bash
-printf '{"event":"updated","name":"sample","version":"2.0"}\n'
-MOCK
-  cat >"$tmp/bin/jq" <<'MOCK'
-#!/usr/bin/env bash
-[[ "$1" == -Rrs && "$2" == --arg ]] || exit 2
-printf '2.0\n'
-MOCK
-  cat >"$tmp/bin/vercmp" <<'MOCK'
-#!/usr/bin/env bash
-[[ "$1" == 1.0 && "$2" == 2.0 ]] || exit 2
-if [[ "${VERCMP_MODE:-ok}" == fail ]]; then
-  printf 'partial\n'
-  exit 43
-fi
-printf '%s\n' '-1'
-MOCK
-  chmod +x "$tmp/bin/"*
-
-  VERCMP_MODE=fail usage_strict=false bash "$checker_reference" >"$tmp/log" 2>&1 ||
-    fail "non-strict check aborted after comparator failure: $(cat "$tmp/log")"
-  grep -Fq 'Warnings (1):' "$tmp/log" ||
-    fail 'failed version comparison was not reported as a warning'
-  grep -Fq 'unsupported comparison' "$tmp/log" ||
-    fail 'failed version comparison was not labeled unknown'
-
-  if VERCMP_MODE=fail usage_strict=true bash "$checker_reference" >"$tmp/log" 2>&1; then
-    fail 'strict installed version check accepted unknown comparison'
-  else
-    [[ "$?" -eq 1 ]] || fail 'strict mode did not return its usual warning status'
-  fi
-  grep -Fq 'Warnings (1):' "$tmp/log" ||
-    fail 'strict mode lost the failed comparison warning'
-
-  VERCMP_MODE=ok usage_strict=true bash "$checker_reference" >"$tmp/log" 2>&1 ||
-    fail "valid comparator was rejected: $(cat "$tmp/log")"
-  grep -Fq 'Outdated (1):' "$tmp/log" ||
-    fail 'valid version comparison no longer classified outdated packages'
-  )
-}
-
 @test "Outdated listing fails closed if tee fails even when pkgctl exits normally" {
   (
   local tmp mode rc
@@ -474,51 +309,6 @@ MOCK
     [[ "$?" -eq 7 ]] || fail 'unexpected pkgctl failure exit status was lost'
   fi
   [[ ! -s "$tmp/out" ]] || fail 'pkgctl failure produced an incomplete outdated list'
-  )
-}
-
-@test "Installed-version checker rejects missing package sources in strict and regular modes" {
-  (
-  local tmp sources mode rc
-  tmp="$(mktemp -d)"
-  trap 'rm -rf -- "$tmp"' EXIT
-  mkdir -p "$tmp/bin" "$tmp/empty sources"
-  printf 'not a directory\n' >"$tmp/not-a-directory"
-  export PKGBUILDS_ROOT="$root" PATH="$tmp/bin:$PATH" TEST_TMP="$tmp"
-
-  for tool in nvchecker jq vercmp timeout; do
-    printf '#!/usr/bin/env bash\nexit 99\n' >"$tmp/bin/$tool"
-  done
-  cat >"$tmp/bin/pacman" <<'MOCK'
-#!/usr/bin/env bash
-touch "$TEST_TMP/pacman-called"
-[[ "$1" == -Q ]] || exit 2
-printf 'demo 1-1\n'
-MOCK
-  chmod +x "$tmp/bin/"*
-
-  for sources in "$tmp/missing sources" "$tmp/not-a-directory"; do
-    for mode in false true; do
-      rm -f "$tmp/pacman-called"
-      if PACKAGES_DIR="$sources" usage_strict="$mode" \
-        bash "$checker_reference" >"$tmp/log" 2>&1; then
-        fail "check-installed accepted invalid sources (strict=$mode): $sources"
-      else
-        rc=$?
-        [[ "$rc" -eq 1 ]] || fail "invalid source path returned $rc, not 1"
-      fi
-      grep -Fq 'package source directory does not exist or is inaccessible' "$tmp/log" ||
-        fail "missing source directory diagnostic for: $sources"
-      [[ ! -e "$tmp/pacman-called" ]] ||
-        fail 'check-installed enumerated installed packages before source validation'
-    done
-  done
-
-  PACKAGES_DIR="$tmp/empty sources" usage_strict=true \
-    bash "$checker_reference" >"$tmp/log" 2>&1 ||
-    fail "valid empty source directory was rejected: $(cat "$tmp/log")"
-  grep -Fq 'Checked 0 installed local package(s).' "$tmp/log" ||
-    fail 'valid empty source directory no longer reports zero checked packages'
   )
 }
 

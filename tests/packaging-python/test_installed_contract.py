@@ -18,7 +18,7 @@ import pyalpm
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-ORACLE = ROOT / "tests/fixtures/installed-bash"
+MOCK_COMMAND = Path(__file__).with_name("installed-mock-command")
 
 
 @pytest.fixture
@@ -30,7 +30,7 @@ def consumer(tmp_path, monkeypatch):
     bin_dir.mkdir()
     # Trace unexpected jq calls too; the current checker must never invoke it.
     for tool in ("pacman", "pacman-conf", "nvchecker", "timeout", "vercmp", "jq"):
-        (bin_dir / tool).symlink_to(ORACLE / "mock-command")
+        (bin_dir / tool).symlink_to(MOCK_COMMAND)
     monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin")
     monkeypatch.setenv("LC_ALL", "C")
     monkeypatch.setenv("FIXTURE", str(root))
@@ -75,7 +75,7 @@ def command(path):
     return ["bash", path] if b"bash" in path.read_bytes().splitlines()[0] else [path]
 
 
-def run(task, root, checkout=ORACLE, *, script=None, **env):
+def run(task, root, checkout=ROOT, *, script=None, **env):
     (root / "trace").unlink(missing_ok=True)
     proc = subprocess.run(
         command(script or checkout / ".mise/tasks" / task),
@@ -204,6 +204,61 @@ def test_checker_report_and_calls(consumer, strict):
     assert "newver" in (split / ".nvchecker.toml").read_text()
     assert "newver" in (untouched / ".nvchecker.toml").read_text()
     assert not list(consumer.rglob("do-not-write"))
+
+
+@pytest.mark.parametrize("strict", ["false", "true"])
+@pytest.mark.parametrize("timeout", [False, True], ids=["skip", "timeout"])
+def test_checker_strict_single_issue(consumer, strict, timeout):
+    (consumer / "installed").write_text("demo 1-1\n")
+    recipe(consumer, "demo", "demo", ("demo",), [] if timeout else None, status=124)
+    result, calls = run("check-installed", consumer, usage_strict=strict)
+    detail = (
+        b"Warnings (1):\n  demo: upstream timed out after 30s\n"
+        if timeout
+        else b"Skipped (1):\n  demo: no nvchecker config\n"
+    )
+    assert result == (
+        int(strict == "true"),
+        b"Checked 1 installed local package(s).\n\nCurrent: 0\n\n" + detail,
+        b"",
+    )
+    assert [tool for tool, _, _ in calls] == (
+        ["pacman", "timeout", "nvchecker"] if timeout else ["pacman"]
+    )
+
+
+@pytest.mark.parametrize("status", [0, 1])
+def test_checker_redacts_upstream_version_and_error(consumer, status):
+    token = "fixture-secret-token"
+    (consumer / "installed").write_text("demo 1-1\n")
+    line = (
+        json.dumps({"level": "error", "event": f"upstream echoed {token}"})
+        if status
+        else event("demo", token)
+    )
+    state = consumer / "state"
+    path = recipe(
+        consumer,
+        "demo",
+        "demo",
+        ("demo",),
+        [line],
+        status=status,
+        config=f'[__config__]\nnewver = "{state}"\n[demo]\nsource = "fixture"\n',
+    )
+    config = path / ".nvchecker.toml"
+    original = config.read_bytes()
+    result, calls = run(
+        "check-installed", consumer, GITHUB_TOKEN=token, usage_strict="false"
+    )
+    assert result[0] == 0 and result[2] == b""
+    assert b"Warnings (1):" in result[1] and b"[REDACTED]" in result[1]
+    assert token.encode() not in result[1]
+    assert [tool for tool, _, _ in calls] == ["pacman", "timeout", "nvchecker"]
+    args = calls[-1][1]
+    assert not Path(args[args.index("--keyfile") + 1]).exists()
+    assert not Path(args[-1]).exists()
+    assert config.read_bytes() == original and not state.exists()
 
 
 @pytest.mark.parametrize(
@@ -513,6 +568,32 @@ def test_checker_empty_and_unreadable_source(consumer, monkeypatch):
     assert not calls
 
 
+@pytest.mark.parametrize("strict", ["false", "true"])
+def test_checker_rejects_invalid_source_before_query(consumer, monkeypatch, strict):
+    (consumer / "installed").write_text("demo 1-1\n")
+    invalid = consumer / "not a directory"
+    invalid.touch()
+    for source in (invalid, consumer / "missing sources"):
+        monkeypatch.setenv("PACKAGES_DIR", str(source))
+        result, calls = run("check-installed", consumer, usage_strict=strict)
+        assert result[0] == 1 and not result[1] and not calls
+        assert (
+            b"package source directory does not exist or is inaccessible" in result[2]
+        )
+
+
+def test_checker_empty_inventory_and_empty_sources(consumer):
+    (consumer / "installed").write_text("demo 1-1\n")
+    result, calls = run("check-installed", consumer, usage_strict="true")
+    assert result == (0, b"Checked 0 installed local package(s).\n\nCurrent: 0\n", b"")
+    assert calls == [["pacman", ["-Q"], str(consumer)]]
+    recipe(consumer, "demo", "demo", ("demo",), [event("demo", "2")])
+    (consumer / "installed").write_text("")
+    result, calls = run("check-installed", consumer, usage_strict="true")
+    assert result == (0, b"Checked 0 installed local package(s).\n\nCurrent: 0\n", b"")
+    assert calls == [["pacman", ["-Q"], str(consumer)]]
+
+
 @pytest.mark.parametrize(
     ("sig", "group"),
     [
@@ -683,10 +764,6 @@ def test_native_descriptor_failure_preserves_selection(
     saved.write_bytes(b"# prior\n")
     saved.chmod(0o640)
     if damage in {"missing", "missing-name", "truncated"}:
-        # The old task fell through even with a clean-looking native result.
-        old, _ = run("pkg/select-installed", consumer, usage_dry_run="true")
-        assert old == (0, b"demo\n", b"")
-
         # The qualified binding cannot distinguish these facts from readable
         # or complete input without a separate descriptor check.
         conf = ["/usr/bin/pacman-conf", "--config", config]
@@ -756,9 +833,8 @@ def test_native_clean_selection_uses_only_named_sync_repo(
         local_descriptor(dbpath, "demo", "2:1-1")
     sync_fixture(dbpath, "earlier", "Other Repository")
     sync_fixture(dbpath, "fixture", packager)
-    old, _ = run("pkg/select-installed", consumer, usage_dry_run="true")
     corrected, _ = run("pkg/select-installed", consumer, ROOT, usage_dry_run="true")
-    assert corrected == old == (0, expected, b"")
+    assert corrected == (0, expected, b"")
 
 
 @pytest.mark.parametrize("codepoint", [0xD800, 0xDC00])
