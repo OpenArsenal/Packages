@@ -60,6 +60,23 @@ except module['Terminated']:
     )
 
 
+@pytest.mark.parametrize("patch, first", [("008", 8), ("010", 10)])
+def test_codec_patch_is_decimal(patch, first, monkeypatch):
+    import runpy
+
+    resolve = runpy.run_path(str(CODEC))["resolve"]
+    calls = []
+    ref = "ab" * 20
+
+    def download(version):
+        calls.append(version)
+        return None if len(calls) == 1 else f"'ffmpeg_revision': '{ref}'".encode()
+
+    monkeypatch.setitem(resolve.__globals__, "download_deps", download)
+    assert resolve(f"1.2.3.{patch}") == (ref, f"1.2.3.{first - 1}")
+    assert calls == [f"1.2.3.{first}", f"1.2.3.{first - 1}"]
+
+
 def test_curl_status_44_is_transport_failure(tmp_path):
     curl = tmp_path / "curl"
     curl.write_text('#!/bin/sh\necho invoked >> "$CALLS"\nexit 44\n')
