@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 4 contributors
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5B contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Independent Bash behavior and candidate replay on isolated consumer inputs."""
+"""Installed checker and selection contracts on isolated consumer inputs."""
 
 import io
 import json
@@ -28,6 +28,7 @@ def consumer(tmp_path, monkeypatch):
     sources, bin_dir = root / "recipes", root / "bin"
     sources.mkdir(parents=True)
     bin_dir.mkdir()
+    # Trace unexpected jq calls too; the current checker must never invoke it.
     for tool in ("pacman", "pacman-conf", "nvchecker", "timeout", "vercmp", "jq"):
         (bin_dir / tool).symlink_to(ORACLE / "mock-command")
     monkeypatch.setenv("PATH", f"{bin_dir}:/usr/bin")
@@ -164,18 +165,42 @@ Warnings (5):
 
 
 @pytest.mark.parametrize("strict", ["false", "true"])
-def test_checker_bash_contract(consumer, strict):
+def test_checker_report_and_calls(consumer, strict):
     split, untouched = checker_fixture(consumer)
     result, calls = run(
-        "check-installed", consumer, usage_strict=strict, GITHUB_TOKEN="token-secret"
+        "check-installed",
+        consumer,
+        ROOT,
+        usage_strict=strict,
+        GITHUB_TOKEN="token-secret",
     )
     assert result == (int(strict == "true"), REPORT, b"")
     assert calls[0] == ["pacman", ["-Q"], str(consumer)]
+    assert {tool for tool, _, _ in calls} == {"pacman", "timeout", "nvchecker"}
+    assert len(calls) == 11
     timeouts = [(args, cwd) for tool, args, cwd in calls if tool == "timeout"]
-    assert [Path(cwd).name for _, cwd in timeouts] == ["a split", "b", "c", "e", "f"]
-    assert all(
-        args[:3] == ["--kill-after=1s", "30s", "nvchecker"] for args, _ in timeouts
-    )
+    assert [Path(cwd) for _, cwd in timeouts] == [
+        consumer / "recipes" / name for name in ("a split", "b", "c", "e", "f")
+    ]
+    for args, _ in timeouts:
+        assert len(args) == 12
+        assert args[:9] == [
+            "--kill-after=1s",
+            "30s",
+            "nvchecker",
+            "--logger",
+            "json",
+            "--failures",
+            "--tries",
+            "1",
+            "--keyfile",
+        ]
+        assert Path(args[9]).name == "keys.toml" and args[10] == "-c"
+        assert Path(args[9]).parent == Path(args[11]).parent
+        assert not Path(args[9]).exists() and not Path(args[11]).exists()
+    assert [(args[3:], cwd) for args, cwd in timeouts] == [
+        (args, cwd) for tool, args, cwd in calls if tool == "nvchecker"
+    ]
     assert "newver" in (split / ".nvchecker.toml").read_text()
     assert "newver" in (untouched / ".nvchecker.toml").read_text()
     assert not list(consumer.rglob("do-not-write"))
@@ -377,42 +402,6 @@ def test_failed_later_selection_batch_preserves_saved_file(consumer):
     assert list(consumer.glob("saved selection.*")) == []
 
 
-@pytest.mark.parametrize("strict", ["false", "true"])
-def test_checker_python_parity(consumer, strict):
-    checker_fixture(consumer)
-    options = {"usage_strict": strict, "GITHUB_TOKEN": "token-secret"}
-    expected, old_calls = run("check-installed", consumer, **options)
-    actual, new_calls = run(
-        "check-installed",
-        consumer,
-        script=ROOT / ".mise/tasks/check-installed",
-        **options,
-    )
-    assert actual == expected == (int(strict == "true"), REPORT, b"")
-    assert {tool for tool, _, _ in new_calls} == {"pacman", "timeout", "nvchecker"}
-
-    def normalize(calls):
-        return [
-            (
-                tool,
-                [
-                    "config.toml"
-                    if i and args[i - 1] == "-c"
-                    else Path(arg).name
-                    if arg.endswith(".toml")
-                    else arg
-                    for i, arg in enumerate(args)
-                ],
-                cwd,
-            )
-            for tool, args, cwd in calls
-            if tool not in ("jq", "vercmp")
-        ]
-
-    assert normalize(new_calls) == normalize(old_calls)
-    assert not list(consumer.rglob("do-not-write"))
-
-
 @pytest.mark.parametrize("interrupt", [False, True])
 def test_checker_overlaps_isolated_recipes(consumer, monkeypatch, interrupt):
     names = tuple(f"pkg-{i}" for i in range(7))
@@ -528,23 +517,18 @@ def test_checker_overlaps_isolated_recipes(consumer, monkeypatch, interrupt):
 
 def test_checker_empty_and_unreadable_source(consumer, monkeypatch):
     (consumer / "installed").write_text("")
-    candidate = ROOT / ".mise/tasks/check-installed"
-    expected, old_calls = run("check-installed", consumer, usage_strict="true")
-    actual, new_calls = run(
-        "check-installed", consumer, script=candidate, usage_strict="true"
+    actual, calls = run("check-installed", consumer, ROOT, usage_strict="true")
+    assert actual == (0, b"Checked 0 installed local package(s).\n\nCurrent: 0\n", b"")
+    assert calls == [["pacman", ["-Q"], str(consumer)]]
+    missing = consumer / "missing"
+    monkeypatch.setenv("PACKAGES_DIR", str(missing))
+    actual, calls = run("check-installed", consumer, ROOT)
+    assert actual == (
+        1,
+        b"",
+        f"error: package source directory does not exist or is inaccessible: {missing}\n".encode(),
     )
-    assert (
-        actual
-        == expected
-        == (0, b"Checked 0 installed local package(s).\n\nCurrent: 0\n", b"")
-    )
-    assert new_calls == old_calls
-    monkeypatch.setenv("PACKAGES_DIR", str(consumer / "missing"))
-    expected, old_calls = run("check-installed", consumer)
-    actual, new_calls = run("check-installed", consumer, script=candidate)
-    assert actual == expected
-    assert actual[0] == 1
-    assert not new_calls and not old_calls
+    assert not calls
 
 
 @pytest.mark.parametrize(
@@ -555,106 +539,72 @@ def test_checker_empty_and_unreadable_source(consumer, monkeypatch):
         for group in (False, True)
     ],
 )
-def test_checker_signal_and_tty_parity(consumer, monkeypatch, sig, group):
+def test_checker_signal_and_tty(consumer, monkeypatch, sig, group):
     (consumer / "installed").write_text("demo 1-1\n")
     recipe(consumer, "demo", "base", ("demo",), [event("demo", "1")])
     temp = consumer / "temps"
     temp.mkdir()
     monkeypatch.setenv("TMPDIR", str(temp))
     monkeypatch.setenv("BLOCK_UPSTREAM", "1")
-    output = []
-    for script in (
-        ORACLE / ".mise/tasks/check-installed",
-        ROOT / ".mise/tasks/check-installed",
-    ):
-        (consumer / "ready").unlink(missing_ok=True)
-        (consumer / "release").unlink(missing_ok=True)
-        master, slave = pty.openpty()
-        with subprocess.Popen(
-            command(script),
-            cwd=consumer,
-            stdout=subprocess.PIPE,
-            stderr=slave,
-            start_new_session=True,
-        ) as proc:
-            os.close(slave)
-            try:
-                deadline = time.monotonic() + 5
-                while not (consumer / "ready").exists():
-                    assert proc.poll() is None and time.monotonic() < deadline
-                    time.sleep(0.02)
-                if group:
-                    os.killpg(proc.pid, sig)
-                else:
-                    proc.send_signal(sig)
-                (consumer / "release").touch()
-                stdout, _ = proc.communicate(timeout=5)
-                terminal = os.read(master, 8192)
-                output.append((proc.returncode, stdout, terminal))
-            finally:
-                if proc.poll() is None:
-                    os.killpg(proc.pid, signal.SIGKILL)
-                os.close(master)
-        assert not list(temp.iterdir())
-    assert output[0] == output[1]
-    assert output[0] == (128 + sig, b"", "\r\x1b[2KChecking demo…\r\x1b[2K".encode())
+    master, slave = pty.openpty()
+    with subprocess.Popen(
+        command(ROOT / ".mise/tasks/check-installed"),
+        cwd=consumer,
+        stdout=subprocess.PIPE,
+        stderr=slave,
+        start_new_session=True,
+    ) as proc:
+        os.close(slave)
+        try:
+            deadline = time.monotonic() + 5
+            while not (consumer / "ready").exists():
+                assert proc.poll() is None and time.monotonic() < deadline
+                time.sleep(0.02)
+            if group:
+                os.killpg(proc.pid, sig)
+            else:
+                proc.send_signal(sig)
+            (consumer / "release").touch()
+            stdout, _ = proc.communicate(timeout=5)
+            terminal = os.read(master, 8192)
+            output = (proc.returncode, stdout, terminal)
+        finally:
+            if proc.poll() is None:
+                os.killpg(proc.pid, signal.SIGKILL)
+            os.close(master)
+    assert not list(temp.iterdir())
+    assert output == (128 + sig, b"", "\r\x1b[2KChecking demo…\r\x1b[2K".encode())
 
 
 def test_checker_real_timeout_escalation(consumer, monkeypatch):
-    roots = [consumer, consumer / "other"]
-    roots[1].mkdir()
-    (roots[1] / "recipes").mkdir()
-    for root in roots:
-        (root / "installed").write_text("demo 1-1\n")
-        recipe(root, "demo", "base", ("demo",), [event("demo", "1")])
+    (consumer / "installed").write_text("demo 1-1\n")
+    recipe(consumer, "demo", "base", ("demo",), [event("demo", "1")])
     monkeypatch.setenv("REAL_TIMEOUT", "1")
     monkeypatch.setenv("BLOCK_UPSTREAM", "1")
     start = time.monotonic()
-    procs = [
-        subprocess.Popen(
-            command(script),
-            cwd=root,
-            start_new_session=True,
-            env={
-                **os.environ,
-                "FIXTURE": str(root),
-                "PACKAGES_DIR": str(root / "recipes"),
-            },
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
-        for script, root in zip(
-            (
-                ORACLE / ".mise/tasks/check-installed",
-                ROOT / ".mise/tasks/check-installed",
-            ),
-            roots,
-            strict=True,
-        )
-    ]
-    results = []
-    try:
-        for proc in procs:
+    with subprocess.Popen(
+        command(ROOT / ".mise/tasks/check-installed"),
+        cwd=consumer,
+        start_new_session=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    ) as proc:
+        try:
             stdout, stderr = proc.communicate(timeout=42)
-            results.append((proc.returncode, stdout, stderr))
-    finally:
-        for proc in procs:
+        finally:
             if proc.poll() is None:
                 os.killpg(proc.pid, signal.SIGKILL)
                 proc.communicate()
     assert 30 < time.monotonic() - start < 44
-    assert all((root / "ready").exists() for root in roots)
-    expected = (
+    assert (consumer / "ready").exists()
+    assert (proc.returncode, stdout, stderr) == (
         0,
         (
             b"Checked 1 installed local package(s).\n\nCurrent: 0\n\n"
             b"Warnings (1):\n  demo: upstream timed out after 30s\n"
         ),
+        b"",
     )
-    assert results[0][:2] == results[1][:2] == expected
-    # The report already describes the timeout; no simulated shell diagnostic.
-    assert b"Killed" in results[0][2]
-    assert results[1][2] == b""
 
 
 @pytest.fixture
