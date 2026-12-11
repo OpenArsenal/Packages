@@ -461,7 +461,7 @@ def installed_checker() -> int:
             file=sys.stderr,
         )
         return 1
-    return package_worker("pkg/installed_check.py", source.resolve(), sys.argv[0])
+    return package_worker("pkg/installed_check.py", source.resolve())
 
 
 def package_worker(script: str, *args: str | Path) -> int:

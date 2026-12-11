@@ -58,31 +58,17 @@ class Row:
     detail: str
 
 
-def json_strings(value: object) -> object:
-    # jq rejects a lone leading surrogate and replaces a lone trailing one.
-    # json.loads combines valid pairs, but preserves unpaired code points.
-    if isinstance(value, str):
-        if re.search(r"[\ud800-\udbff]", value):
-            raise ValueError("unpaired leading surrogate")
-        return re.sub(r"[\udc00-\udfff]", "\ufffd", value)
-    if isinstance(value, dict):
-        return {json_strings(key): json_strings(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [json_strings(item) for item in value]
-    return value
-
-
 def objects(log: str) -> Iterator[dict[str, object]]:
-    # jq consumed one JSON value per LF-delimited line. Other Unicode
-    # line separators are legal inside JSON strings.
+    # JSON logs are LF-delimited, not split on Unicode separators.
     for line in log.split("\n"):
         try:
             value = json.loads(line)
-            if "\\u" in line:
-                value = json_strings(value)
         except ValueError, RecursionError:
             continue
-        if isinstance(value, dict):
+        if isinstance(value, dict) and not any(
+            isinstance(item, str) and re.search(r"[\ud800-\udfff]", item)
+            for item in value.values()
+        ):
             yield value
 
 
@@ -128,15 +114,7 @@ def recipe_rows(
     installed: tuple[tuple[str, str], ...],
     token: str,
     vercmp: Callable[[str, str], int],
-) -> tuple[tuple[Row, ...], int]:
-    ignored_nulls = 0
-
-    def shell_text(value: str) -> str:
-        nonlocal ignored_nulls
-        # The reference uses Bash command substitution for jq's raw output.
-        ignored_nulls += int("\0" in value)
-        return value.replace("\0", "").rstrip("\n")
-
+) -> tuple[Row, ...]:
     if result:
         if result in (124, 137):
             reason = "upstream timed out after 30s"
@@ -150,12 +128,13 @@ def recipe_rows(
                 for item in objects(log)
                 if item.get("level") == "error" and isinstance(item.get("event"), str)
             }
-            reason = shell_text("; ".join(sorted(errors))) or (
+            reason = redact("; ".join(sorted(errors)), token)
+            if reason and not reason.isprintable():
+                reason = repr(reason)
+            reason = reason or (
                 f"nvchecker exited {result}; check the package config or upstream"
             )
-        return tuple(
-            Row("warning", name, reason) for name, _ in installed
-        ), ignored_nulls
+        return tuple(Row("warning", name, reason) for name, _ in installed)
 
     # Config checks and failure-only reports do not need an event index.
     from toolz import pipe
@@ -164,7 +143,6 @@ def recipe_rows(
     versions = tuple(
         item for item in objects(log) if item.get("event") in ("updated", "up-to-date")
     )
-    # Only a string `name` can match jq's string arguments.
     by_name = pipe(
         (item for item in versions if isinstance(item.get("name"), str)),
         groupby(lambda item: item["name"]),
@@ -174,8 +152,7 @@ def recipe_rows(
     for name, version in installed:
         matches = by_name.get(name, fallback)
         latest = matches[0].get("version") if matches else None
-        latest = shell_text(latest) if isinstance(latest, str) else ""
-        if not latest:
+        if not isinstance(latest, str) or not latest or not latest.isprintable():
             rows.append(
                 Row("warning", name, "no unambiguous upstream version returned")
             )
@@ -192,7 +169,7 @@ def recipe_rows(
             if status == "unknown"
             else Row(status, name, detail)
         )
-    return tuple(rows), ignored_nulls
+    return tuple(rows)
 
 
 def report(rows: Iterable[Row], strict: bool, token: str) -> tuple[str, int]:
@@ -246,23 +223,20 @@ def can_overlap(config: dict) -> bool:
     )
 
 
-def fields(data: bytes, count: int):
-    # Bash read -r splits horizontal IFS whitespace and gives the remainder
-    # to the last field. It ignores an unterminated final .SRCINFO line.
-    for line in data.replace(b"\0", b"").split(b"\n")[:-1]:
-        values = re.split(rb"[ \t]+", line.strip(b" \t"), maxsplit=count - 1)
-        yield [os.fsdecode(value) for value in values] + [""] * (count - len(values))
-
-
-def run(source: Path, task: str) -> int:
+def run(source: Path) -> int:
     import pyalpm
 
     query = subprocess.run(["pacman", "-Q"], stdout=subprocess.PIPE, check=False)
     if query.returncode:
         return 1
-    installed = {
-        name: version for name, version in fields(query.stdout + b"\n", 2) if name
-    }
+    listing = os.fsdecode(query.stdout)
+    try:
+        if "\0" in listing:
+            raise ValueError
+        installed = dict(line.split() for line in listing.split("\n") if line.strip())
+    except ValueError:
+        print("error: invalid installed package listing", file=sys.stderr)
+        return 1
     token = os.environ.get("GITHUB_TOKEN", "")
     tty = sys.stderr.isatty()
     clear = "\r\033[2K" if tty else ""
@@ -322,7 +296,7 @@ def run(source: Path, task: str) -> int:
                     with lock:
                         children.remove(child.pid)
                 log.seek(0)
-                return status, log.read().decode("utf-8", "replace"), child.pid
+                return status, log.read().decode("utf-8", "replace")
 
         def collect(remaining=0):
             while len(scheduled) > remaining:
@@ -342,14 +316,9 @@ def run(source: Path, task: str) -> int:
                 while not wait((future,), timeout=0.1).done:
                     check_interrupt()
                 check_interrupt()
-                status, log, pid = future.result()
-                if status == -signal.SIGKILL:
-                    print(
-                        f'{task}: line 50: {pid:5d} Killed                     ( cd -- "$directory" && timeout --kill-after=1s 30s nvchecker --logger json --failures --tries 1 "${{auth[@]}}" -c "$work/config.toml" ) > "$work/log" 2>&1',
-                        file=sys.stderr,
-                    )
+                status, log = future.result()
                 print(clear, end="", file=sys.stderr, flush=True)
-                result, ignored = recipe_rows(
+                result = recipe_rows(
                     log,
                     status if status >= 0 else 128 - status,
                     base,
@@ -358,11 +327,6 @@ def run(source: Path, task: str) -> int:
                     pyalpm.vercmp,
                 )
                 rows.extend(result)
-                for _ in range(ignored):
-                    print(
-                        f"{task}: line 82: warning: command substitution: ignored null byte in input",
-                        file=sys.stderr,
-                    )
 
         try:
             auth = []
@@ -382,29 +346,25 @@ def run(source: Path, task: str) -> int:
                 packages = []
                 try:
                     content = metadata.read_bytes()
-                except IsADirectoryError as error:
-                    collect()
-                    print(
-                        f"{task}: line 53: read: 0: read error: {error.strerror}",
-                        file=sys.stderr,
-                    )
-                    continue
                 except OSError as error:
                     collect()
                     print(
-                        f"{task}: line 50: {metadata}: {error.strerror}",
+                        f"error: unable to read {metadata}: {error.strerror}",
                         file=sys.stderr,
                     )
+                    if isinstance(error, IsADirectoryError):
+                        continue
                     return 1
-                for k, _, v in fields(content, 3):
+                for line in os.fsdecode(content).split("\n"):
+                    key, separator, value = line.partition("=")
+                    if not separator:
+                        continue
+                    k, v = key.strip(), value.strip()
                     if k == "pkgbase":
                         base = v
                     elif k == "pkgname" and not v:
                         collect()
-                        print(
-                            f"{task}: line 57: versions: bad array subscript",
-                            file=sys.stderr,
-                        )
+                        print(f"warning: empty pkgname in {metadata}", file=sys.stderr)
                     elif k == "pkgname" and installed.get(v):
                         packages.append((v, installed[v]))
                 if not packages:
@@ -458,6 +418,6 @@ def run(source: Path, task: str) -> int:
 
 if __name__ == "__main__":
     try:
-        sys.exit(run(Path(sys.argv[1]), sys.argv[2]))
+        sys.exit(run(Path(sys.argv[1])))
     except OSError as error:
         sys.exit(str(error))

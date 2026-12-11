@@ -7,7 +7,6 @@ import io
 import json
 import os
 import pty
-import re
 import shutil
 import signal
 import subprocess
@@ -653,14 +652,9 @@ def test_checker_real_timeout_escalation(consumer, monkeypatch):
         ),
     )
     assert results[0][:2] == results[1][:2] == expected
-    # Bash includes the script path, line number and killed PID in this
-    # job diagnostic. Both shells must emit it, not leak the fixture log.
-    normalized = [
-        re.sub(rb"^.*?: line [0-9]+: +[0-9]+ ", b"", result[2], flags=re.MULTILINE)
-        for result in results
-    ]
-    assert normalized[0] == normalized[1]
-    assert b"Killed" in normalized[0]
+    # The report already describes the timeout; no simulated shell diagnostic.
+    assert b"Killed" in results[0][2]
+    assert results[1][2] == b""
 
 
 @pytest.fixture
@@ -835,21 +829,20 @@ def test_native_clean_selection_uses_only_named_sync_repo(
     assert corrected == old == (0, expected, b"")
 
 
-def test_checker_malformed_unicode_parity(consumer):
+@pytest.mark.parametrize("codepoint", [0xD800, 0xDC00])
+def test_checker_rejects_malformed_unicode(consumer, codepoint):
+    surrogate = chr(codepoint)
     (consumer / "installed").write_text("demo 1-1\n")
     recipe(
         consumer,
         "demo",
         "base",
         ("demo",),
-        [r'{"event":"updated","name":"demo","version":"\ud800"}', event("demo", "2")],
+        [event("demo", surrogate), event("demo", "2")],
     )
-    old, _ = run("check-installed", consumer)
-    new, _ = run(
-        "check-installed", consumer, script=ROOT / ".mise/tasks/check-installed"
-    )
-    assert old == new
-    assert b"demo: 1-1 -> 2" in old[1]
+    result, _ = run("check-installed", consumer, ROOT)
+    assert result[0] == 0 and result[2] == b""
+    assert b"demo: 1-1 -> 2\n" in result[1]
 
 
 @pytest.mark.parametrize("stale", [False, True])
@@ -888,16 +881,13 @@ def test_checker_ignores_consumer_python_and_will_not_provision(
     assert (toolkit / ".venv").exists() == stale
 
 
-def test_checker_raw_event_text_parity(consumer):
+def test_checker_rejects_null_bytes_in_upstream_version(consumer):
     (consumer / "installed").write_text("demo 1-1\n")
     recipe(consumer, "demo", "base", ("demo",), [event("demo", "2\0.0\n")])
-    old, _ = run("check-installed", consumer)
-    new, _ = run(
-        "check-installed", consumer, script=ROOT / ".mise/tasks/check-installed"
-    )
-    assert old[:2] == new[:2] and b"demo: 1-1 -> 2.0" in old[1]
-    assert old[2].split(b": ", 2)[2] == new[2].split(b": ", 2)[2]
-    assert b"ignored null byte in input" in new[2]
+    result, _ = run("check-installed", consumer, ROOT, usage_strict="true")
+    assert result[0] == 1 and result[2] == b""
+    assert b"demo: no unambiguous upstream version returned" in result[1]
+    assert b"Outdated" not in result[1]
 
 
 @pytest.mark.parametrize("error", ["rename", "term"])
@@ -1045,13 +1035,12 @@ def test_consumer_lock_serializes_both_installed_mutations(consumer, monkeypatch
 
 def test_checker_empty_output_name_diagnostic(consumer):
     (consumer / "installed").write_text("")
-    recipe(consumer, "demo", "base", ("",))
-    task = ROOT / ".mise/tasks/check-installed"
+    metadata = recipe(consumer, "demo", "base", ("",)) / ".SRCINFO"
     result, _ = run("check-installed", consumer, ROOT)
     assert result == (
         0,
         b"Checked 0 installed local package(s).\n\nCurrent: 0\n",
-        os.fsencode(task) + b": line 57: versions: bad array subscript\n",
+        os.fsencode(f"warning: empty pkgname in {metadata}\n"),
     )
 
 
@@ -1060,20 +1049,19 @@ def test_checker_srcinfo_read_diagnostics(consumer, kind):
     (consumer / "installed").write_text("demo 1-1\n")
     metadata = recipe(consumer, "a", "base", ("demo",)) / ".SRCINFO"
     recipe(consumer, "b", "base", ("demo",))
-    task = ROOT / ".mise/tasks/check-installed"
     if kind == "directory":
         metadata.unlink()
         metadata.mkdir()
-        detail = "line 53: read: 0: read error: Is a directory"
+        detail = "Is a directory"
     elif kind == "dangling":
         metadata.unlink()
         metadata.symlink_to(consumer / "absent")
-        detail = f"line 50: {metadata}: No such file or directory"
+        detail = "No such file or directory"
     else:
         metadata.chmod(0)
-        detail = f"line 50: {metadata}: Permission denied"
+        detail = "Permission denied"
     result, _ = run("check-installed", consumer, ROOT)
-    assert result[2] == os.fsencode(f"{task}: {detail}\n")
+    assert result[2] == os.fsencode(f"error: unable to read {metadata}: {detail}\n")
     if kind == "directory":
         assert result[:2] == (
             0,
@@ -1081,3 +1069,20 @@ def test_checker_srcinfo_read_diagnostics(consumer, kind):
         )
     else:
         assert result[:2] == (1, b"")
+
+
+def test_checker_reads_unterminated_srcinfo_line(consumer):
+    (consumer / "installed").write_text("demo 1-1\n")
+    metadata = recipe(consumer, "demo", "base", ("demo",)) / ".SRCINFO"
+    metadata.write_bytes(metadata.read_bytes().rstrip(b"\n"))
+    result, _ = run("check-installed", consumer, ROOT, usage_strict="true")
+    assert result[0] == 1 and result[2] == b""
+    assert b"demo: no nvchecker config\n" in result[1]
+
+
+@pytest.mark.parametrize("listing", ["demo\n", "demo 1-1 extra\n", "demo 1\0-1\n"])
+def test_checker_rejects_invalid_installed_listing(consumer, listing):
+    (consumer / "installed").write_text(listing)
+    result, calls = run("check-installed", consumer, ROOT)
+    assert result == (1, b"", b"error: invalid installed package listing\n")
+    assert [tool for tool, _, _ in calls] == ["pacman"]
