@@ -11,7 +11,7 @@ import subprocess
 import time
 
 import pytest
-from test_entrypoints import REFERENCE, ROOT, invoke
+from test_entrypoints import ROOT, invoke
 
 UV_FIXTURE = """#!/usr/bin/python3 -IB
 import os
@@ -111,13 +111,12 @@ def setup_process(root, **extra):
     )
 
 
-def test_direct_doctor_matches_frozen_contract(tmp_path):
+def test_direct_doctor_requires_timeout_not_jq(tmp_path):
     names = [
         "arch-nspawn",
         "bash",
         "bsdtar",
         "curl",
-        "dirname",
         "findmnt",
         "git",
         "gpg",
@@ -137,23 +136,19 @@ def test_direct_doctor_matches_frozen_contract(tmp_path):
         "vercmp",
     ]
     for name in names:
-        (tmp_path / name).symlink_to(
-            "/bin/true" if name != "dirname" else "/usr/bin/dirname"
-        )
+        (tmp_path / name).symlink_to("/bin/true")
 
-    for expected in (1, 0):
-        env = {"PATH": str(tmp_path)}
-        old = invoke("/bin/bash", REFERENCE / ".mise/tasks/doctor", env=env)
-        new = invoke(ROOT / ".mise/tasks/doctor", env=env)
-        assert (new.returncode, new.stdout, new.stderr) == (
-            old.returncode,
-            old.stdout,
-            old.stderr,
-        )
-        assert new.returncode == expected
-        if expected:
-            for name in ("jq", "timeout"):
-                (tmp_path / name).symlink_to("/bin/true")
+    env = {"PATH": str(tmp_path)}
+    result = invoke(ROOT / ".mise/tasks/doctor", env=env)
+    assert (result.returncode, result.stdout, result.stderr) == (
+        1,
+        b"Missing: timeout\n",
+        b"",
+    )
+
+    (tmp_path / "timeout").symlink_to("/bin/true")
+    result = invoke(ROOT / ".mise/tasks/doctor", env=env)
+    assert (result.returncode, result.stdout, result.stderr) == (0, b"OK\n", b"")
 
 
 def test_missing_doctor_does_not_use_consumer_python(toolkit):

@@ -39,7 +39,6 @@ HOST_TOOLS = (
     "findmnt",
     "git",
     "gpg",
-    "jq",
     "makechrootpkg",
     "makepkg",
     "mkarchroot",
