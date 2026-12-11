@@ -203,6 +203,14 @@ def test_recipe_cli_parity(tmp_path, case):
                 ],
             )
         )
+    if case == "manual":
+        status, stdout, stderr = results[0]
+        old_advice = (
+            b"  Run: bash <fixture>/packages/demo/update-ffmpeg-ref.sh --latest\n"
+        )
+        new_advice = b"  In recipe directory: bash ./update-ffmpeg-ref.sh --latest\n"
+        assert old_advice in stdout
+        results[0] = status, stdout.replace(old_advice, new_advice, 1), stderr
     assert results[0] == results[1]
 
 
@@ -215,9 +223,20 @@ def test_recipe_cli_parity(tmp_path, case):
         "invalid" + os.fsdecode(b"\xff"),
     ],
 )
-def test_rebuild_advice_uses_reference_path_quoting(extra):
-    path = f"/recipe/{extra}/update-ffmpeg-ref.sh"
-    expected = subprocess.check_output(
-        ["bash", "-c", 'printf %q "$1"', "reference", path]
+def test_rebuild_advice_is_relative(extra, tmp_path, monkeypatch, capsys):
+    directory = tmp_path / extra / "demo"
+    directory.mkdir(parents=True)
+    (directory / "update-ffmpeg-ref.sh").touch()
+
+    def check_version(args, *, check):
+        assert args == ["pkgctl", "version", "check", "--verbose", directory]
+        assert not check
+        return subprocess.CompletedProcess(args, 2)
+
+    monkeypatch.setattr(update.subprocess, "run", check_version)
+    assert update.release(directory, [], tmp_path) == 0
+    assert capsys.readouterr().out == (
+        "Manual update required: demo\n"
+        "  In recipe directory: bash ./update-ffmpeg-ref.sh --latest\n"
+        "  This synchronizes the tracked version, source revision, checksums and .SRCINFO.\n"
     )
-    assert os.fsencode(update.quote_command_path(path)) == expected

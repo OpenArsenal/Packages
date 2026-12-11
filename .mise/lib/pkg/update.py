@@ -391,18 +391,6 @@ def publish(directory: Path, stage: Path, originals, original_mode: int) -> None
         backup.unlink()
 
 
-def quote_command_path(path: str) -> str:
-    """Spell the runnable pathname like Bash printf %q in rebuild advice."""
-    if not path:
-        return ""
-    return os.fsdecode(
-        subprocess.check_output(
-            ["/usr/bin/bash", "-p", "-c", 'printf "%q" "$1"', "bash", path],
-            env={**os.environ, "LC_ALL": locale.setlocale(locale.LC_CTYPE)},
-        )
-    )
-
-
 def release(directory: Path, args: list[str], root: Path) -> int:
     helper = directory / "update-ffmpeg-ref.sh"
     if helper.is_file():
@@ -411,8 +399,7 @@ def release(directory: Path, args: list[str], root: Path) -> int:
         ).returncode
         if rc == 2:
             print(f"Manual update required: {directory.name}")
-            quoted = quote_command_path(str(helper))
-            print(f"  Run: bash {quoted} --latest")
+            print("  In recipe directory: bash ./update-ffmpeg-ref.sh --latest")
             print(
                 "  This synchronizes the tracked version, source revision, checksums and .SRCINFO."
             )

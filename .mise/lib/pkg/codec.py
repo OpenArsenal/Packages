@@ -374,18 +374,7 @@ REVISION = re.compile(
 
 def resolve(chromium: str) -> tuple[str, str]:
     branch, patch = chromium.rsplit(".", 1)
-    # The old shell arithmetic interpreted a zero-prefixed patch as octal.
-    # Preserve the public tag sequence for explicitly supplied padded versions.
-    radix = 8 if patch.startswith("0") else 10
-    try:
-        first = int(patch, radix)
-    except ValueError:
-        print(
-            f'((: {patch}: value too great for base (error token is "{patch}")',
-            file=sys.stderr,
-        )
-        first = -1
-    for number in range(first, -1, -1):
+    for number in range(int(patch), -1, -1):
         candidate = f"{branch}.{number}"
         deps = download_deps(candidate)
         if deps is None:
