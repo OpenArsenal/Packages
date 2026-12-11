@@ -80,7 +80,7 @@ jobs:
           docker run -d --init --name "$container" "$ARCH_IMAGE" sleep infinity
           trap 'docker rm -f "$container" >/dev/null' EXIT
           docker exec "$container" bash -euc '
-            pacman -Syu --noconfirm --needed python git mise ninja jq pacman-contrib
+            pacman -Syu --noconfirm --needed python git mise ninja pacman-contrib
             pacman -Q python pacman gcc binutils pkgconf ninja mise
             pkg-config --modversion libalpm
             useradd --uid "$1" --create-home toolkit
