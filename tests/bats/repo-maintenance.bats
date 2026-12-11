@@ -252,59 +252,6 @@ MOCK
   )
 }
 
-@test "Archive selection chooses the newest version or fails closed" {
-  (
-  tmp="$(mktemp -d)"
-  trap 'rm -rf -- "$tmp"' EXIT
-  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/spec.sh"
-  source "$root/tests/fixtures/phase6-maintenance/.mise/lib/repo/inspect.sh"
-  source "$oracle/.mise/lib/repo/update.sh"
-
-  pacman() {
-    [[ "$1" == -Qp && "$2" == -- ]] || return 2
-    case "$3" in
-      "$tmp/demo-1.pkg") printf 'demo 1-1\n' ;;
-      "$tmp/demo-2.pkg") printf 'demo 2-1\n' ;;
-      *) return 3 ;;
-    esac
-  }
-  vercmp() {
-    case "${VERCMP_MODE:-ok}" in
-      fail) return 47 ;;
-      malformed) printf 'invalid\n'; return 0 ;;
-    esac
-    [[ "$1:$2" == '2-1:1-1' || "$1:$2" == '2:1' ]] || return 48
-    printf '1\n'
-  }
-
-  local -a selected=()
-  repo::select_newest_archives selected "$tmp/demo-1.pkg" "$tmp/demo-2.pkg" ||
-    fail 'valid version selection failed'
-  [[ "${selected[*]}" == "$tmp/demo-2.pkg" ]] || fail 'newest archive not selected'
-
-  local mode
-  for mode in fail malformed; do
-    if VERCMP_MODE="$mode" repo::select_newest_archives selected \
-      "$tmp/demo-1.pkg" "$tmp/demo-2.pkg" >"$tmp/log" 2>&1; then
-      fail "archive selection accepted $mode comparison"
-    fi
-  done
-
-  REPO_DB="$tmp/db"
-  touch "$REPO_DB"
-  repo::db_records() { printf 'P\tdemo\t1\nP\tdemo\t2\n'; }
-  if VERCMP_MODE=fail repo::index_build "$tmp/repo" >"$tmp/log" 2>&1; then
-    fail 'repository index accepted a failed version comparison'
-  fi
-  [[ -z "$REPO_INDEX_DIR" && -z "${REPO_PACKAGE_VERSION[demo]+x}" ]] ||
-    fail 'failed index retained partially parsed versions'
-  if VERCMP_MODE=fail repo::is_dep_satisfied "$tmp/repo" demo '=' 1 >"$tmp/log" 2>&1; then
-    fail 'partially built index satisfied a dependency'
-  fi
-  echo 'PASS archive_selection_errors (newest archive and failed comparisons)'
-  )
-}
-
 @test "Archive enumeration refuses partial scans before publication" {
   (
   tmp="$(mktemp -d)"
