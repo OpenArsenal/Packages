@@ -130,88 +130,93 @@ def test_archive_versions_and_aliases(tmp_path):
         update.published_versions(str(db))
 
 
+OUTDATED = "  ! demo: upgrade from version 1 to 2\n"
+
+
 @pytest.mark.parametrize(
-    "case",
+    ("case", "status", "stderr"),
     [
-        "empty",
-        "missing",
-        "broken",
-        "comments",
-        "selected-none",
-        "explicit-missing",
-        "symlink",
-        "invalid-words",
-        "space",
-        "json",
-        "apply-json",
-        "no-sums",
-        "apply-list",
-        "git-malformed",
-        "manual",
+        ("empty", 0, OUTDATED),
+        ("missing", 0, OUTDATED),
+        ("broken", 1, "error: invalid package selection file: <fixture>/requests\n"),
+        ("comments", 0, OUTDATED),
+        (
+            "selected-none",
+            0,
+            (
+                "Skipping selected package not found in repository: missing\n"
+                "No nvchecker-enabled packages are selected in <fixture>/requests.\n"
+            ),
+        ),
+        ("explicit-missing", 1, "error: package not found: missing\n"),
+        (
+            "symlink",
+            1,
+            "error: package directory escapes PACKAGES_DIR: <fixture>/packages/bad\n",
+        ),
+        ("invalid-words", 1, "error: unable to decode task arguments\n"),
+        ("space", 0, OUTDATED),
+        ("json", 2, OUTDATED),
+        ("apply-json", 2, "error: --json cannot be combined with --apply\n"),
+        ("no-sums", 2, "error: --no-update-checksums requires --apply\n"),
+        ("apply-list", 2, "error: --list-outdated cannot be combined with --apply\n"),
+        ("git-malformed", 1, "error: version check: "),
+        ("manual", 0, OUTDATED),
     ],
 )
-def test_recipe_cli_parity(tmp_path, case):
-    from test_maintenance_contract import REFERENCE, prepare
+def test_recipe_cli_contract(tmp_path, case, status, stderr):
+    from test_maintenance_contract import prepare
 
-    results = []
-    for implementation in [REFERENCE, ROOT]:
-        root = tmp_path / str(len(results))
-        root.mkdir()
-        args, env = prepare(root, "recipe", "release", implementation)
-        base = root / "packages"
-        selection = root / "requests"
-        name = base / "demo"
-        if case == "empty":
-            selection.touch()
-        elif case == "broken":
-            selection.symlink_to("missing")
-        elif case == "comments":
-            selection.write_bytes(b" # only comments\r\n")
-        elif case == "selected-none":
-            selection.write_bytes(b"missing\n")
-        elif case == "explicit-missing":
-            env["usage_package"] = "missing"
-        elif case == "symlink":
-            (base / "bad").symlink_to(root)
-            env["usage_package"] = "bad"
-        elif case == "invalid-words":
-            env["usage_package"] = "'unterminated"
-        elif case == "space":
-            name.rename(base / "space name")
-            env["usage_package"] = "'space name' 'space name'"
-        elif case == "json":
-            env["usage_json"] = "true"
-        elif case in {"apply-json", "apply-list"}:
-            env.update(usage_apply="true")
-            env["usage_json" if case == "apply-json" else "usage_list_outdated"] = (
-                "true"
-            )
-        elif case == "no-sums":
-            env["usage_no_update_checksums"] = "true"
-        elif case == "git-malformed":
-            (name / ".nvchecker.toml").write_text("invalid [")
-        elif case == "manual":
-            (name / "update-ffmpeg-ref.sh").touch()
-            env["usage_apply"] = "true"
-        proc = subprocess.run(args, cwd=root, env=env, capture_output=True, check=False)
-        results.append(
-            (
-                proc.returncode,
-                *[
-                    v.replace(os.fsencode(root), b"<fixture>")
-                    for v in (proc.stdout, proc.stderr)
-                ],
-            )
-        )
-    if case == "manual":
-        status, stdout, stderr = results[0]
-        old_advice = (
-            b"  Run: bash <fixture>/packages/demo/update-ffmpeg-ref.sh --latest\n"
-        )
-        new_advice = b"  In recipe directory: bash ./update-ffmpeg-ref.sh --latest\n"
-        assert old_advice in stdout
-        results[0] = status, stdout.replace(old_advice, new_advice, 1), stderr
-    assert results[0] == results[1]
+    args, env = prepare(tmp_path, "recipe", "release", ROOT)
+    base = tmp_path / "packages"
+    selection = tmp_path / "requests"
+    name = base / "demo"
+    if case == "empty":
+        selection.touch()
+    elif case == "broken":
+        selection.symlink_to("missing")
+    elif case == "comments":
+        selection.write_bytes(b" # only comments\r\n")
+    elif case == "selected-none":
+        selection.write_bytes(b"missing\n")
+    elif case == "explicit-missing":
+        env["usage_package"] = "missing"
+    elif case == "symlink":
+        (base / "bad").symlink_to(tmp_path)
+        env["usage_package"] = "bad"
+    elif case == "invalid-words":
+        env["usage_package"] = "'unterminated"
+    elif case == "space":
+        name.rename(base / "space name")
+        env["usage_package"] = "'space name' 'space name'"
+    elif case == "json":
+        env["usage_json"] = "true"
+    elif case in {"apply-json", "apply-list"}:
+        env.update(usage_apply="true")
+        env["usage_json" if case == "apply-json" else "usage_list_outdated"] = "true"
+    elif case == "no-sums":
+        env["usage_no_update_checksums"] = "true"
+    elif case == "git-malformed":
+        (name / ".nvchecker.toml").write_text("invalid [")
+    elif case == "manual":
+        (name / "update-ffmpeg-ref.sh").touch()
+        env["usage_apply"] = "true"
+    proc = subprocess.run(args, cwd=tmp_path, env=env, capture_output=True, check=False)
+    assert proc.returncode == status
+    assert proc.stdout == (
+        b"Manual update required: demo\n"
+        b"  In recipe directory: bash ./update-ffmpeg-ref.sh --latest\n"
+        b"  This synchronizes the tracked version, source revision, checksums and .SRCINFO.\n"
+        if case == "manual"
+        else b""
+    )
+    error = proc.stderr.replace(os.fsencode(tmp_path), b"<fixture>")
+    if case == "git-malformed":
+        # The TOML parser's error wording may change with Python releases.
+        assert error.startswith(stderr.encode())
+        assert len(error) > len(stderr)
+    else:
+        assert error == stderr.encode()
 
 
 @pytest.mark.parametrize(

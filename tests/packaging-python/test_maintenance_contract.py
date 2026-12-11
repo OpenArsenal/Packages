@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 6 contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Replay a Git-identified maintenance reference with controlled native inputs."""
+"""Check recorded maintenance contracts with controlled native inputs."""
 
 import json
 import os
@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-REFERENCE = ROOT / "tests/fixtures/phase6-maintenance"
+FIXTURES = ROOT / "tests/fixtures/phase6-maintenance"
 CASES = {
     "codec": ("exact", "symlink", "fallback", "partial", "decode", "latest", "noop"),
     "recipe": ("release", "list", "mixed", "apply", "defer"),
@@ -39,7 +39,7 @@ def prepare(root, workflow, case, toolkit):
         "updpkgsums",
         "vercmp",
     ):
-        (commands / cmd).symlink_to(REFERENCE / "mock-native")
+        (commands / cmd).symlink_to(FIXTURES / "mock-native")
     packages = root / "packages"
     packages.mkdir()
     scratch = root / "scratch"
@@ -93,7 +93,7 @@ def prepare(root, workflow, case, toolkit):
             (packages / "demo/original").touch()
         env.update(usage_packages="demo", usage_force=str(case == "forced").lower())
         return [toolkit / ".mise/tasks/aur/import"], env
-    if case == "defer" and toolkit != REFERENCE:
+    if case == "defer":
         # Real pacman resolves a missing target in a disposable initialized DB.
         # The FIFO records argv from inside the kernel's read-only view.
         import tarfile
@@ -140,9 +140,9 @@ def prepare(root, workflow, case, toolkit):
     return [toolkit / ".mise/tasks/pkg/update"], env
 
 
-def replay(root, workflow, case, toolkit):
-    args, env = prepare(root, workflow, case, toolkit)
-    fifo = workflow == "recipe" and case == "defer" and toolkit != REFERENCE
+def observe(root, workflow, case):
+    args, env = prepare(root, workflow, case, ROOT)
+    fifo = workflow == "recipe" and case == "defer"
     if fifo:
         os.mkfifo(root / "calls")
         fd = os.open(root / "calls", os.O_RDWR | os.O_NONBLOCK)
@@ -193,17 +193,9 @@ def replay(root, workflow, case, toolkit):
 @pytest.mark.parametrize(
     ("workflow", "case"), [(w, c) for w, cases in CASES.items() for c in cases]
 )
-def test_reference(tmp_path, workflow, case):
-    expected = json.loads((REFERENCE / "observations.json").read_text())
-    assert replay(tmp_path, workflow, case, REFERENCE) == expected[f"{workflow}/{case}"]
-
-
-@pytest.mark.parametrize(
-    ("workflow", "case"), [(w, c) for w in CASES for c in CASES[w]]
-)
-def test_candidate(tmp_path, workflow, case):
-    expected = json.loads((REFERENCE / "observations.json").read_text())
-    assert replay(tmp_path, workflow, case, ROOT) == expected[f"{workflow}/{case}"]
+def test_recorded_maintenance_contract(tmp_path, workflow, case):
+    expected = json.loads((FIXTURES / "observations.json").read_text())
+    assert observe(tmp_path, workflow, case) == expected[f"{workflow}/{case}"]
 
 
 def test_consumer_maintenance_lock_and_isolation(tmp_path):
