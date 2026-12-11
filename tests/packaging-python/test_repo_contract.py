@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 7 contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Replay repository operations against a pre-cutover Bash checkout."""
+"""Check current repository operations against recorded behavioral contracts."""
 
 import hashlib
 import io
@@ -44,7 +44,7 @@ def batched_archive_calls(calls):
     return expected
 
 
-def observe(task, case, root, toolkit):
+def observe(task, case, root):
     root.mkdir(exist_ok=True)
     commands = root / "bin"
     commands.mkdir()
@@ -114,7 +114,7 @@ def observe(task, case, root, toolkit):
         usage_prevent_downgrade="true",
     )
     result = subprocess.run(
-        [toolkit / ".mise/tasks/repo" / task],
+        [ROOT / ".mise/tasks/repo" / task],
         cwd=root,
         env=env,
         capture_output=True,
@@ -150,14 +150,6 @@ def observe(task, case, root, toolkit):
 
 
 @pytest.mark.parametrize(
-    "task,case", [(t, c) for t, cases in CASES.items() for c in cases]
-)
-def test_frozen_repo(task, case, tmp_path):
-    expected = json.loads((REFERENCE / "observations.json").read_text())
-    assert observe(task, case, tmp_path, REFERENCE) == expected[f"{task}/{case}"]
-
-
-@pytest.mark.parametrize(
     "task,case",
     [(t, c) for t in CASES for c in CASES[t]],
 )
@@ -165,7 +157,7 @@ def test_public_repo(task, case, tmp_path):
     expected = json.loads((REFERENCE / "observations.json").read_text())[
         f"{task}/{case}"
     ]
-    actual = observe(task, case, tmp_path, ROOT)
+    actual = observe(task, case, tmp_path)
     if case == "empty-apply":
         assert (
             actual["status"] == 1
