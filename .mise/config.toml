@@ -55,9 +55,8 @@ description = "Run all tests"
 depends = ["test:unit", "test:integration", "test:contracts", "test:regressions"]
 
 [tasks."test:unit"]
-description = "Run dependency logic and portable Python toolkit tests"
+description = "Run portable Python toolkit tests"
 run = [
-  "bats tests/bats/unit.bats",
   "python3 -IB -m unittest discover -s tests/packaging-python -p test_entrypoints.py",
   "python3 -IB -m unittest discover -s tests/packaging-python -p test_portable_files.py",
 ]
@@ -65,7 +64,7 @@ run = [
 [tasks."test:integration"]
 description = "Run shared packaging workflow integration tests with mocked external tools"
 depends = ["test:install-libs"]
-run = "find tests/bats -maxdepth 1 -name '*.bats' ! -name unit.bats -exec bats {} +"
+run = "find tests/bats -maxdepth 1 -name '*.bats' -exec bats {} +"
 
 [tasks."test:contracts"]
 description = "Validate every package recipe and execute reusable capability contracts"

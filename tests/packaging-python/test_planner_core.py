@@ -16,17 +16,97 @@ from planner_core import (
     Diagnostic,
     Failure,
     NeedHost,
+    PlanError,
     Published,
+    Requirement,
     candidate_index,
     parse_recipe,
     parse_spec,
     plan,
+    satisfies,
 )
 
 
 def compare(a: str, b: str) -> int:
     a_major, b_major = (int(version.split("-")[0]) for version in (a, b))
     return (a_major > b_major) - (a_major < b_major)
+
+
+@pytest.mark.parametrize(
+    "raw,name,op,version",
+    [
+        ("openssl", "openssl", "", ""),
+        ("nodejs>=22.12.0", "nodejs", ">=", "22.12.0"),
+        ("electron-castlab=41.10.7+wvcus", "electron-castlab", "=", "41.10.7+wvcus"),
+        ("gcc>13", "gcc", ">", "13"),
+        ("cuda<12.4", "cuda", "<", "12.4"),
+        ("glibc<=2.40", "glibc", "<=", "2.40"),
+        ("  example >= 2:1.0-1\r\n", "example", ">=", "2:1.0-1"),
+    ],
+)
+def test_dependency_spec(raw, name, op, version):
+    assert parse_spec(raw) == Requirement(raw, name, op, version)
+
+
+@pytest.mark.parametrize(
+    "actual,op,expected",
+    [
+        ("1", "=", True),
+        ("2", "=", False),
+        ("2", ">", True),
+        ("0", ">", False),
+        ("0", "<", True),
+        ("2", "<", False),
+        ("0", "<=", True),
+        ("1", "<=", True),
+        ("2", ">=", True),
+        ("0", ">=", False),
+    ],
+)
+def test_version_constraints(actual, op, expected):
+    assert satisfies(actual, parse_spec(f"demo{op}1"), compare) is expected
+
+
+def test_unsupported_operator_does_not_match_published_package():
+    recipe = parse_recipe(
+        "/recipes/app",
+        "pkgname = app\npkgver = 1\npkgrel = 1\ndepends = demo!=1",
+        "x86_64",
+        str,
+    )
+    published = Published((("demo", "1"),))
+    result = plan({}, (recipe,), published, compare, host={"demo!=1": False})
+    assert isinstance(result, Diagnostic)
+    assert result.kind == Failure.UNSATISFIED
+
+
+@pytest.mark.parametrize("result", ["unparseable", 2, OSError("comparison failed")])
+def test_failed_comparison_is_not_a_mismatch(result):
+    def broken(_left, _right):
+        if isinstance(result, OSError):
+            raise result
+        return result
+
+    assert satisfies("1", parse_spec("demo"), broken)
+    for op in ("=", "<="):
+        with pytest.raises(PlanError) as error:
+            satisfies("1", parse_spec(f"demo{op}1"), broken)
+        assert error.value.diagnostic.kind == Failure.COMPARISON
+        assert error.value.diagnostic.status == 2
+    published = Published((("demo", "1"), ("demo", "2")))
+    diagnostic = plan({}, (), published, broken)
+    assert isinstance(diagnostic, Diagnostic)
+    assert (diagnostic.kind, diagnostic.status) == (Failure.COMPARISON, 2)
+
+
+@pytest.mark.parametrize("versions", [("1", "0", "2"), ("2", "0", "1"), ("1", "0")])
+def test_published_index_keeps_highest_version(versions):
+    recipe = parse_recipe(
+        "/recipes/demo", "pkgname = demo\npkgver = 2\npkgrel = 1", "x86_64", str
+    )
+    published = Published(tuple(("demo", version) for version in versions))
+    expected = () if "2" in versions else (recipe.path,)
+    assert plan(candidate_index((recipe,)), (recipe,), published, compare) == expected
 
 
 def fixtures(case, directory: Path):
