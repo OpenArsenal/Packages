@@ -13,14 +13,6 @@ fail() {
   exit 1
 }
 
-# Extract the signed reference's Bash code only in legacy shell contract cases.
-bats_build_reference() {
-  local dest="$BATS_TEST_TMPDIR/phase8-reference"
-  mkdir -p "$dest"
-  tar -xzf "$root/tests/fixtures/phase8-build-chroot/source.tar.gz" -C "$dest"
-  printf '%s\n' "$dest"
-}
-
 # Shell orchestration tests run even on Ubuntu without an Arch venv. Only the
 # disposable toolkit substitutes its interpreter boundary. Never trust a
 # consumer-supplied path in a production entrypoint.

@@ -217,7 +217,19 @@ def build_invocation(tmp_path):
     commands.mkdir()
     calls = tmp_path / "setup-was-called"
     guard = commands / "guard"
-    guard.write_text('#!/usr/bin/env bash\ntouch -- "$SETUP_WAS_CALLED"\nexit 97\n')
+    guard.write_text("""#!/usr/bin/python3 -IB
+import os
+import sys
+
+command = [os.path.basename(sys.argv[0]), *sys.argv[1:]]
+with open(os.environ["SETUP_WAS_CALLED"], "a") as log:
+    print(*command, file=log)
+if command == ["mise", "run", "repo:create"]:
+    sys.exit(int(os.environ.get("FIXTURE_REPO_STATUS", "97")))
+if command == ["mise", "run", "chroot:create"]:
+    sys.exit(47)
+sys.exit(98)
+""")
     guard.chmod(0o700)
     for name in ("mise", "uv", "uvx", "makechrootpkg", "repo-add", "sudo", "pacman"):
         (commands / name).symlink_to("guard")
@@ -267,20 +279,32 @@ def test_production_build_refuses_unready_toolkit(tmp_path, missing):
     assert not calls.exists()
 
 
-def test_production_build_hands_off_a_valid_native_plan(tmp_path):
+@pytest.mark.parametrize("task", ["build", "build-selected"])
+@pytest.mark.parametrize("repo_status", [46, 0])
+def test_production_build_stops_at_failed_setup(tmp_path, task, repo_status):
     env, package, calls = build_invocation(tmp_path)
-    # Exercise the complete typed plan and its executor. The setup guard exits
-    # before even repo:create can touch the fixture's resources.
-    env["usage_package"] = str(package)
+    env["FIXTURE_REPO_STATUS"] = str(repo_status)
+    if task == "build":
+        env["usage_package"] = str(package)
+    else:
+        env.pop("usage_package")
+        selection = tmp_path / "selected"
+        selection.write_text("demo\n")
+        env["PACKAGES_FILE"] = str(selection)
     result = subprocess.run(
-        [ROOT / ".mise/tasks/pkg/build"],
+        [ROOT / ".mise/tasks/pkg" / task],
         cwd=tmp_path,
         env=env,
         capture_output=True,
         text=True,
         check=False,
+        timeout=30,
     )
-    assert result.returncode == 97 and calls.exists()
+    assert result.returncode == (repo_status or 47), result.stderr
+    expected = ["mise run repo:create"]
+    if not repo_status:
+        expected.append("mise run chroot:create")
+    assert calls.read_text().splitlines() == expected
     assert not (tmp_path / "published").exists()
 
 
