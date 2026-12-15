@@ -2,9 +2,9 @@
 
 This plan proposes separate approval gates for the chroot and build switches. The reference branch starts at the merged Phase 7 commit `4e98ec1a2eb2929e75835432f40d1e93205afd9e`. Local main was clean and matched the fetched remote exactly. This checkpoint changes the tests, their CI inputs and the plan.
 
-## Replaying the reference
+## Checking the recorded contracts
 
-The [manifest](../tests/fixtures/phase8-build-chroot/blobs) records the original paths, executable modes and Git blob IDs for the six tasks and the code and dependency inputs needed to run them. The adjacent source archive was produced with `git archive --format=tar.gz 4e98ec1a` over those paths. The test unpacks it, checks its blobs and executable bits, and copies the provisioned environment into the disposable toolkit so the original readiness check runs. Original source notices apply to the archived files.
+The [manifest](../tests/fixtures/phase8-build-chroot/blobs) records the original paths, executable modes and Git blob IDs for the six tasks and the code and dependency inputs needed to run them. The adjacent source archive was produced with `git archive --format=tar.gz 4e98ec1a` over those paths. A separate integrity test checks the archived files against the manifest, including their executable bits. The archived code is never run. Original source notices apply to the archived files.
 
 Run the [contract test](../tests/packaging-python/test_build_chroot_contract.py) as the ordinary maintenance user with the checkout's ready development environment. From the project root:
 
@@ -12,7 +12,7 @@ Run the [contract test](../tests/packaging-python/test_build_chroot_contract.py)
 .venv/bin/python -IB -m pytest -q tests/packaging-python/test_build_chroot_contract.py
 ```
 
-Both the archived toolkit and the working tree run through real mise in a separate consumer. Each runs against the same checked-in [observations](../tests/fixtures/phase8-build-chroot/observations.json) and [resolved task metadata](../tests/fixtures/phase8-build-chroot/task-contract.json). Records include invocation argv and cwd, separate output streams, status, ordered command argv and cwd, and resource changes with modes and content. A null change means deletion. The DB snapshot contains the individual desc records. Disposable paths and random mktemp suffixes are normalized. The interactive case captures the terminal transcript on stdout, including mise's default choice. A separate pipes-only case captures noninteractive stderr.
+The contract test runs the working tree through real mise in a separate consumer. It compares the results with the checked-in [observations](../tests/fixtures/phase8-build-chroot/observations.json) and [resolved task metadata](../tests/fixtures/phase8-build-chroot/task-contract.json). Records include invocation argv and cwd, separate output streams, status, ordered command argv and cwd, and resource changes with modes and content. A null change means deletion. The DB snapshot contains the individual desc records. Disposable paths and random mktemp suffixes are normalized. The interactive case captures the terminal transcript on stdout, including mise's default choice. A separate pipes-only case captures noninteractive stderr.
 
 The PATH allowlist uses fixture commands for privileged operations. The sudo double never escalates. The repo-add double writes an actual tar index consumed by the Phase 7 reader. The package archives and devtools operations are simulated. Host reads resolve a private DBPath. This qualifies orchestration and publication selection. Real signatures, package builds, mounting and privilege escalation need disposable native qualification before cutover.
 
@@ -57,7 +57,7 @@ All 31 behavioral cases and the six-task metadata comparison replayed against bo
 | `task.sh` | All six tasks bootstrap here. pkg and chroot functions use require_env, run_root and the defining task_lib_dir. read_args has no production caller. Remove only after the last shell consumer switches. |
 | `install-bats-libs.sh` | Config's postinstall hook and test:install-libs. These provision test dependencies. Leave it for the final retirement audit. |
 
-Bats consumers include build-planning, planner-handoff, consumer-reuse, chroot-config, safe-operations, file scans and test_helper/common. Audit their sourced paths and stubs before moving any code. Python consumers include planner_reference, test_planner_cli, test_planner_core, test_repository_trust, test_environment and the installed oracle's shell setup. The native-probe tests share planner fixtures. Preserve reference imports in older frozen trees. Package recipes, hooks, launchers and runtime scripts have no cutover step.
+At the Phase 8 checkpoint, Bats consumers included build-planning, planner-handoff, consumer-reuse, chroot-config, safe-operations, file scans and test_helper/common. The shared Bats suite no longer loads the archived toolkit. Consumer policy and locking checks now run through the [repository integration tests](../tests/packaging-python/test_repo_lock.py). Python consumers include planner_reference, test_planner_cli, test_planner_core, test_repository_trust, test_environment and the installed oracle's shell setup. The native-probe tests share planner fixtures. Preserve reference imports in older frozen trees. Package recipes, hooks, launchers and runtime scripts have no cutover step.
 
 ## Review findings and approval decisions
 
