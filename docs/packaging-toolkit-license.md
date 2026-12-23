@@ -31,8 +31,9 @@ Phase 7 native-command fixture carries its own toolkit SPDX notice. The
 retains its original licensing and notices, including the Phase 5B
 attribution for the Python formatter.
 The Phase 8 build, request-file and chroot modules, their Python entrypoints
-and tests carry the same toolkit license. Frozen Phase 8 source retains its
-original notices.
+and tests carry the same toolkit license. The
+[original Phase 8 source](https://github.com/OpenArsenal/Packages/tree/4e98ec1a2eb2929e75835432f40d1e93205afd9e)
+retains its original notices.
 The full license text is in [LICENSES/GPL-3.0-or-later.txt](../LICENSES/GPL-3.0-or-later.txt).
 
 This is not a repository-wide license. It does not change the license of

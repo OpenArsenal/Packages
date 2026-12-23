@@ -88,8 +88,10 @@ jobs:
           ' -- "$(id -u)"
           git archive HEAD .mise pyproject.toml uv.lock tests/packaging-python \
             tests/check-local-source-checksums.py tests/check-srcinfo.sh \
-            tests/fixtures/planner-contract.json tests/fixtures/phase6-maintenance \
-            tests/fixtures/phase7-repo tests/fixtures/phase8-build-chroot \
+            tests/fixtures/planner-contract.json \
+            tests/fixtures/phase6-maintenance/{mock-native,observations.json} \
+            tests/fixtures/phase7-repo/{mock-native,observations.json} \
+            tests/fixtures/phase8-build-chroot/{mock-native,observations.json,task-contract.json} \
             packages/{chromium-ffmpeg,vivaldi-ffmpeg}/{update-ffmpeg-ref.sh,.nvchecker.toml} |
             docker exec -i -u toolkit "$container" tar -x -C /work
           docker exec -u toolkit -w /work "$container" bash -euc '

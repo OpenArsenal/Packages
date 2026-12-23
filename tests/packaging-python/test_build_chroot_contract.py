@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check recorded contracts through mise in an unprivileged consumer checkout."""
 
-import hashlib
 import json
 import os
 import re
@@ -14,7 +13,6 @@ import tarfile
 from pathlib import Path
 
 import pytest
-from test_repo_contract import batched_archive_calls
 from test_repo_records import archive
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -50,17 +48,12 @@ CASES = {
         "mount-error",
     ],
 }
+SCENARIOS = [(task, case) for task, cases in CASES.items() for case in cases]
 
 
-def test_reference_archive_integrity(tmp_path):
-    with tarfile.open(REF / "source.tar.gz") as source:
-        source.extractall(tmp_path, filter="data")
-    for row in (REF / "blobs").read_text().splitlines():
-        mode, _, oid, name = row.split()
-        path = tmp_path / name
-        data = path.read_bytes()
-        assert hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest() == oid
-        assert bool(path.stat().st_mode & 0o100) == (mode == "100755")
+def test_recorded_cases_match_suite():
+    recorded = json.loads((REF / "observations.json").read_text())
+    assert sorted(recorded) == sorted(f"{task}/{case}" for task, case in SCENARIOS)
 
 
 def snapshot(resource):
@@ -246,18 +239,10 @@ def observe(task, case, dest):
     )
 
 
-@pytest.mark.parametrize("task,case", [(t, c) for t in CASES for c in CASES[t]])
+@pytest.mark.parametrize("task,case", SCENARIOS)
 def test_task_contract(task, case, tmp_path):
-    actual = observe(task, case, tmp_path)
-    expected = json.loads((REF / "observations.json").read_text())[f"{task}/{case}"]
-    if task in ("pkg:build", "pkg:build-selected"):
-        expected["calls"] = batched_archive_calls(expected["calls"])
-    if task == "chroot:destroy":
-        # The frozen shell task combined two mutually exclusive output formats.
-        for call in expected["calls"]:
-            if call[0] == "findmnt":
-                call.remove("--list")
-    assert actual == expected
+    expected = json.loads((REF / "observations.json").read_text())
+    assert observe(task, case, tmp_path) == expected[f"{task}/{case}"]
 
 
 def test_confirmed_destroy_with_native_findmnt(tmp_path):

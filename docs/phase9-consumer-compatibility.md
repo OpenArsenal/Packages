@@ -69,7 +69,7 @@ The explicit install at this pin also fetches test libraries into that ignored, 
 
 In the disposable pinned clone on tmpfs, the existing native suite passed all 502 Python tests. The full shared/package test run passed 72 shared Bats, 16 package Bats and 8 contract unit tests, and checked 153 recipes, 166 local checksums, 22 install hooks and 33 launchers. ShellCheck passed. The initial restricted runner could not resolve the locked source download and added delays to nested task completion. Provisioning and qualification succeeded on retry with network access for setup and normal process handling for the replay, still using only disposable packaging state.
 
-See the observations for [current mise](../tests/fixtures/phase9-consumer/observations.json) and [minimum mise](../tests/fixtures/phase9-consumer/observations-minimum.json), plus the [native call trace](../tests/fixtures/phase9-consumer/calls.jsonl) for shared-resource calls and lock-stage order. Disposable paths and lock timing are normalized.
+Each [replay](../tests/fixtures/phase9-consumer/replay.py) writes `observations.json` and `calls.jsonl` in its disposable fixture root. Run each mise version in a fresh directory to compare results. The [original qualification logs](https://github.com/OpenArsenal/Packages/tree/34258277e9a2c249e832bccb6e8817229346b938/tests/fixtures/phase9-consumer) preserve both versions' observations and the shared-resource call order.
 
 ## Findings, cutover gates and rollback
 

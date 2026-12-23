@@ -384,31 +384,8 @@
         "<fixture>/resource/repo",
         "-Qp",
         "--",
-        "./dep-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "pacman",
-        "<fixture>/resource/repo",
-        "-Qp",
-        "--",
-        "./dep-doc-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource/recipes/client space",
-        "-uV"
-      ],
-      [
-        "pacman",
-        "<fixture>/resource/repo",
-        "-Qp",
-        "--",
-        "./dep-doc-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource/recipes/client space",
-        "-uV"
+        "<fixture>/resource/repo/dep-1-1-any.pkg.tar.gz",
+        "<fixture>/resource/repo/dep-doc-1-1-any.pkg.tar.gz"
       ],
       [
         "repo-add",
@@ -478,12 +455,7 @@
         "<fixture>/resource/repo",
         "-Qp",
         "--",
-        "./consumer-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource/recipes/client space",
-        "-uV"
+        "<fixture>/resource/repo/consumer-1-1-any.pkg.tar.gz"
       ],
       [
         "bsdtar",
@@ -798,31 +770,8 @@
         "<fixture>/resource/repo",
         "-Qp",
         "--",
-        "./dep-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "pacman",
-        "<fixture>/resource/repo",
-        "-Qp",
-        "--",
-        "./dep-doc-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource/recipes/client space",
-        "-uV"
-      ],
-      [
-        "pacman",
-        "<fixture>/resource/repo",
-        "-Qp",
-        "--",
-        "./dep-doc-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource/recipes/client space",
-        "-uV"
+        "<fixture>/resource/repo/dep-1-1-any.pkg.tar.gz",
+        "<fixture>/resource/repo/dep-doc-1-1-any.pkg.tar.gz"
       ],
       [
         "repo-add",
@@ -892,12 +841,7 @@
         "<fixture>/resource/repo",
         "-Qp",
         "--",
-        "./consumer-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource/recipes/client space",
-        "-uV"
+        "<fixture>/resource/repo/consumer-1-1-any.pkg.tar.gz"
       ],
       [
         "bsdtar",
@@ -1249,31 +1193,8 @@
         "<fixture>/resource/repo",
         "-Qp",
         "--",
-        "./dep-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "pacman",
-        "<fixture>/resource/repo",
-        "-Qp",
-        "--",
-        "./dep-doc-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource/recipes/client space",
-        "-uV"
-      ],
-      [
-        "pacman",
-        "<fixture>/resource/repo",
-        "-Qp",
-        "--",
-        "./dep-doc-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource/recipes/client space",
-        "-uV"
+        "<fixture>/resource/repo/dep-1-1-any.pkg.tar.gz",
+        "<fixture>/resource/repo/dep-doc-1-1-any.pkg.tar.gz"
       ],
       [
         "bsdtar",
@@ -1328,12 +1249,7 @@
         "<fixture>/resource/repo",
         "-Qp",
         "--",
-        "./consumer-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource/recipes/client space",
-        "-uV"
+        "<fixture>/resource/repo/consumer-1-1-any.pkg.tar.gz"
       ],
       [
         "bsdtar",
@@ -1609,31 +1525,8 @@
         "<fixture>/resource/repo",
         "-Qp",
         "--",
-        "./dep-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "pacman",
-        "<fixture>/resource/repo",
-        "-Qp",
-        "--",
-        "./dep-doc-0-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource/recipes/client space",
-        "-uV"
-      ],
-      [
-        "pacman",
-        "<fixture>/resource/repo",
-        "-Qp",
-        "--",
-        "./dep-doc-0-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource/recipes/client space",
-        "-uV"
+        "<fixture>/resource/repo/dep-1-1-any.pkg.tar.gz",
+        "<fixture>/resource/repo/dep-doc-0-1-any.pkg.tar.gz"
       ],
       [
         "rm",
@@ -1865,31 +1758,8 @@
         "<fixture>/resource/repo",
         "-Qp",
         "--",
-        "./dep-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "pacman",
-        "<fixture>/resource/repo",
-        "-Qp",
-        "--",
-        "./dep-doc-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource/recipes/client space",
-        "-uV"
-      ],
-      [
-        "pacman",
-        "<fixture>/resource/repo",
-        "-Qp",
-        "--",
-        "./dep-doc-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource/recipes/client space",
-        "-uV"
+        "<fixture>/resource/repo/dep-1-1-any.pkg.tar.gz",
+        "<fixture>/resource/repo/dep-doc-1-1-any.pkg.tar.gz"
       ],
       [
         "repo-add",
@@ -2171,31 +2041,8 @@
         "<fixture>/resource/repo",
         "-Qp",
         "--",
-        "./dep-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "pacman",
-        "<fixture>/resource/repo",
-        "-Qp",
-        "--",
-        "./dep-doc-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource",
-        "-uV"
-      ],
-      [
-        "pacman",
-        "<fixture>/resource/repo",
-        "-Qp",
-        "--",
-        "./dep-doc-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource",
-        "-uV"
+        "<fixture>/resource/repo/dep-1-1-any.pkg.tar.gz",
+        "<fixture>/resource/repo/dep-doc-1-1-any.pkg.tar.gz"
       ],
       [
         "repo-add",
@@ -2265,12 +2112,7 @@
         "<fixture>/resource/repo",
         "-Qp",
         "--",
-        "./consumer-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource",
-        "-uV"
+        "<fixture>/resource/repo/consumer-1-1-any.pkg.tar.gz"
       ],
       [
         "bsdtar",
@@ -2649,31 +2491,8 @@
         "<fixture>/resource/repo",
         "-Qp",
         "--",
-        "./dep-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "pacman",
-        "<fixture>/resource/repo",
-        "-Qp",
-        "--",
-        "./dep-doc-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource",
-        "-uV"
-      ],
-      [
-        "pacman",
-        "<fixture>/resource/repo",
-        "-Qp",
-        "--",
-        "./dep-doc-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource",
-        "-uV"
+        "<fixture>/resource/repo/dep-1-1-any.pkg.tar.gz",
+        "<fixture>/resource/repo/dep-doc-1-1-any.pkg.tar.gz"
       ],
       [
         "bsdtar",
@@ -2728,12 +2547,7 @@
         "<fixture>/resource/repo",
         "-Qp",
         "--",
-        "./consumer-1-1-any.pkg.tar.gz"
-      ],
-      [
-        "sort",
-        "<fixture>/resource",
-        "-uV"
+        "<fixture>/resource/repo/consumer-1-1-any.pkg.tar.gz"
       ],
       [
         "bsdtar",
@@ -3228,7 +3042,6 @@
       [
         "findmnt",
         "<fixture>/resource",
-        "--list",
         "--raw",
         "--noheadings",
         "--output",
@@ -3306,7 +3119,6 @@
       [
         "findmnt",
         "<fixture>/resource",
-        "--list",
         "--raw",
         "--noheadings",
         "--output",
@@ -3332,7 +3144,6 @@
       [
         "findmnt",
         "<fixture>/resource",
-        "--list",
         "--raw",
         "--noheadings",
         "--output",

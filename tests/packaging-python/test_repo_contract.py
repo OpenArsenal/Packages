@@ -9,7 +9,6 @@ import os
 import stat
 import subprocess
 import tarfile
-from itertools import groupby
 from pathlib import Path
 
 import pytest
@@ -19,29 +18,10 @@ REFERENCE = ROOT / "tests/fixtures/phase7-repo"
 CASES = {
     "create": ("existing", "missing"),
     "refresh-sync": ("sync", "sync-failure"),
-    "update": ("preview", "apply", "publish-failure", "named", "glob", "empty-apply"),
+    "update": ("preview", "apply", "publish-failure", "named", "glob"),
     "clean": ("preview", "apply", "split", "invalid-recipe"),
     "prune": ("preview", "apply", "quiet", "links"),
 }
-
-
-def batched_archive_calls(calls):
-    """Translate frozen publication traces to batched queries and skip singleton sorts."""
-    expected = []
-    for query, group in groupby(
-        (call for call in calls if call[0] != "sort"),
-        lambda call: call[0] == "pacman" and call[2:4] == ["-Qp", "--"],
-    ):
-        if query:
-            rows = list(group)
-            paths = dict.fromkeys(
-                str(Path(cwd) / target) if target.startswith("./") else target
-                for _, cwd, _, _, target in rows
-            )
-            expected.append([*rows[0][:4], *paths])
-        else:
-            expected.extend(group)
-    return expected
 
 
 def observe(task, case, root):
@@ -154,17 +134,12 @@ def observe(task, case, root):
     [(t, c) for t in CASES for c in CASES[t]],
 )
 def test_public_repo(task, case, tmp_path):
-    expected = json.loads((REFERENCE / "observations.json").read_text())[
-        f"{task}/{case}"
-    ]
-    actual = observe(task, case, tmp_path)
-    if case == "empty-apply":
-        assert (
-            actual["status"] == 1
-            and "repo" not in actual["files"]
-            and not actual["calls"]
-        )
-    else:
-        if task == "update":
-            expected["calls"] = batched_archive_calls(expected["calls"])
-        assert actual == expected
+    expected = json.loads((REFERENCE / "observations.json").read_text())
+    assert observe(task, case, tmp_path) == expected[f"{task}/{case}"]
+
+
+def test_empty_apply_leaves_repository_absent(tmp_path):
+    actual = observe("update", "empty-apply", tmp_path)
+    assert actual["status"] == 1
+    assert "repo" not in actual["files"]
+    assert not actual["calls"]

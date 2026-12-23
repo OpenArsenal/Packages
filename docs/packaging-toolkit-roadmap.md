@@ -817,12 +817,12 @@ boundaries and qualify each workflow before removing its Bash implementation.
 
 ## Phase 6 qualification
 
-Independent reference fixtures identify baseline `70bfa5bf`. The original
-task files and helpers under `tests/fixtures/phase6-maintenance/` reproduce
-15 captured observations with controlled native programs. Candidate replays
-check the same streams, statuses, native argument lists, working directories,
-file bytes, modes and symbolic links. Fault tests additionally exercise
-returns after actual renames and a competing importer.
+The [maintenance suite](../tests/packaging-python/test_maintenance_contract.py)
+checks 15 cases recorded at [`70bfa5bf`](https://github.com/OpenArsenal/Packages/tree/70bfa5bf22e5138706f02c75569024b40b61d7a1).
+The [fixture](../tests/fixtures/phase6-maintenance/) supplies controlled native
+commands and expected streams, statuses, arguments, working directories, file
+contents, modes and symbolic links. Fault tests also exercise returns after
+actual renames and a competing importer.
 
 | Workflow | Production path and native boundary | Qualified behavior |
 | --- | --- | --- |
@@ -1088,11 +1088,11 @@ and working directory, and resulting bytes, modes and links. The eighteenth
 verified the approved empty-apply change. All 21 task metadata and help
 comparisons passed across root, package and independent-consumer scopes.
 
-The [repository tests](../tests/packaging-python/test_repo_contract.py) now
-run the current tasks against the recorded observations. The
-[Phase 7 fixture](../tests/fixtures/phase7-repo/) keeps `mock-native`,
-`observations.json`, `task-contract.json` and `BASELINE`. To inspect the
-original workers, run `git ls-tree -r c5c2ae33 tests/fixtures/phase7-repo/.mise`.
+The [repository tests](../tests/packaging-python/test_repo_contract.py)
+compare 17 cases with the [expected results](../tests/fixtures/phase7-repo/observations.json),
+including batched archive queries. A separate test checks that applying an
+empty update fails without creating the repository or invoking native commands.
+Git history preserves the [original workers and qualification metadata](https://github.com/OpenArsenal/Packages/tree/c5c2ae33da78744077bb6d3c5f0ca5e4dafcec0b/tests/fixtures/phase7-repo).
 
 Offline, unprivileged native runs passed **422 tests on Arch** (238.11 s) and
 **422 on CachyOS** (228.03 s). Both used distro CPython 3.14.10, pyalpm 0.12.0,
@@ -1192,8 +1192,8 @@ venv inode, stamp and sentinel. A second mise invocation times out on the
 resource lock. Rebuild succeeds after native success, failure and SIGTERM.
 The success path includes nested provisioning, both publications and final
 refresh. The checked NUL frame, planner environment bridge and their shell
-callers are retired from production. Frozen Bash tests retain their reference
-code. The Bats installer remains in the test setup.
+callers are retired from production. The Phase 8 qualification used frozen
+Bash references and a Bats installer.
 
 Qualification includes replay of both source trees, separate streams and exit
 status, a stale split archive, partial publication, confirmation through a
@@ -1222,8 +1222,8 @@ Pinned inclusion is the supported way for a second checkout to use the toolkit.
 Extraction is deferred. The signed tested implementation is
 `256bf1530051ea657f3bdb546c6532bedd0c60cd`; it includes the local-only
 `d2523add` empty-URL fix to the native probe. Installing only uv no longer
-runs the Bats installer. The normal shared test task provisions the pinned
-test libraries before Bats. Installed selection now accepts an empty optional
+runs the Bats installer. At this checkpoint the shared test task provisioned
+the pinned libraries before Bats. Installed selection now accepts an empty optional
 URL and still preserves the saved file and its mode on malformed metadata.
 
 The independent Arch consumer built and published the dependency and the
