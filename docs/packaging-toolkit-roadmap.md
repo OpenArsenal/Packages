@@ -1081,14 +1081,18 @@ filesystem access can bypass it, including access to a private capture.
 
 ### Independent qualification and measurements
 
-Commit `c5c2ae33` froze the original Bash and recorded 18 independent cases
-before cutover. Both implementations replay those cases against separate
-disposable fixtures. Seventeen candidate cases match stdout, stderr, status,
-native arguments and working directory, and resulting bytes, modes and links.
-The eighteenth checks the approved empty-apply change. All 21 public
-task/scope metadata and help comparisons passed at root, package and
-independent-consumer scope. [Frozen references](../tests/fixtures/phase7-repo/)
-and [candidate regression tests](../tests/packaging-python/).
+Commit `c5c2ae33` preserved the original repository workers and recorded
+18 cases before cutover. Both implementations ran against separate disposable
+fixtures. Seventeen cases matched on stdout, stderr, status, native arguments
+and working directory, and resulting bytes, modes and links. The eighteenth
+verified the approved empty-apply change. All 21 task metadata and help
+comparisons passed across root, package and independent-consumer scopes.
+
+The [repository tests](../tests/packaging-python/test_repo_contract.py) now
+run the current tasks against the recorded observations. The
+[Phase 7 fixture](../tests/fixtures/phase7-repo/) keeps `mock-native`,
+`observations.json`, `task-contract.json` and `BASELINE`. To inspect the
+original workers, run `git ls-tree -r c5c2ae33 tests/fixtures/phase7-repo/.mise`.
 
 Offline, unprivileged native runs passed **422 tests on Arch** (238.11 s) and
 **422 on CachyOS** (228.03 s). Both used distro CPython 3.14.10, pyalpm 0.12.0,

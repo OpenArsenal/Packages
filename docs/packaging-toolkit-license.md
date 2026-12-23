@@ -26,10 +26,10 @@ recipes, patches and application runtime files retain their own terms.
 Phase 7 extends the toolkit scope to the repository record reader, creation,
 host refresh, publication, reconciliation, pruning and capture modules in
 `.mise/lib/repo/`, their Python entrypoints and their Python tests. The
-Phase 7 native-command fixture carries its own toolkit SPDX notice. Copies
-of earlier source under `tests/fixtures/phase7-repo/` retain their original
-licensing and notices. The snapshot's Python formatter retains its Phase 5B
-attribution.
+Phase 7 native-command fixture carries its own toolkit SPDX notice. The
+[original Phase 7 source snapshot](https://github.com/OpenArsenal/Packages/tree/c5c2ae33da78744077bb6d3c5f0ca5e4dafcec0b/tests/fixtures/phase7-repo/.mise)
+retains its original licensing and notices, including the Phase 5B
+attribution for the Python formatter.
 The Phase 8 build, request-file and chroot modules, their Python entrypoints
 and tests carry the same toolkit license. Frozen Phase 8 source retains its
 original notices.
