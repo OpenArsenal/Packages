@@ -103,7 +103,8 @@ The pacman database may also have its normal `.db` and `.files` links. There is 
 | --- | --- |
 | [`packages/`](packages/) | Per-package `PKGBUILD`, `.SRCINFO`, and optional `.nvchecker.toml`, patches, hooks, or update scripts |
 | [`.mise/config.toml`](.mise/config.toml), [`.mise/tasks/`](.mise/tasks/) | Configuration and packaging/maintenance commands |
-| [`tests/bats/`](tests/bats/) | Shared packaging-tool tests |
+| [`tests/packaging-python/`](tests/packaging-python/) | Portable workflow tests and native Arch toolkit tests |
+| [`tests/bats/`](tests/bats/) | Bats helper setup and library smoke test |
 | [`tests/contracts/`](tests/contracts/) | Universal package checks and registered capability contracts |
 | [`tests/packages/`](tests/packages/) | Package-specific Bats regressions |
 | [`.github/workflows/tests.yml`](.github/workflows/tests.yml) | CI tests; not a package publisher |
@@ -245,7 +246,13 @@ among actual providers. The saved list follows recipe traversal order.
 
 ## Tests and contributions
 
-Run all tests from the repository root with `mise run test`. Individual suites are available through `test:unit`, `test:integration`, `test:contracts`, and `test:regressions`.
+Run `mise run test` from the repository root for the portable suites.
+`test:unit` and `test:integration` use Python's standard library to test the
+toolkit. Integration tests exercise the public commands with disposable
+recipes and also verify the Bats helper libraries. `test:contracts` checks
+package contracts and `test:regressions` runs the package-specific Bats tests.
+On Arch, `mise run py:test` runs the full Python suite, including the portable
+tests, with the development environment provisioned by `mise run py:sync --dev`.
 
 See the [packaging performance baseline](docs/performance-baseline.md) for the
 opt-in benchmark and instructions for reproducing it.

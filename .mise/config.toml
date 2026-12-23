@@ -62,9 +62,12 @@ run = [
 ]
 
 [tasks."test:integration"]
-description = "Run shared packaging workflow integration tests with mocked external tools"
+description = "Run portable Python workflow tests and check the Bats helpers"
 depends = ["test:install-libs"]
-run = "find tests/bats -maxdepth 1 -name '*.bats' -exec bats {} +"
+run = [
+  "python3 -IB -m unittest discover -s tests/packaging-python -p 'test_integration_*.py'",
+  "bats tests/bats/mise-libraries.bats",
+]
 
 [tasks."test:contracts"]
 description = "Validate every package recipe and execute reusable capability contracts"

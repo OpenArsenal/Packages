@@ -1,4 +1,4 @@
-name: Bats tests
+name: Packaging tests
 
 on:
   pull_request:
@@ -39,7 +39,7 @@ jobs:
             .mise/tasks/aur/import .mise/lib/aur/import_recipe.py
       - name: Lint Bash helpers and mise tasks with ShellCheck
         run: mise run lint:shell
-      - name: Install Bats libraries and run shared tests
+      - name: Run portable Python tests and verify Bats helpers
         run: |
           mise run -j 2 test:unit ::: test:integration
 
@@ -86,7 +86,11 @@ jobs:
             useradd --uid "$1" --create-home toolkit
             install -d -o toolkit -g toolkit /work
           ' -- "$(id -u)"
-          git archive HEAD .mise pyproject.toml uv.lock tests/packaging-python tests/fixtures/planner-contract.json tests/fixtures/phase6-maintenance tests/fixtures/phase7-repo tests/fixtures/phase8-build-chroot packages/{chromium-ffmpeg,vivaldi-ffmpeg}/update-ffmpeg-ref.sh |
+          git archive HEAD .mise pyproject.toml uv.lock tests/packaging-python \
+            tests/check-local-source-checksums.py tests/check-srcinfo.sh \
+            tests/fixtures/planner-contract.json tests/fixtures/phase6-maintenance \
+            tests/fixtures/phase7-repo tests/fixtures/phase8-build-chroot \
+            packages/{chromium-ffmpeg,vivaldi-ffmpeg}/{update-ffmpeg-ref.sh,.nvchecker.toml} |
             docker exec -i -u toolkit "$container" tar -x -C /work
           docker exec -u toolkit -w /work "$container" bash -euc '
             mise trust .mise/config.toml
