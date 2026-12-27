@@ -41,6 +41,10 @@ def recipe(tmp_path, monkeypatch):
     monkeypatch.setenv("REPO_DB", str(tmp_path / "served repo/local.db"))
     monkeypatch.setenv("CHROOT_DIR", str(tmp_path / "chroot"))
     monkeypatch.delenv("REPO_BASE", raising=False)
+    # This fixture uses a placeholder PKGBUILD with a fixed metadata snapshot.
+    monkeypatch.setattr(
+        "pkg.refresh.generate_info", lambda d: (d / ".SRCINFO").read_bytes()
+    )
     previous = locale.setlocale(locale.LC_COLLATE)
     yield path
     locale.setlocale(locale.LC_COLLATE, previous)

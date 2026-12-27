@@ -11,6 +11,7 @@ import tarfile
 import pytest
 from planner_reference import CASES, ROOT, inputs
 from test_native import snapshot
+from workflow_fixture import stub_build_metadata
 
 SCRIPT = ROOT / ".mise/lib/pkg/planner_cli.py"
 sys.path.insert(0, str(SCRIPT.parent))
@@ -215,6 +216,7 @@ def build_invocation(tmp_path):
     )
     commands = tmp_path / "bin"
     commands.mkdir()
+    stub_build_metadata(commands)
     calls = tmp_path / "setup-was-called"
     guard = commands / "guard"
     guard.write_text("""#!/usr/bin/python3 -IB

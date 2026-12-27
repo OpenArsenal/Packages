@@ -79,7 +79,7 @@
       "bin": "pkg:build",
       "cmd": {
         "full_cmd": [],
-        "usage": "[--force] [package]",
+        "usage": "[--force] [--refresh-checksums] [package]",
         "subcommands": {},
         "args": [
           {
@@ -101,6 +101,18 @@
             "short": [],
             "long": [
               "force"
+            ],
+            "hide": false,
+            "global": false
+          },
+          {
+            "name": "refresh-checksums",
+            "usage": "--refresh-checksums",
+            "help": "Recalculate all source checksums for the selected recipe before planning",
+            "help_first_line": "Recalculate all source checksums for the selected recipe before planning",
+            "short": [],
+            "long": [
+              "refresh-checksums"
             ],
             "hide": false,
             "global": false

@@ -12,6 +12,7 @@ LIB = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(LIB))
 from chroot import enable_repo, temporary
 from pkg.planner_cli import Diagnostic, completed_plan, preview
+from pkg.refresh import refresh
 from repo import host
 from repo.publication import publish_build
 
@@ -83,7 +84,7 @@ def interrupt(signum, _frame):
 
 def main(task, force, entries):
     try:
-        plan = completed_plan(force, entries)
+        plan = completed_plan(force, entries, refresh if task == "build" else None)
         if isinstance(plan, Diagnostic):
             print(plan.message, file=sys.stderr)
             return plan.status

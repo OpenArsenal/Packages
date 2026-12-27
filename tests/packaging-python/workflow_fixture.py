@@ -12,6 +12,15 @@ ROOT = Path(__file__).resolve().parents[2]
 NATIVE = ROOT / "tests/fixtures/phase6-maintenance/mock-native"
 
 
+def stub_build_metadata(commands):
+    # These fixtures model the recipe via .SRCINFO and use an empty PKGBUILD.
+    makepkg = commands / "makepkg"
+    makepkg.write_text(
+        '#!/bin/sh\n[ "$1" = --printsrcinfo ] || exit 99\nexec /usr/bin/cat .SRCINFO\n'
+    )
+    makepkg.chmod(0o755)
+
+
 class WorkflowTest:
     @pytest.fixture(autouse=True)
     def workspace(self, tmp_path):

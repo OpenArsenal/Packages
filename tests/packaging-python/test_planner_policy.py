@@ -28,6 +28,8 @@ def planner(tmp_path, monkeypatch, capsys):
         "native_availability",
         lambda targets: dict.fromkeys(targets, False),
     )
+    # The planner fixtures supply synthetic .SRCINFO and empty PKGBUILDs.
+    monkeypatch.setattr(build, "refresh", lambda directory: False)
     calls = []
     monkeypatch.setattr(build, "execute", lambda paths: calls.append(paths) or 0)
 

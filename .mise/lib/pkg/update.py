@@ -338,6 +338,13 @@ def original_bytes(target: Path) -> bytes | None:
     return target.read_bytes() if target.exists() else None
 
 
+def check_originals(directory: Path, originals) -> None:
+    for name, saved in zip(("PKGBUILD", ".SRCINFO"), originals, strict=True):
+        target = directory / name
+        if original_bytes(target) != saved:
+            raise ValueError(f"recipe changed during update: {target}")
+
+
 def publish(directory: Path, stage: Path, originals, original_mode: int) -> None:
     build, info = directory / "PKGBUILD", directory / ".SRCINFO"
     with ExitStack() as cleanup:
@@ -353,13 +360,15 @@ def publish(directory: Path, stage: Path, originals, original_mode: int) -> None
             return path
 
         payload = (stage / "PKGBUILD").read_bytes()
+        metadata = temporary(".SRCINFO.tmp.", (stage / ".SRCINFO").read_bytes(), 0o644)
+        if payload == originals[0]:
+            check_originals(directory, originals)
+            os.replace(metadata, info)
+            return
         pending = temporary(
             ".PKGBUILD.update.", payload, stat.S_IMODE(build.stat().st_mode)
         )
-        metadata = temporary(".SRCINFO.tmp.", (stage / ".SRCINFO").read_bytes(), 0o644)
-        for target, saved in zip((build, info), originals):
-            if target.is_symlink() or original_bytes(target) != saved:
-                raise ValueError(f"recipe changed during update: {target}")
+        check_originals(directory, originals)
         with tempfile.NamedTemporaryFile(
             dir=directory, prefix=".PKGBUILD.backup.", delete=False
         ) as stream:
@@ -391,6 +400,23 @@ def publish(directory: Path, stage: Path, originals, original_mode: int) -> None
         backup.unlink()
 
 
+def generate_info(directory: Path, *options: str) -> bytes:
+    try:
+        info = subprocess.check_output(
+            ["makepkg", "--printsrcinfo", *options], cwd=directory
+        )
+    except subprocess.CalledProcessError:
+        raise ValueError(
+            f"failed to refresh .SRCINFO for: {directory.name}; preserving existing metadata"
+        ) from None
+    for key in ("pkgbase", "pkgver", "pkgrel", "pkgname"):
+        if not re.search(rb"^\s*" + key.encode() + rb" = \S+", info, re.MULTILINE):
+            raise ValueError(
+                f"invalid generated .SRCINFO (missing {key}): {directory.name}; preserving existing metadata"
+            )
+    return info
+
+
 def release(directory: Path, args: list[str], root: Path) -> int:
     helper = directory / "update-ffmpeg-ref.sh"
     if helper.is_file():
@@ -419,17 +445,7 @@ def release(directory: Path, args: list[str], root: Path) -> int:
                 file=sys.stderr,
             )
             return rc
-        try:
-            info = subprocess.check_output(["makepkg", "--printsrcinfo"], cwd=stage)
-        except subprocess.CalledProcessError:
-            raise ValueError(
-                f"failed to refresh .SRCINFO for: {directory.name}; preserving existing metadata"
-            ) from None
-        for key in ("pkgbase", "pkgver", "pkgrel", "pkgname"):
-            if not re.search(rb"^\s*" + key.encode() + rb" = \S+", info, re.MULTILINE):
-                raise ValueError(
-                    f"invalid generated .SRCINFO (missing {key}): {directory.name}; preserving existing metadata"
-                )
+        info = generate_info(stage)
         (stage / ".SRCINFO").unlink(missing_ok=True)
         (stage / ".SRCINFO").write_bytes(info)
         try:

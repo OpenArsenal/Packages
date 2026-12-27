@@ -5,6 +5,7 @@
 # MISE description="Build one package and its local dependencies"
 # MISE dir="{{cwd}}"
 # USAGE flag "--force" help="Rebuild the selected package even if the same version is already published"
+# USAGE flag "--refresh-checksums" help="Recalculate all source checksums for the selected recipe before planning"
 # USAGE arg "[package]" help="Package name or directory; defaults to the invocation directory"
 
 import sys

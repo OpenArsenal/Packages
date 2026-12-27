@@ -59,6 +59,12 @@ mise run pkg:build arch-mcp
 
 `pkg:plan` shows which local recipes are needed. `pkg:build` provisions the repository directory and clean build chroot if necessary, builds missing local dependencies, and **publishes successful archives immediately** to the configured pacman database. It can require elevated privileges and changes files outside the checkout.
 
+Before planning, `pkg:build` runs `makepkg --printsrcinfo` for the requested recipe and writes changed metadata. If the requested name disappears or resolves to a different provider, the build stops. The refreshed files stay in the working tree even if planning fails.
+
+For a single HTTPS archive with unchanged checksums, `pkg:build` also runs `updpkgsums` when only a distinct version in the URL path and download filename changes, as in `v1.0/app-1.0.tar.gz` to `v1.1/app-1.1.tar.gz`. Review the new source before building. A checksum generated from a download does not authenticate that download.
+
+For other source changes, including local patches and multiple archives, use `mise run pkg:build arch-mcp --refresh-checksums` after reviewing all sources. This recalculates all checksums for the selected recipe. Generation failures leave both metadata files intact. `pkg:plan`, `pkg:build-selected` and automatically selected dependencies retain their existing behavior.
+
 Use `mise run pkg:build arch-mcp --force` to rebuild an already-published version. To build an existing package selection instead, run `mise run pkg:build-selected` (see below).
 
 ## Configuration and repository layout

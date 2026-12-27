@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 from test_repo_records import archive
+from workflow_fixture import stub_build_metadata
 
 ROOT = Path(__file__).resolve().parents[2]
 REF = ROOT / "tests/fixtures/phase8-build-chroot"
@@ -84,6 +85,7 @@ def prepare(task, case, dest, toolkit=ROOT):
     tmp.mkdir(parents=True)
     commands = dest / "bin"
     commands.mkdir()
+    stub_build_metadata(commands)
     for name in (
         "bash",
         "sh",

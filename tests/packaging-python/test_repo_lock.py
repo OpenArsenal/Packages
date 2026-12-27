@@ -10,6 +10,7 @@ import time
 import pytest
 from test_repo_contract import REFERENCE, ROOT
 from test_repo_records import archive
+from workflow_fixture import stub_build_metadata
 
 
 def consumer(cwd, toolkit, resource, lock, **overrides):
@@ -72,6 +73,7 @@ def resource(path, *, published=True):
 def environment(tmp_path):
     commands = tmp_path / "bin"
     commands.mkdir()
+    stub_build_metadata(commands)
     for cmd in (
         "pacman",
         "repo-add",

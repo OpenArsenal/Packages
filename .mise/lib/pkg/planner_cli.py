@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -267,7 +267,9 @@ def native_error(targets: Iterable[str], message: str) -> dict[str, bool | Diagn
     return dict.fromkeys(targets, diagnostic)
 
 
-def completed_plan(force: str, entries: list[str]) -> tuple[str, ...] | Diagnostic:
+def completed_plan(
+    force: str, entries: list[str], refresh: Callable[[Path], bool] | None = None
+) -> tuple[str, ...] | Diagnostic:
     if force not in ("true", "false"):
         return Diagnostic(Failure.METADATA, f"error: invalid force flag: {force}", 2)
 
@@ -303,6 +305,28 @@ def completed_plan(force: str, entries: list[str]) -> tuple[str, ...] | Diagnost
         )
     if isinstance(selected, Diagnostic):
         return selected
+    if refresh is not None:
+        directories = dict.fromkeys(Path(recipe.path).resolve() for recipe in selected)
+        changed = {path for path in directories if refresh(path)}
+        if changed:
+            catalog = tuple(
+                read_recipe(recipe.path, arch)
+                if Path(recipe.path).resolve() in changed
+                else recipe
+                for recipe in catalog
+            )
+            index = candidate_index(catalog)
+            # A removed output or alias must not silently switch providers.
+            refreshed = select(entries, packages, index, arch)
+            if isinstance(refreshed, Diagnostic):
+                return refreshed
+            for entry, old, new in zip(entries, selected, refreshed, strict=True):
+                if old.path != new.path:
+                    return Diagnostic(
+                        Failure.METADATA,
+                        f"error: provider changed during refresh: {entry}",
+                    )
+            selected = refreshed
     result = plan(index, selected, published, pyalpm.vercmp, force=force == "true")
     if isinstance(result, NeedHost):
         targets = (
