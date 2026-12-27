@@ -32,7 +32,7 @@ To build packages, use an **Arch Linux or CachyOS host** with the Arch packaging
 mise run doctor
 ```
 
-The doctor checks for `makepkg`, `pkgctl`, `mkarchroot`, `makechrootpkg`, `repo-add`, `repo-remove`, `nvchecker`, and other tools used by the workflows. See [`.mise/tasks/doctor`](.mise/tasks/doctor) for the full list.
+The doctor checks for `makepkg`, `pkgctl`, `mkarchroot`, `makechrootpkg`, `repo-add`, `repo-remove`, `nvchecker`, and other tools used by the workflows. See [`HOST_TOOLS`](.mise/lib/packaging_env.py) for the full list.
 
 The planner, installed-version checker, and `pkg:update` (including release-only
 checks) require the toolkit's native Python environment. From the toolkit checkout, run `mise run py:sync` and check it
@@ -44,7 +44,20 @@ publication and the final host refresh. During a native build,
 `py:sync --rebuild` reports that the environment is busy and leaves it intact.
 Retry after the build finishes, fails or is interrupted.
 Operational tasks never install or repair the environment.
-See the [setup and recovery instructions](docs/packaging-toolkit-roadmap.md#phase-5a-handoff--python-entrypoints-and-setup).
+
+The native environment requires x86-64 Linux, distro CPython 3.14 and libalpm 16.
+Install `python`, `pacman`, `base-devel` and `ninja` through the distro. After a
+Python, libalpm or lockfile change, rebuild if the doctor reports a mismatch.
+The previous environment stays in the printed `.venv-backup.*/.venv` directory.
+
+To reuse the toolkit in another checkout, add the pinned checkout’s
+`.mise/tasks` directory to `task_config.includes`. Set `run_auto_install = false`
+under `[settings.task]` and supply the paths and signature policy below. If
+both checkouts write to the same resources, use the same maintenance account,
+mise state directory and `vars.packaging_state_lock` value. Run `py:sync`
+from the toolkit checkout. Call tasks by name through `mise run`. Task files
+are grouped by workflow, with `check-installed` kept separate so consumers
+can exclude it.
 
 ## Build a package
 
@@ -78,7 +91,7 @@ are not supported. A dormant TOFU database can be omitted only when
 GnuPG's model is established as non-TOFU. If required trust cannot be
 verified, planning reports an inspection error and does not provision or
 publish. The toolkit does not change your trust configuration or fall back
-to Bash. [Compatibility matrix](docs/packaging-toolkit-roadmap.md#external-keyring-complexity-checkpoint).
+to Bash.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
@@ -228,13 +241,15 @@ Run each task again without `--dry-run` to apply it. `mise run repo:maintain` pe
 
 Run packaging mutations through `mise run` as the same maintenance user, using the same mise state directory. A shared task lock serializes builds, recipe changes, chroot operations, and repository maintenance across terminals and worktrees for that user. `repo:maintain` holds the lock across its full sequence. Direct scripts (including the codec updaters), manual pacman or repo commands, and other users or hosts do not share the lock. Do not run them against the same state while a packaging task is active.
 
+If pruning reports a recovery path, stop other writers and inspect the retained archives and signatures before retrying.
+
 If a forced import or recipe update reports a retained recovery copy, stop other packaging tasks and inspect the reported path before retrying. Restore the original recipe directory or the matching `PKGBUILD` and `.SRCINFO` before building. Review newly imported recipes and updater configuration before running tooling that evaluates them. `makepkg --printsrcinfo` evaluates recipe code, and `nvchecker` configuration can invoke external programs.
 
 For chroot maintenance, use `mise run chroot:update` to provision/update it. `mise run chroot:destroy` removes **only** the configured disposable build chroot, not the published repository.
 
 Run `mise tasks` to see the full command list, including `aur:import` and `check-installed`.
 `check-installed` is read-only and uses the toolkit's explicitly provisioned
-[Python environment](docs/packaging-toolkit-roadmap.md#phase-2-handoff--native-python-environment).
+Python environment.
 It does not provision Python or fall back to Bash. Use `--strict` to fail on
 skipped or unknown checks. `pkg:select-installed`, `pkg:clean`,
 `repo:config`, and `aur:import` use the system Python standard library
@@ -255,7 +270,7 @@ mise run lint
 mise tasks validate
 ```
 
-If the environment needs a new lockfile or was set up without Ruff, run
+If the lockfile changed or the environment was set up without Ruff, run
 `mise run py:sync --dev --rebuild` to back it up and provision a fresh one.
 
 For recipe changes,
@@ -268,4 +283,13 @@ Report packaging or tooling problems in [GitHub Issues](https://github.com/OpenA
 
 This repository supplies **packaging sources and local maintenance tools**. It does not publish a binary repository through GitHub Actions; published artifacts are managed at the configured local filesystem path. Building and maintenance operations assume a trusted Arch/CachyOS packaging environment.
 
-There is currently **no top-level repository license file**. Individual `PKGBUILD` `license` declarations describe the packaged upstream software and should not be taken as a license for this repository's own files.
+The native Python toolkit and its task entrypoints carry SPDX notices for
+[GPL-3.0-or-later](LICENSES/GPL-3.0-or-later.txt). This also covers the two
+package-local codec forwarding scripts. The pinned pyalpm source retains its
+[authors’ notices](https://github.com/archlinux/pyalpm/blob/538375f2d265830fda17d64f511aec0c12602376/AUTHORS)
+and [license](https://github.com/archlinux/pyalpm/blob/538375f2d265830fda17d64f511aec0c12602376/LICENSE).
+
+There is no repository-wide license. Recipes, patches, vendor files and
+other scripts retain their own terms. Each `PKGBUILD` license declaration
+describes the packaged software. Preserve notices and review distribution
+rights and corresponding-source requirements before distributing binaries.
