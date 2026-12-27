@@ -7,6 +7,8 @@ entry point stages a complete latest-version update and never publishes partial
 metadata or silently downgrades a browser or FFmpeg component.
 """
 
+import base64
+import binascii
 import json
 import os
 import re
@@ -23,17 +25,6 @@ from staging import stage_recipe
 COMPOSITE = {"chromium-ffmpeg", "vivaldi-ffmpeg"}
 BROWSER_VERSION = r"[0-9]+(?:\.[0-9]+){3}"
 FFMPEG_VERSION = r"[0-9]+(?:\.[0-9]+){1,2}"
-
-
-def run(args, *, cwd=None, env=None, capture=False):
-    return subprocess.run(
-        args,
-        cwd=cwd,
-        env=env,
-        text=True,
-        check=True,
-        stdout=subprocess.PIPE if capture else None,
-    )
 
 
 def field(recipe, name):
@@ -64,7 +55,7 @@ def validate(version, pattern, label):
 
 
 def compare(new, old, label):
-    order = run(["vercmp", new, old], capture=True).stdout.strip()
+    order = subprocess.check_output(["vercmp", new, old], text=True).strip()
     if order not in {"-1", "0", "1"}:
         raise ValueError(f"invalid vercmp result for {label}")
     if order == "-1":
@@ -291,7 +282,7 @@ def sync(directory):
         env = dict(os.environ, SRCDEST=str(sources))
         if order > 0:
             set_field(recipe, "pkgrel", "1")
-        run(["updpkgsums"], cwd=stage, env=env)
+        subprocess.run(["updpkgsums"], cwd=stage, env=env, check=True)
         if order == 0 and recipe.read_bytes() != original[0]:
             release = validate(
                 field(recipe, "pkgrel"), r"[0-9]+(?:\.[0-9]+)?", "pkgrel"
@@ -299,9 +290,9 @@ def sync(directory):
             parts = release.split(".")
             parts[-1] = str(int(parts[-1]) + 1)
             set_field(recipe, "pkgrel", ".".join(parts))
-        info = run(
-            ["makepkg", "--printsrcinfo"], cwd=stage, env=env, capture=True
-        ).stdout
+        info = subprocess.check_output(
+            ["makepkg", "--printsrcinfo"], cwd=stage, env=env, text=True
+        )
         if (
             metadata(info, "pkgbase") != name
             or metadata(info, "pkgname") != name
@@ -354,16 +345,10 @@ def download_deps(version: str) -> bytes | None:
             return None
         if not re.fullmatch(rb"2[0-9][0-9]", result.stdout):
             raise ValueError(error)
-        decoded = subprocess.run(
-            ["base64", "-d"],
-            stdin=body,
-            check=False,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-        )
-        if decoded.returncode:
-            raise ValueError(error)
-        return decoded.stdout
+        try:
+            return base64.b64decode(body.read().replace(b"\n", b""), validate=True)
+        except binascii.Error:
+            raise ValueError(error) from None
 
 
 REVISION = re.compile(

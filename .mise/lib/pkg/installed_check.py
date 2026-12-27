@@ -14,12 +14,18 @@ import sys
 import tempfile
 import tomllib
 from collections import deque
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
+
+from toolz import groupby
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pkg.catalog import version_order
 
 MAX_WORKERS = 2
 # Only overlap simple built-in sources with no process-wide config overrides.
@@ -76,9 +82,7 @@ def redact(text: str, token: str) -> str:
     return text.replace(token, "[REDACTED]") if token else text
 
 
-def compare(
-    name: str, installed: str, latest: str, vercmp: Callable[[str, str], int]
-) -> str:
+def compare(name: str, installed: str, latest: str) -> str:
     current = installed.split(":", 1)[-1].rsplit("-", 1)[0]
     if FULL_HASH.fullmatch(latest):
         match = re.search(r"(?:\.g|\+)([0-9a-fA-F]{7,64})$", current)
@@ -99,11 +103,10 @@ def compare(
         and not re.search(r"\.r[0-9]+", current)
     ):
         try:
-            order = vercmp(current, latest)
-        except OSError, ValueError, RuntimeError, TypeError:
+            order = version_order(current, latest)
+        except ValueError:
             return "unknown"
-        if type(order) is int:
-            return {-1: "outdated", 0: "current", 1: "newer"}.get(order, "unknown")
+        return {-1: "outdated", 0: "current", 1: "newer"}[order]
     return "unknown"
 
 
@@ -113,7 +116,6 @@ def recipe_rows(
     base: str,
     installed: tuple[tuple[str, str], ...],
     token: str,
-    vercmp: Callable[[str, str], int],
 ) -> tuple[Row, ...]:
     if result:
         if result in (124, 137):
@@ -136,16 +138,11 @@ def recipe_rows(
             )
         return tuple(Row("warning", name, reason) for name, _ in installed)
 
-    # Config checks and failure-only reports do not need an event index.
-    from toolz import pipe
-    from toolz.curried import groupby
-
     versions = tuple(
         item for item in objects(log) if item.get("event") in ("updated", "up-to-date")
     )
-    by_name = pipe(
-        (item for item in versions if isinstance(item.get("name"), str)),
-        groupby(lambda item: item["name"]),
+    by_name = groupby(
+        "name", (item for item in versions if isinstance(item.get("name"), str))
     )
     fallback = by_name.get(base, versions if len(versions) == 1 else ())
     rows = []
@@ -158,7 +155,7 @@ def recipe_rows(
             )
             continue
 
-        status = compare(name, version, latest, vercmp)
+        status = compare(name, version, latest)
         if token and token in latest:
             latest = redact(latest, token)
         elif DISPLAY_HASH.fullmatch(latest):
@@ -173,13 +170,11 @@ def recipe_rows(
 
 
 def report(rows: Iterable[Row], strict: bool, token: str) -> tuple[str, int]:
-    from toolz.curried import groupby, valmap
-
     groups = groupby(lambda row: row.status, rows)
-    counts = valmap(len, groups)
-    output = [f"Checked {sum(counts.values())} installed local package(s).\n"]
+    total = sum(map(len, groups.values()))
+    output = [f"Checked {total} installed local package(s).\n"]
     for status, title in GROUPS:
-        count = counts.get(status, 0)
+        count = len(groups.get(status, ()))
         if status == "current":
             output.append(f"\n{title}: {count}\n")
         elif count:
@@ -187,7 +182,7 @@ def report(rows: Iterable[Row], strict: bool, token: str) -> tuple[str, int]:
             output.extend(
                 f"  {row.name}: {redact(row.detail, token)}\n" for row in groups[status]
             )
-    return "".join(output), int(strict and bool(counts.keys() & {"skipped", "warning"}))
+    return "".join(output), int(strict and bool(groups.keys() & {"skipped", "warning"}))
 
 
 def stateless_config(source: Path, destination: Path) -> dict | None:
@@ -224,8 +219,6 @@ def can_overlap(config: dict) -> bool:
 
 
 def run(source: Path) -> int:
-    import pyalpm
-
     query = subprocess.run(["pacman", "-Q"], stdout=subprocess.PIPE, check=False)
     if query.returncode:
         return 1
@@ -324,7 +317,6 @@ def run(source: Path) -> int:
                     base,
                     packages,
                     token,
-                    pyalpm.vercmp,
                 )
                 rows.extend(result)
 

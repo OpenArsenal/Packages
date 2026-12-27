@@ -39,14 +39,15 @@ def stage_recipe(directory: Path, stage: Path) -> None:
         ],
         cwd=directory,
     )
-    for raw in paths.split(b"\0"):
-        if raw and os.path.lexists(directory / os.fsdecode(raw)):
-            subprocess.run(
-                ["cp", "-a", "--parents", "--", raw, stage], cwd=directory, check=True
-            )
-    # Explicitly selected recipes may themselves be ignored by the enclosing tree.
-    for name in METADATA:
-        if (directory / name).is_file():
-            subprocess.run(
-                ["cp", "-a", "--", directory / name, stage / name], check=True
-            )
+    # A recipe may itself be ignored. Always include its metadata.
+    names = {os.fsdecode(raw) for raw in paths.split(b"\0") if raw}
+    names.update(name for name in METADATA if (directory / name).is_file())
+    files = sorted(name for name in names if os.path.lexists(directory / name))
+    # Keep GNU cp's attribute and symlink handling while bounding argv size.
+    for start in range(0, len(files), 64):
+        batch = files[start : start + 64]
+        subprocess.run(
+            ["cp", "-a", "--no-preserve=links", "--parents", "--", *batch, stage],
+            cwd=directory,
+            check=True,
+        )

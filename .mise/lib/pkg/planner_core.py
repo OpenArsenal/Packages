@@ -3,15 +3,14 @@
 """Policy for the local build plan. No package manager or filesystem access."""
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import NoReturn
 
-from pkg.catalog import Recipe, Requirement
+from pkg.catalog import Recipe, Requirement, version_order
 from toolz.curried import groupby
 
-type Comparator = Callable[[str, str], int]
 OUTPUT = re.compile(r"[a-zA-Z0-9_@+][a-zA-Z0-9._@+-]*")
 
 
@@ -50,24 +49,17 @@ def fail(kind: Failure, message: str, status: int = 1) -> NoReturn:
     raise PlanError(Diagnostic(kind, f"error: {message}", status))
 
 
-def compare(left: str, right: str, comparator: Comparator) -> int:
+def compare(left: str, right: str) -> int:
     try:
-        result = comparator(left, right)
-    except OSError, ValueError, RuntimeError, TypeError:
-        fail(
-            Failure.COMPARISON,
-            f"unable to compare package versions: {left} and {right}",
-            2,
-        )
-    if type(result) is not int or result not in (-1, 0, 1):
-        fail(Failure.COMPARISON, f"invalid vercmp result for {left} and {right}", 2)
-    return result
+        return version_order(left, right)
+    except ValueError as error:
+        fail(Failure.COMPARISON, str(error), 2)
 
 
-def satisfies(actual: str, req: Requirement, comparator: Comparator) -> bool:
+def match(actual: str, req: Requirement) -> bool:
     if not req.op or not req.version:
         return True
-    cmp = compare(actual, req.version, comparator)
+    cmp = compare(actual, req.version)
     return {"=": cmp == 0, ">": cmp > 0, "<": cmp < 0, ">=": cmp >= 0, "<=": cmp <= 0}[
         req.op
     ]
@@ -93,12 +85,11 @@ def plan(
     candidates: Mapping[str, tuple[Recipe, ...]],
     selected: tuple[Recipe, ...],
     published: Published,
-    comparator: Comparator,
     *,
     force: bool = False,
     host: Mapping[str, bool | Diagnostic] | None = None,
 ) -> tuple[str, ...] | Diagnostic | NeedHost:
-    """Plan in Bash's discovery order, then reconcile replacement edges."""
+    """Preserve discovery order when reconciling replacement dependencies."""
     forced = {recipe.path for recipe in selected} if force else set()
     states: dict[str, str] = {}
     postorder: list[Recipe] = []
@@ -110,9 +101,6 @@ def plan(
         if recipe.version is None:
             fail(Failure.METADATA, message, status)
         return recipe.version
-
-    def match(actual: str, req: Requirement) -> bool:
-        return satisfies(actual, req, comparator)
 
     def edge(consumer: str, provider: str) -> None:
         if provider != consumer:
@@ -298,7 +286,7 @@ def plan(
 
     try:
         for name, actual in published.versions:
-            if name not in versions or compare(actual, versions[name], comparator) > 0:
+            if name not in versions or compare(actual, versions[name]) > 0:
                 versions[name] = actual
         for recipe in selected:
             visit(recipe)

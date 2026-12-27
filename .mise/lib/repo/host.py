@@ -4,7 +4,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Directory provisioning and host cache refresh, using isolated distro Python."""
 
+import grp
 import os
+import pwd
 import re
 import shutil
 import subprocess
@@ -38,10 +40,11 @@ def root_command(*args):
 
 def create_dir(directory):
     if not os.path.isdir(directory):
-        owner, group = (
-            os.fsdecode(subprocess.check_output(["id", flag])).rstrip("\n")
-            for flag in ("-un", "-gn")
-        )
+        try:
+            owner = pwd.getpwuid(os.geteuid()).pw_name
+            group = grp.getgrgid(os.getegid()).gr_name
+        except KeyError as error:
+            raise ValueError("unable to resolve repository owner or group") from error
         print(f"Creating repository directory: {directory}", flush=True)
         status = root_command(
             "install", "-d", "-m", "0775", "-o", owner, "-g", group, "--", directory

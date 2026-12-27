@@ -6,15 +6,13 @@ import locale
 import os
 import re
 import subprocess
-from collections.abc import Callable, Iterable
+from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
-from itertools import chain
 from pathlib import Path, PurePath
 
-from toolz import pipe
-from toolz.curried import groupby, unique, valmap
-
-type SortKey = Callable[[str], str]
+import pyalpm
+from toolz import unique
 
 SPEC = re.compile(r"^([^<>=]+)(<=|>=|=|<|>)(.+)$")
 
@@ -41,25 +39,31 @@ class Recipe:
         return PurePath(self.path).name
 
 
+def version_order(left: str, right: str) -> int:
+    try:
+        result = pyalpm.vercmp(left, right)
+    except (OSError, ValueError, RuntimeError, TypeError) as exc:
+        raise ValueError(
+            f"unable to compare package versions: {left} and {right}"
+        ) from exc
+    if type(result) is not int or result not in (-1, 0, 1):
+        raise ValueError(f"invalid vercmp result for {left} and {right}")
+    return result
+
+
 def parse_spec(raw: str) -> Requirement:
     text = "".join(raw.split())
     match = SPEC.fullmatch(text)
     return Requirement(raw, *match.groups()) if match else Requirement(raw, text)
 
 
-def parse_recipe(path: str, text: str, arch: str, sort_key: SortKey) -> Recipe:
-    """Keep the recipe-wide union rather than interpreting per-output inheritance."""
-    pairs = (
-        (key, value)
-        for line in text.split("\n")
-        for key, sep, value in [line.lstrip().partition(" = ")]
-        if sep
-    )
-    fields = pipe(
-        pairs,
-        groupby(lambda pair: pair[0]),
-        valmap(lambda rows: tuple(v for _, v in rows)),
-    )
+def parse_recipe(path: str, text: str, arch: str) -> Recipe:
+    """Collect dependencies across all outputs of a recipe."""
+    fields = defaultdict(list)
+    for line in text.split("\n"):
+        key, separator, value = line.lstrip().partition(" = ")
+        if separator:
+            fields[key].append(value)
 
     def first(key: str) -> str:
         return fields.get(key, ("",))[0]
@@ -68,9 +72,7 @@ def parse_recipe(path: str, text: str, arch: str, sort_key: SortKey) -> Recipe:
         values = (
             value for key in keys for value in fields.get(key, ()) if value.strip()
         )
-        return pipe(
-            values, lambda rows: sorted(rows, key=sort_key), unique(key=sort_key), tuple
-        )
+        return tuple(unique(sorted(values, key=locale.strxfrm), key=locale.strxfrm))
 
     epoch, pkgver, pkgrel = (first(key) for key in ("epoch", "pkgver", "pkgrel"))
     version = f"{pkgver}-{pkgrel}" if pkgver and pkgrel else None
@@ -78,12 +80,8 @@ def parse_recipe(path: str, text: str, arch: str, sort_key: SortKey) -> Recipe:
         version = f"{epoch}:{version}"
 
     def specs(*keys: str) -> tuple[Requirement, ...]:
-        return tuple(
-            map(
-                parse_spec,
-                ordered(key for base in keys for key in (base, f"{base}_{arch}")),
-            )
-        )
+        variants = (key for base in keys for key in (base, f"{base}_{arch}"))
+        return tuple(map(parse_spec, ordered(variants)))
 
     return Recipe(
         path,
@@ -102,32 +100,28 @@ def recipe_facts(path: Path, arch: str) -> Recipe:
         if info.is_file()
         else subprocess.check_output(["makepkg", "--printsrcinfo"], cwd=path)
     )
-    return parse_recipe(str(path), os.fsdecode(data), arch, locale.strxfrm)
+    return parse_recipe(str(path), os.fsdecode(data), arch)
+
+
+def read_catalog(root: Path, arch: str) -> tuple[Recipe, ...]:
+    return tuple(
+        recipe_facts(path, arch)
+        for path in sorted(root.iterdir(), key=lambda p: locale.strxfrm(p.name))
+        if not path.name.startswith(".") and (path / "PKGBUILD").is_file()
+    )
 
 
 def candidate_index(recipes: tuple[Recipe, ...]) -> dict[str, tuple[Recipe, ...]]:
     # Register in three passes so a directory always wins over an earlier alias.
-    entries = chain(
-        ((recipe.label, recipe) for recipe in recipes),
-        (
-            (name, recipe)
-            for recipe in recipes
-            for name in (recipe.pkgbase, *recipe.outputs)
-            if name
-        ),
-        (
-            (req.name, recipe)
-            for recipe in recipes
-            for req in recipe.provides
-            if req.name
-        ),
-    )
-    return pipe(
-        entries,
-        groupby(lambda entry: entry[0]),
-        valmap(
-            lambda rows: tuple(
-                unique((recipe for _, recipe in rows), key=lambda recipe: recipe.path)
-            )
-        ),
-    )
+    index = defaultdict(dict)
+    for recipe in recipes:
+        index[recipe.label].setdefault(recipe.path, recipe)
+    for recipe in recipes:
+        for name in (recipe.pkgbase, *recipe.outputs):
+            if name:
+                index[name].setdefault(recipe.path, recipe)
+    for recipe in recipes:
+        for alias in recipe.provides:
+            if alias.name:
+                index[alias.name].setdefault(recipe.path, recipe)
+    return {name: tuple(paths.values()) for name, paths in index.items()}

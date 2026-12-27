@@ -14,7 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pyalpm
-from pkg.catalog import Recipe, candidate_index, parse_recipe, parse_spec
+from pkg.catalog import Recipe, candidate_index, parse_spec, read_catalog, recipe_facts
 from pkg.native_trust import command, copy_trust
 from pkg.planner_core import Diagnostic, Failure, NeedHost, Published, plan
 from repo.records import read_packages
@@ -30,17 +30,6 @@ def read_records(database: Path) -> Published:
         tuple((pkg.name, pkg.version) for pkg in packages),
         tuple((parse_spec(raw), pkg.name) for pkg in packages for raw in pkg.provides),
     )
-
-
-def read_recipe(path: str, arch: str) -> Recipe:
-    directory = Path(path)
-    srcinfo = directory / ".SRCINFO"
-    text = (
-        srcinfo.read_bytes().decode("utf-8", "surrogateescape")
-        if srcinfo.is_file()
-        else command(["makepkg", "--printsrcinfo"], cwd=directory)
-    )
-    return parse_recipe(path, text, arch, locale.strxfrm)
 
 
 def select(
@@ -64,8 +53,7 @@ def select(
             return Diagnostic(
                 Failure.METADATA, f"error: PKGBUILD not found: {path / 'PKGBUILD'}"
             )
-        recipe = read_recipe(str(path), arch)
-        chosen.append(recipe)
+        chosen.append(recipe_facts(path, arch))
     return tuple(chosen)
 
 
@@ -273,15 +261,7 @@ def completed_plan(
     arch = os.environ.get("CARCH") or os.uname().machine
     locale.setlocale(locale.LC_COLLATE, "")
     try:
-        with os.scandir(packages) as recipes:
-            catalog = tuple(
-                read_recipe(entry.path, arch)
-                for entry in sorted(
-                    recipes, key=lambda entry: locale.strxfrm(entry.name)
-                )
-                if not entry.name.startswith(".")
-                and (Path(entry.path) / "PKGBUILD").is_file()
-            )
+        catalog = read_catalog(Path(packages), arch)
         index = candidate_index(catalog)
         selected = select(entries, packages, index, arch)
     except (OSError, subprocess.CalledProcessError) as error:
@@ -295,7 +275,7 @@ def completed_plan(
         changed = {path for path in directories if refresh(path)}
         if changed:
             catalog = tuple(
-                read_recipe(recipe.path, arch)
+                recipe_facts(Path(recipe.path), arch)
                 if Path(recipe.path).resolve() in changed
                 else recipe
                 for recipe in catalog
@@ -312,7 +292,8 @@ def completed_plan(
                         f"error: provider changed during refresh: {entry}",
                     )
             selected = refreshed
-    result = plan(index, selected, published, pyalpm.vercmp, force=force == "true")
+    rebuild = force == "true"
+    result = plan(index, selected, published, force=rebuild)
     if isinstance(result, NeedHost):
         targets = (
             req.raw
@@ -321,9 +302,7 @@ def completed_plan(
             if req.name
         )
         host = native_availability(targets)
-        result = plan(
-            index, selected, published, pyalpm.vercmp, force=force == "true", host=host
-        )
+        result = plan(index, selected, published, force=rebuild, host=host)
     if isinstance(result, NeedHost):
         return Diagnostic(Failure.NATIVE, "error: missing native planner snapshot")
     return result

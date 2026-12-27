@@ -13,20 +13,26 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-from collections.abc import Callable
 from contextlib import ExitStack
 from pathlib import Path
 
-import pyalpm
 from toolz import groupby
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pkg.catalog import Recipe, Requirement, candidate_index, parse_spec, recipe_facts
+from pkg.catalog import (
+    Recipe,
+    Requirement,
+    candidate_index,
+    parse_spec,
+    read_catalog,
+    recipe_facts,
+    version_order,
+)
 from pkg.native_probe import InspectionError, inspect_target
 from pkg.request_file import read_requested
 from pkg.staging import stage_recipe
-from repo.records import read_packages
+from repo.records import NAME, read_packages
 
 
 def commit_names(directory):
@@ -42,7 +48,7 @@ def commit_names(directory):
 
 
 def normalize(result, commits):
-    """Compare a Git describe suffix to the remote commit, not via vercmp."""
+    """Match the Git suffix of pkgver against an upstream commit."""
     if result["pkgbase"] not in commits or result["status"] == "failure":
         return
     local = result["local_version"] or ""
@@ -69,16 +75,7 @@ def normalize(result, commits):
     )
 
 
-def check(mode, verbose, directories):
-    try:
-        return check_results(mode, verbose, directories)
-    except (OSError, TypeError, ValueError) as exc:
-        print(f"error: version check: {exc}", file=sys.stderr)
-        return 1
-
-
-def check_results(mode, verbose, directories):
-    commits = set().union(*(commit_names(path) for path in directories))
+def check(mode, verbose, directories, commits):
     proc = subprocess.run(
         ["pkgctl", "version", "check", "--verbose", "--json", *directories],
         stdout=subprocess.PIPE,
@@ -105,6 +102,7 @@ def check_results(mode, verbose, directories):
             not isinstance(result, dict)
             or not fields <= result.keys()
             or not isinstance(result["pkgbase"], str)
+            or not NAME.fullmatch(result["pkgbase"])
             or result["status"] not in ("success", "warning", "failure")
             or not isinstance(result["out_of_date"], bool)
             or any(
@@ -205,7 +203,7 @@ def selected(root: str, selection: str, explicit: str) -> list[Path]:
             )
     else:
         try:
-            # find -type f does not descend through a symlinked recipe directory.
+            # Only discover regular configs in real recipe directories.
             if not os.path.islink(root):
                 with os.scandir(root) as entries:
                     for entry in entries:
@@ -228,18 +226,6 @@ def selected(root: str, selection: str, explicit: str) -> list[Path]:
         if any((path / name).is_symlink() for name in ("PKGBUILD", ".nvchecker.toml")):
             raise ValueError(f"refusing symlinked recipe inputs: {path}")
     return dirs
-
-
-def version_order(left: str, right: str, comparator: Callable = pyalpm.vercmp) -> int:
-    try:
-        result = comparator(left, right)
-    except (OSError, ValueError, RuntimeError, TypeError) as exc:
-        raise ValueError(
-            f"unable to compare package versions: {left} and {right}"
-        ) from exc
-    if type(result) is not int or result not in (-1, 0, 1):
-        raise ValueError(f"invalid vercmp result for {left} and {right}")
-    return result
 
 
 def published_versions(database: str) -> dict[str, list[str]]:
@@ -304,15 +290,7 @@ def available(stage: Path, original: Path, root: Path) -> bool:
             ):
                 continue
         if catalog is None:
-            paths = sorted(
-                (
-                    p
-                    for p in root.iterdir()
-                    if not p.name.startswith(".") and (p / "PKGBUILD").is_file()
-                ),
-                key=lambda p: locale.strxfrm(p.name),
-            )
-            catalog = candidate_index(tuple(recipe_facts(p, arch) for p in paths))
+            catalog = candidate_index(read_catalog(root, arch))
         if any(
             local_match(r, req)
             for r in catalog.get(req.name, ())
@@ -465,37 +443,6 @@ def enabled(flag):
     return os.environ.get("usage_" + flag) == "true"
 
 
-def list_outdated(args):
-    with tempfile.TemporaryFile() as log:
-        with subprocess.Popen(
-            args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
-        ) as child:
-            # Keep both producer and capture status. Stream the native progress.
-            copied = subprocess.run(
-                ["tee", f"/proc/self/fd/{log.fileno()}"],
-                stdin=child.stderr,
-                stdout=sys.stderr,
-                pass_fds=(log.fileno(),),
-                check=False,
-            )
-            child.stderr.close()
-            rc = child.wait()
-        if copied.returncode:
-            print(
-                f"error: unable to capture full pkgctl output (tee exited {copied.returncode})",
-                file=sys.stderr,
-            )
-            return copied.returncode
-        if rc not in (0, 2):
-            return rc
-        log.seek(0)
-        for line in log:
-            plain = re.sub(rb"\x1b\[[0-?]*[ -/]*[@-~]", b"", line)
-            if match := re.match(rb"^\s*!\s+([^:]+): upgrade from version ", plain):
-                print(match[1].decode(errors="replace"))
-    return 0
-
-
 def main() -> int:
     for key in ("PACKAGES_DIR", "PACKAGES_FILE"):
         if not os.environ.get(key):
@@ -506,12 +453,15 @@ def main() -> int:
     )
     if not dirs:
         return 0
-    try:
-        by_commit = groupby(lambda d: bool(commit_names(d)), dirs)
-    except (OSError, TypeError, ValueError) as exc:
-        print(f"error: version check: {exc}", file=sys.stderr)
-        return 1
-    vcs, releases = by_commit.get(True, []), by_commit.get(False, [])
+    vcs, releases = [], []
+    commits = set()
+    for directory in dirs:
+        names = commit_names(directory)
+        if names:
+            commits.update(names)
+            vcs.append(directory)
+        else:
+            releases.append(directory)
     verbose = enabled("verbose")
     if enabled("apply"):
         for flag in ("json", "list_outdated"):
@@ -522,7 +472,7 @@ def main() -> int:
                 )
                 return 2
         if vcs:
-            rc = check("apply", verbose or len(vcs) == 1, vcs)
+            rc = check("apply", verbose or len(vcs) == 1, vcs, commits)
             if rc:
                 return rc
         args = ["version", "upgrade"]
@@ -547,22 +497,16 @@ def main() -> int:
     if enabled("no_update_checksums"):
         print("error: --no-update-checksums requires --apply", file=sys.stderr)
         return 2
+    if enabled("list_outdated") and not enabled("json"):
+        return check("list", verbose, dirs, commits)
     if vcs:
-        mode = (
-            "json"
-            if enabled("json")
-            else "list"
-            if enabled("list_outdated")
-            else "pretty"
-        )
-        return check(mode, verbose or len(dirs) == 1, dirs)
+        mode = "json" if enabled("json") else "pretty"
+        return check(mode, verbose or len(dirs) == 1, dirs, commits)
     args = ["pkgctl", "version", "check"]
     if verbose:
         args.append("--verbose")
     if enabled("json"):
         os.execvp("pkgctl", [*args, "--json", *dirs])
-    if enabled("list_outdated"):
-        return list_outdated([*args, *dirs])
     rc = subprocess.run([*args, *dirs], check=False).returncode
     return 0 if rc == 2 else rc
 

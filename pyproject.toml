@@ -10,7 +10,7 @@ dev = ["ruff"]
 [tool.uv]
 package = false
 default-groups = []
-python-downloads = "never"
+python-preference = "only-managed"
 no-binary-package = ["pyalpm"]
 environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
 # Only the isolated pyalpm build needs pytest. Meson requires it at configure time.

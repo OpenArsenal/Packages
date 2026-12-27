@@ -26,7 +26,9 @@ from pathlib import Path
 from typing import TypedDict
 
 ROOT = Path(__file__).resolve().parents[2]
-SYSTEM_PYTHON = Path("/usr/bin/python")
+VENV = ROOT / ".venv"
+PYTHON = VENV / "bin/python"
+MANAGED = Path.home() / ".local/share/uv/python"
 SYSTEM_ALPM = Path("/usr/lib/libalpm.so")
 UV_TOOL = "aqua:astral-sh/uv"
 LOADER_VARS = {"LD_LIBRARY_PATH", "LD_PRELOAD", "LD_AUDIT"}
@@ -78,10 +80,10 @@ def clean_env() -> dict[str, str]:
 
 
 @contextmanager
-def lease(root: Path, *, exclusive: bool = False) -> Iterator[int]:
+def lease(*, exclusive: bool = False) -> Iterator[int]:
     # The directory inode is stable across .venv replacements and shared by
     # consumers with different MISE_STATE_DIR values. No lock file is needed.
-    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    fd = os.open(ROOT, os.O_RDONLY | os.O_DIRECTORY)
     try:
         try:
             fcntl.flock(
@@ -103,27 +105,9 @@ def digest(path: Path) -> str:
         return file_digest(stream, "sha256").hexdigest()
 
 
-def fingerprint(root: Path) -> dict[str, str]:
-    project = root / "pyproject.toml"
-    requirement = tomllib.loads(project.read_text())["project"]["requires-python"]
-    minor = f"{sys.version_info.major}.{sys.version_info.minor}"
-    if (
-        sys.platform != "linux"
-        or platform.machine() != "x86_64"
-        or sys.implementation.name != "cpython"
-    ):
-        raise EnvironmentProblem(
-            "native ABI incompatible: expected x86_64 Linux with distro CPython"
-        )
-    if requirement != f"=={minor}.*":
-        raise EnvironmentProblem(
-            f"native ABI incompatible: system CPython {minor} does not meet {requirement}; "
-            "review a new Python minor before provisioning"
-        )
-    if Path(sys._base_executable).resolve() != SYSTEM_PYTHON.resolve(strict=True):
-        raise EnvironmentProblem(
-            f"native ABI incompatible: expected distro interpreter {SYSTEM_PYTHON}"
-        )
+def inputs() -> dict[str, str]:
+    if sys.platform != "linux" or platform.machine() != "x86_64":
+        raise EnvironmentProblem("native ABI incompatible: expected x86_64 Linux")
     try:
         library = SYSTEM_ALPM.resolve(strict=True)
     except FileNotFoundError as error:
@@ -135,34 +119,60 @@ def fingerprint(root: Path) -> dict[str, str]:
             f"native ABI incompatible: unqualified libalpm {library}"
         )
     return {
-        "python": platform.python_version(),
-        "abi": sysconfig.get_config_var("SOABI"),
         "libalpm": str(library),
         "libalpm_sha256": digest(library),
-        "lock_sha256": digest(root / "uv.lock"),
-        "project_sha256": digest(project),
+        "lock_sha256": digest(ROOT / "uv.lock"),
+        "project_sha256": digest(ROOT / "pyproject.toml"),
     }
 
 
-def binding(root: Path) -> Binding:
+def interpreter() -> Path:
+    # Resolve symlinks before executing the venv, including uv's minor-version link.
+    base = PYTHON.resolve(strict=True)
+    if (
+        not base.is_relative_to(MANAGED.resolve(strict=True))
+        or not base.is_file()
+        or not os.access(base, os.X_OK)
+    ):
+        raise EnvironmentProblem(
+            "Expected uv-managed Python. Run mise run py:sync --rebuild."
+        )
+    return base
+
+
+def binding() -> Binding:
     import pyalpm
     import toolz.curried
 
-    venv = root / ".venv"
     if (
-        Path(sys.prefix).resolve() != venv
+        Path(sys.prefix).resolve() != VENV
         or "include-system-site-packages = false"
-        not in (venv / "pyvenv.cfg").read_text().splitlines()
+        not in (VENV / "pyvenv.cfg").read_text().splitlines()
     ):
         raise EnvironmentProblem("expected an isolated toolkit virtual environment")
     extension = Path(pyalpm.__file__).resolve()
-    if not extension.is_relative_to(venv) or not Path(
+    if not extension.is_relative_to(VENV) or not Path(
         toolz.curried.__file__
-    ).resolve().is_relative_to(venv):
+    ).resolve().is_relative_to(VENV):
         raise EnvironmentProblem(
             "pyalpm and Toolz must come from the toolkit environment"
         )
-    current = fingerprint(root)
+    base = interpreter()
+    minor = f"{sys.version_info.major}.{sys.version_info.minor}"
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    if (
+        sys.implementation.name != "cpython"
+        or project["project"]["requires-python"] != f"=={minor}.*"
+        or Path(sys._base_executable).resolve(strict=True) != base
+    ):
+        raise EnvironmentProblem(f"unexpected Python interpreter: {base}")
+    current = {
+        **inputs(),
+        "python": platform.python_version(),
+        "abi": sysconfig.get_config_var("SOABI"),
+        "executable": str(base),
+        "python_sha256": digest(base),
+    }
     loaded = {
         line.split(maxsplit=5)[-1]
         for line in Path("/proc/self/maps").read_text().splitlines()
@@ -177,97 +187,80 @@ def binding(root: Path) -> Binding:
     except PackageNotFoundError:
         dev = False
     else:
-        dev = os.access(venv / "bin/ruff", os.X_OK)
+        dev = os.access(VENV / "bin/ruff", os.X_OK)
     return {
         "fingerprint": current,
         "dev": dev,
         "description": (
-            f"Python {current['python']} ({current['abi']}) via {SYSTEM_PYTHON}\n"
+            f"Python {current['python']} ({current['abi']}) via {base}\n"
             f"pyalpm {pyalpm.version()} at {extension}\n"
             f"libalpm {current['libalpm']} (sha256 {current['libalpm_sha256']})"
         ),
     }
 
 
-def probe(root: Path, expected: dict[str, str], fd: int | None) -> Binding:
+def probe(fd: int) -> Binding:
     result = subprocess.run(
-        [root / ".venv/bin/python", "-IB", Path(__file__).resolve(), "binding"],
+        [PYTHON, "-IB", Path(__file__).resolve(), "binding"],
         env=clean_env(),
         capture_output=True,
         text=True,
         check=False,
-        pass_fds=() if fd is None else (fd,),
+        pass_fds=(fd,),
     )
     if result.returncode:
         detail = result.stderr.strip() or f"binding probe exited {result.returncode}"
         raise EnvironmentProblem(
             f"native ABI incompatible or damaged environment: {detail}"
         )
-    report = json.loads(result.stdout)
-    if report["fingerprint"] != expected:
-        raise EnvironmentProblem("Python or native inputs changed during validation")
-    return report
+    return json.loads(result.stdout)
 
 
-def readiness(
-    root: Path, fd: int | None, *, dev: bool = False, check_groups: bool = False
-) -> Binding:
-    venv = root / ".venv"
-    if not venv.exists() and not venv.is_symlink():
+def readiness(fd: int, *, dev: bool = False, check_profile: bool = False) -> Binding:
+    if VENV.is_symlink() or not VENV.is_dir():
         raise EnvironmentProblem(
-            "Python environment not ready: missing .venv. Run mise run py:sync from the toolkit checkout."
+            "Expected a real .venv directory. Run mise run py:sync."
         )
-    if venv.is_symlink() or not venv.is_dir():
-        raise EnvironmentProblem(
-            "Python environment not ready: .venv must be a real directory. Inspect it before provisioning."
-        )
-    stamp_path = venv / ".toolkit-ready"
+    stamp_path = VENV / ".toolkit-ready"
     try:
         if stamp_path.is_symlink() or not stamp_path.is_file():
-            raise ValueError("unsafe or missing readiness stamp")
-        if not (venv / "bin/python").is_file() or not os.access(
-            venv / "bin/python", os.X_OK
-        ):
-            raise ValueError("missing or non-executable interpreter")
+            raise ValueError
         stamp = json.loads(stamp_path.read_text())
-        if not isinstance(stamp, dict):
-            raise TypeError("readiness stamp is not an object")
-    except (OSError, ValueError, TypeError) as error:
+        if not isinstance(stamp, dict) or stamp.get("profile") not in (
+            "runtime",
+            "dev",
+        ):
+            raise ValueError
+    except (OSError, ValueError) as error:
         raise EnvironmentProblem(
-            "Python environment not ready: incomplete provisioning or invalid readiness stamp. "
-            "Inspect .venv or run mise run py:sync --rebuild."
+            "Invalid environment stamp. Inspect .venv or run mise run py:sync --rebuild."
         ) from error
 
-    current = fingerprint(root)
-    # Phase 4 stamps are plain fingerprints. Keep them usable without writes.
-    for key in ("project_sha256", "lock_sha256"):
-        if stamp.get(key) != current[key]:
-            raise EnvironmentProblem(
-                "Python environment not ready: dependency configuration changed (pyproject.toml or uv.lock). "
-                "Run mise run py:sync --rebuild."
-            )
-    if any(stamp.get(key) != value for key, value in current.items()):
+    profile = stamp.pop("profile")
+    if any(stamp.get(k) != v for k, v in inputs().items()):
         raise EnvironmentProblem(
-            "Python environment not ready: native ABI fingerprint changed (Python or libalpm). "
-            "Run mise run py:sync --rebuild for a supported native stack."
+            "Project, lockfile or libalpm changed. Run mise run py:sync --rebuild."
         )
-    try:
-        report = probe(root, current, fd)
-    except EnvironmentProblem as error:
+    base = interpreter()
+    if stamp.get("executable") != str(base) or stamp.get("python_sha256") != digest(
+        base
+    ):
         raise EnvironmentProblem(
-            f"Python environment not ready: {error}. Run mise run py:sync --rebuild."
-        ) from error
-    if (dev or (check_groups and stamp.get("profile") == "dev")) and not report["dev"]:
-        raise EnvironmentProblem(
-            "Python environment not ready: missing requested development dependencies. "
-            "Run mise run py:sync --dev --rebuild."
+            "Python interpreter changed. Run mise run py:sync --rebuild."
         )
+    report = probe(fd)
+    if report["fingerprint"] != stamp:
+        raise EnvironmentProblem(
+            "Python or native inputs changed. Run mise run py:sync --rebuild."
+        )
+    if (dev or (check_profile and profile == "dev")) and not report["dev"]:
+        raise EnvironmentProblem("Missing Ruff. Run mise run py:sync --dev --rebuild.")
     return report
 
 
-def pinned_uv(root: Path) -> Path:
+def pinned_uv() -> Path:
     result = subprocess.run(
-        ["mise", "-C", root, "which", "uv", "--tool", UV_TOOL],
+        ["mise", "-C", ROOT, "which", "uv", "--tool", UV_TOOL],
         env=clean_env(),
         capture_output=True,
         text=True,
@@ -281,38 +274,38 @@ def pinned_uv(root: Path) -> Path:
     return path
 
 
-def sync(root: Path, fd: int, *, dev: bool, rebuild: bool) -> int:
-    venv = root / ".venv"
-    if os.path.lexists(root / ".venv.setup"):
+def sync(fd: int, *, dev: bool, rebuild: bool) -> int:
+    if os.path.lexists(ROOT / ".venv.setup"):
         raise EnvironmentProblem(
             "Legacy .venv.setup guard exists. Verify that no old setup is running before removing it."
         )
-    exists = os.path.lexists(venv)
+    exists = os.path.lexists(VENV)
     if exists and not rebuild:
-        report = readiness(root, fd, dev=dev, check_groups=True)
+        report = readiness(fd, dev=dev, check_profile=True)
         print(
             "Python environment already ready (development)."
             if report["dev"]
             else "Python environment already ready (runtime)."
         )
         return 0
-    if venv.is_symlink() or (exists and not venv.is_dir()):
+    if VENV.is_symlink() or (exists and not VENV.is_dir()):
         raise EnvironmentProblem(
             "Refusing to rebuild a symlink or non-directory .venv. Inspect it manually."
         )
 
-    before = fingerprint(root)
-    uv = pinned_uv(root)
+    before = inputs()
+    uv = pinned_uv()
     if not os.access("/usr/bin/ninja", os.X_OK):
         raise EnvironmentProblem("Missing native prerequisite: distro ninja.")
-    subprocess.run([uv, "--version"], env=clean_env(), check=True)
 
     if exists:
-        backup = Path(tempfile.mkdtemp(dir=root, prefix=".venv-backup."))
-        venv.rename(backup / ".venv")
+        # A broken uv executable must leave the current environment in place.
+        subprocess.run([uv, "--version"], env=clean_env(), check=True)
+        backup = Path(tempfile.mkdtemp(dir=ROOT, prefix=".venv-backup."))
+        VENV.rename(backup / ".venv")
         print(f"Previous Python environment saved at: {backup / '.venv'}", flush=True)
     print(
-        f"Provisioning at {venv}; inspect this path if setup is interrupted.",
+        f"Provisioning at {VENV}; inspect this path if setup is interrupted.",
         flush=True,
     )
 
@@ -325,51 +318,52 @@ def sync(root: Path, fd: int, *, dev: bool, rebuild: bool) -> int:
                 "sync",
                 "--locked",
                 "--no-cache",
-                "--python",
-                SYSTEM_PYTHON,
-                "--no-managed-python",
-                "--no-python-downloads",
+                "--managed-python",
                 *(["--group", "dev"] if dev else []),
             ],
-            cwd=root,
+            cwd=ROOT,
             env={
                 "PATH": "/usr/bin:/bin",
                 "HOME": os.environ["HOME"],
                 "XDG_CONFIG_HOME": config,
-                "UV_PROJECT_ENVIRONMENT": str(venv),
+                "UV_PROJECT_ENVIRONMENT": str(VENV),
+                "UV_PYTHON_INSTALL_DIR": str(MANAGED),
             },
             check=False,
             pass_fds=(fd,),
         )
     if result.returncode:
-        print(f"Python setup failed; inspect {venv} before retrying.", file=sys.stderr)
+        print(f"Python setup failed; inspect {VENV} before retrying.", file=sys.stderr)
         return result.returncode if result.returncode > 0 else 128 - result.returncode
-    report = probe(root, before, fd)
+    interpreter()
+    report = probe(fd)
     if report["dev"] != dev:
         raise EnvironmentProblem(
             "Provisioned Python environment does not match the requested dependency group."
         )
-    if before != fingerprint(root):
+    if before != inputs() or any(
+        report["fingerprint"][key] != value for key, value in before.items()
+    ):
         raise EnvironmentProblem("Python or native inputs changed during setup.")
     print(report["description"])
-    stamp = {**before, "profile": "dev" if dev else "runtime"}
+    stamp = {**report["fingerprint"], "profile": "dev" if dev else "runtime"}
     with tempfile.NamedTemporaryFile(
-        mode="w", dir=venv, prefix=".toolkit-ready.", delete=False
+        mode="w", dir=VENV, prefix=".toolkit-ready.", delete=False
     ) as output:
         pending = Path(output.name)
         try:
             output.write(json.dumps(stamp, sort_keys=True) + "\n")
             output.close()
-            pending.replace(venv / ".toolkit-ready")
+            pending.replace(VENV / ".toolkit-ready")
         finally:
             pending.unlink(missing_ok=True)
     return 0
 
 
-def doctor(root: Path) -> int:
+def doctor() -> int:
     if os.environ.get("usage_python") == "true":
-        with lease(root) as fd:
-            print(readiness(root, fd)["description"], flush=True)
+        with lease() as fd:
+            print(readiness(fd)["description"], flush=True)
             subprocess.run(["/usr/bin/pacman-conf", "RootDir", "DBPath"], check=True)
             print("Host sync repositories in configuration order:", flush=True)
             subprocess.run(["/usr/bin/pacman-conf", "--repo-list"], check=True)
@@ -386,12 +380,12 @@ def doctor(root: Path) -> int:
     return 0
 
 
-def dev_task(root: Path, operation: str, fd: int) -> int:
-    readiness(root, fd, dev=True)
+def dev_task(operation: str, fd: int) -> int:
+    readiness(fd, dev=True)
     if operation not in ("fmt", "lint"):
         raise EnvironmentProblem(f"Unknown development task: {operation}")
     args = [
-        root / ".venv/bin/ruff",
+        VENV / "bin/ruff",
         "format" if operation == "fmt" else "check",
         "--no-cache",
         "--config",
@@ -399,22 +393,21 @@ def dev_task(root: Path, operation: str, fd: int) -> int:
     ]
     if operation == "fmt" and os.environ.get("usage_check") == "true":
         args.append("--check")
-    args.extend(sorted((root / ".mise/lib").rglob("*.py")))
-    args.append(root / ".mise/tasks/check-installed")
-    os.chdir(root)
+    args.extend(sorted((ROOT / ".mise/lib").rglob("*.py")))
+    args.append(ROOT / ".mise/tasks/check-installed")
+    os.chdir(ROOT)
     os.set_inheritable(fd, True)
     os.execve(args[0], args, clean_env())
 
 
 def package_worker(script: str, *args: str | Path) -> int:
     try:
-        with lease(ROOT) as fd:
-            readiness(ROOT, fd)
-            python = ROOT / ".venv/bin/python"
+        with lease() as fd:
+            readiness(fd)
             os.set_inheritable(fd, True)
             os.execve(
-                python,
-                [python, "-IB", ROOT / ".mise/lib" / script, *args],
+                PYTHON,
+                [PYTHON, "-IB", ROOT / ".mise/lib" / script, *args],
                 clean_env(),
             )
     except (EnvironmentProblem, OSError, ValueError) as error:
@@ -425,21 +418,20 @@ def package_worker(script: str, *args: str | Path) -> int:
 def main(operation: str) -> int:
     try:
         if operation == "binding":
-            print(json.dumps(binding(ROOT)))
+            print(json.dumps(binding()))
             return 0
         if operation in WORKERS:
             return package_worker(WORKERS[operation])
         if operation == "doctor":
-            return doctor(ROOT)
-        with lease(ROOT, exclusive=operation == "sync") as fd:
+            return doctor()
+        with lease(exclusive=operation == "sync") as fd:
             if operation == "sync":
                 return sync(
-                    ROOT,
                     fd,
                     dev=os.environ.get("usage_dev") == "true",
                     rebuild=os.environ.get("usage_rebuild") == "true",
                 )
-            return dev_task(ROOT, operation, fd)
+            return dev_task(operation, fd)
     except KeyboardInterrupt:
         return 130
     except subprocess.CalledProcessError as error:

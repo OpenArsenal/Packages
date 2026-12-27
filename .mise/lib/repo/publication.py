@@ -17,12 +17,11 @@ from itertools import batched
 from operator import attrgetter
 from pathlib import Path
 
-import pyalpm
 from toolz.curried import groupby
 
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pkg.catalog import recipe_facts
+from pkg.catalog import recipe_facts, version_order
 from repo.host import create_dir, refresh, required
 from repo.records import NAME, read_packages
 
@@ -178,12 +177,9 @@ def named_archives(root, names):
         yield tuple(by_path[path] for path in version_sort(by_path))
 
 
-def newest(archives, compare=pyalpm.vercmp):
+def newest(archives):
     def order(left, right):
-        result = compare(left.version, right.version)
-        if type(result) is not int or result not in (-1, 0, 1):
-            raise ValueError(f"invalid version comparison result for {left.name}")
-        return result
+        return version_order(left.version, right.version)
 
     groups = groupby(attrgetter("name"), archives)
     return tuple(
