@@ -1,287 +1,171 @@
 # OpenArsenal Packages
 
-OpenArsenal's Arch Linux and CachyOS package recipes, with tooling to build and maintain a local pacman repository.
+Arch Linux and CachyOS [package recipes](packages/) and [mise tasks](.mise/tasks/)
+for building in a clean chroot and publishing to a local pacman repository.
+Builds publish archives outside the checkout.
 
-This repository keeps package sources under [`packages/`](packages/) and uses [mise](https://mise.jdx.dev/) tasks to plan local dependencies, build packages in a clean chroot, check upstream versions, and maintain the repository database. **Published package archives live outside the Git checkout**; this repository is not a hosted binary mirror or an npm package.
+## Setup
 
-## Quick start
-
-You need Git and [mise](https://mise.jdx.dev/) 2026.11.14 or newer installed. These first steps are non-destructive and do not require an Arch host:
+Use an x86-64 Arch Linux or CachyOS host with Git, [mise](https://mise.jdx.dev/)
+2026.11.14 or newer, distro Python, pacman with libalpm 16, base-devel, Ninja,
+devtools, pacman-contrib and nvchecker. Use a maintenance account with sudo
+access for chroot and host operations.
 
 ```sh
 git clone https://github.com/OpenArsenal/Packages.git
 cd Packages
 mise install
-cp .env.example .env
-mise run repo:config
+mise run doctor
+mise run py:sync --dev
+mise run doctor --python
 ```
 
-With the default configuration, the last command prints the pacman repository stanza:
+**Mise installs the pinned uv.** During `py:sync`, uv installs managed CPython
+3.14 if needed, creates `.venv` and installs the dependencies from
+[`uv.lock`](uv.lock). It builds pyalpm against the host’s libalpm.
+Omit `--dev` if you don’t need Ruff. Distro Python runs the bootstrap,
+standalone tasks and isolated host checks.
 
-```ini
-[openarsenal]
-SigLevel = Optional TrustAll
-Server = file:///srv/pacman/repos/openarsenal/x86_64_v3
-```
-
-`mise install` installs the pinned version of **uv**. The `.env` file is for machine-local overrides and is ignored by Git. Printing the stanza does **not** edit your host's `/etc/pacman.conf`.
-
-To build packages, use an **Arch Linux or CachyOS host** with the Arch packaging toolchain and root access via `sudo` (or a root shell). Check the required commands before building:
+**Upgrading from the distro-based environment?** Rebuild once from the
+toolkit checkout. The same command handles changes to the interpreter,
+libalpm or dependency files and adds Ruff to a runtime-only environment.
 
 ```sh
-mise run doctor
+mise run py:sync --dev --rebuild
+mise run doctor --python
 ```
 
-The doctor checks for `makepkg`, `pkgctl`, `mkarchroot`, `makechrootpkg`, `repo-add`, `repo-remove`, `nvchecker`, and other tools used by the workflows. See [`HOST_TOOLS`](.mise/lib/packaging_env.py) for the full list.
+Rebuilding saves the previous environment under `.venv-backup.*/.venv`.
+If the environment is busy, wait for active tasks to finish. Operational
+tasks never install or repair Python.
 
-The planner, installed-version checker, and `pkg:update` (including release-only
-checks) require the toolkit's native Python environment. From the toolkit checkout, run `mise run py:sync` and check it
-with `mise run doctor --python`. Add `--dev` for Ruff. A healthy
-setup is left alone. To replace an existing environment explicitly, use
-`mise run py:sync --rebuild` (add `--dev` to keep the development tools).
-Builds hold a shared lease on the toolkit environment from planning through
-publication and the final host refresh. During a native build,
-`py:sync --rebuild` reports that the environment is busy and leaves it intact.
-Retry after the build finishes, fails or is interrupted.
-Operational tasks never install or repair the environment.
+## Configure the repository
 
-The native environment requires x86-64 Linux, distro CPython 3.14 and libalpm 16.
-Install `python`, `pacman`, `base-devel` and `ninja` through the distro. After a
-Python, libalpm or lockfile change, rebuild if the doctor reports a mismatch.
-The previous environment stays in the printed `.venv-backup.*/.venv` directory.
+Copy [`.env.example`](.env.example) to `.env` for local overrides. Check
+[`.mise/config.toml`](.mise/config.toml) for all settings.
 
-To reuse the toolkit in another checkout, add the pinned checkout’s
-`.mise/tasks` directory to `task_config.includes`. Set `run_auto_install = false`
-under `[settings.task]` and supply the paths and signature policy below. If
-both checkouts write to the same resources, use the same maintenance account,
-mise state directory and `vars.packaging_state_lock` value. Run `py:sync`
-from the toolkit checkout. Call tasks by name through `mise run`. Task files
-are grouped by workflow, with `check-installed` kept separate so consumers
-can exclude it.
+| Setting | Default |
+| --- | --- |
+| `PACKAGES_DIR` | `packages/` in the checkout |
+| `PACKAGES_FILE` | `.packages` in the checkout |
+| `REPO_NAME` | `openarsenal` |
+| `REPO_BASE` | `/srv/pacman/repos/openarsenal` |
+| `REPO_ARCH` | `x86_64_v3` |
+| `REPO_DIR` | `$REPO_BASE/$REPO_ARCH` |
+| `REPO_DB` | `$REPO_DIR/$REPO_NAME.db.tar.zst` |
+| `CHROOT_DIR` | `/var/lib/archbuild/openarsenal-x86_64_v3` |
+| `REPO_SIG_LEVEL` | `Optional TrustAll` |
 
-## Build a package
+Run `mise run repo:config` to print the stanza for `/etc/pacman.conf`.
+Review it before adding it to pacman. The default allows unsigned packages
+and signatures from untrusted keys. Set an appropriate signature policy
+before sharing a repository.
 
-For example, to inspect and build the existing `arch-mcp` recipe:
+The planner reads pacman’s effective configuration and checks private
+copies of repository data. It stops if it cannot verify required trust.
+It supports traditional and keyboxd stores under `GPGDir`. External or
+multiple keyrings, alternate trust databases, symlinked trust files and
+active TOFU are unsupported.
+
+## Plan and build
+
+Review recipes before using them. Both `makepkg --printsrcinfo` and version
+checks can run code from the checkout.
 
 ```sh
 mise run pkg:plan arch-mcp
 mise run pkg:build arch-mcp
 ```
 
-`pkg:plan` shows which local recipes are needed. `pkg:build` provisions the repository directory and clean build chroot if necessary, builds missing local dependencies, and **publishes successful archives immediately** to the configured pacman database. It can require elevated privileges and changes files outside the checkout.
+`pkg:plan` prints the build order. `pkg:build` provisions the repository and
+chroot as needed, builds missing dependencies and **publishes each successful
+build immediately**. A later failure can leave earlier packages published.
+Use `--force` to rebuild a selected version already in the repository.
 
-Before planning, `pkg:build` runs `makepkg --printsrcinfo` for the requested recipe and writes changed metadata. If the requested name disappears or resolves to a different provider, the build stops. The refreshed files stay in the working tree even if planning fails.
+A single-package build refreshes the requested recipe’s `.SRCINFO` before
+resolving dependencies. It stops if the requested output disappears or
+changes provider. Metadata edits remain in the checkout if planning fails.
 
-For a single HTTPS archive with unchanged checksums, `pkg:build` also runs `updpkgsums` when only a distinct version in the URL path and download filename changes, as in `v1.0/app-1.0.tar.gz` to `v1.1/app-1.1.tar.gz`. Review the new source before building. A checksum generated from a download does not authenticate that download.
+For a single HTTPS archive with unchanged checksums, a version-only change
+in both URL path and download filename can trigger `updpkgsums`. Review
+the source first. A newly calculated checksum cannot establish authenticity.
+For other changes, review **all** sources before explicitly running
+`mise run pkg:build arch-mcp --refresh-checksums`. Planning, selection builds
+and automatically added dependencies skip this refresh.
 
-For other source changes, including local patches and multiple archives, use `mise run pkg:build arch-mcp --refresh-checksums` after reviewing all sources. This recalculates all checksums for the selected recipe. Generation failures leave both metadata files intact. `pkg:plan`, `pkg:build-selected` and automatically selected dependencies retain their existing behavior.
+### Build a selection
 
-Use `mise run pkg:build arch-mcp --force` to rebuild an already-published version. To build an existing package selection instead, run `mise run pkg:build-selected` (see below).
-
-## Configuration and repository layout
-
-Defaults are defined in [`.mise/config.toml`](.mise/config.toml); copy [`.env.example`](.env.example) to `.env` to override them for your machine.
-
-When planning needs verified host repository data, `pacman-conf` supplies
-the effective signature policy and `GPGDir`. Standard traditional and
-keyboxd stores are supported at that directory, including a custom path.
-External, primary, and multiple public keyrings, alternate trust database
-paths, symlinked trust files, active TOFU, and owner-provided trust replicas
-are not supported. A dormant TOFU database can be omitted only when
-GnuPG's model is established as non-TOFU. If required trust cannot be
-verified, planning reports an inspection error and does not provision or
-publish. The toolkit does not change your trust configuration or fall back
-to Bash.
-
-| Setting | Default | Purpose |
-| --- | --- | --- |
-| `REPO_NAME` | `openarsenal` | pacman repository name |
-| `REPO_BASE` | `/srv/pacman/repos/openarsenal` | Published repository base directory |
-| `REPO_ARCH` | `x86_64_v3` | Architecture-specific repository subdirectory |
-| `REPO_DIR` | `$REPO_BASE/$REPO_ARCH` | Where archives and database files are stored |
-| `REPO_DB` | `$REPO_DIR/openarsenal.db.tar.zst` | pacman repository database |
-| `CHROOT_BASE` | `/var/lib/archbuild` | Clean-build chroot parent directory |
-| `CHROOT_DIR` | `$CHROOT_BASE/openarsenal-x86_64_v3` | Disposable build chroot |
-| `PACKAGES_FILE` | `.packages` at the repository root | Local package selection, ignored by Git |
-| `REPO_SIG_LEVEL` | `Optional TrustAll` | Signature policy emitted by `repo:config` |
-
-`PKGDEST` defaults to `REPO_DIR`, so build outputs go straight to the published repository. With the defaults, the repository files live at:
-
-```text
-/srv/pacman/repos/openarsenal/x86_64_v3/
-├── openarsenal.db.tar.zst
-├── openarsenal.files.tar.zst
-└── *.pkg.tar.zst
-```
-
-The pacman database may also have its normal `.db` and `.files` links. There is intentionally no `repo/` directory in this Git tree.
-
-| In this checkout | Contains |
-| --- | --- |
-| [`packages/`](packages/) | Per-package `PKGBUILD`, `.SRCINFO`, and optional `.nvchecker.toml`, patches, hooks, or update scripts |
-| [`.mise/config.toml`](.mise/config.toml), [`.mise/tasks/`](.mise/tasks/) | Configuration and packaging/maintenance commands |
-
-**Signature policy:** `Optional TrustAll` allows packages without trusted signatures. It is the current local-repository default, **not a recommended setting for untrusted third-party repositories**. Review and set `REPO_SIG_LEVEL` to suit your trust model before distributing packages.
-
-## Common maintenance workflows
-
-### Select and build packages
-
-The optional `.packages` file contains one package directory name per line (blank lines and `#` comments are accepted). To generate it from packages installed from the configured OpenArsenal repository:
+Put one recipe directory name per line in `.packages`. Blank lines and
+`#` comments are allowed. To generate the list from installed packages,
+configure the repository in pacman, preview the selection, then save it.
 
 ```sh
 mise run pkg:select-installed --dry-run
 mise run pkg:select-installed
+mise run pkg:plan
 mise run pkg:build-selected
 ```
 
-`pkg:select-installed` requires the repository to be configured and available to
-the host's pacman installation. If it cannot inspect a candidate's local
-package metadata completely, it stops without replacing the saved selection.
-Check a selection's build order with `mise run pkg:plan` (without a package
-argument).
+If installed metadata is incomplete, the selector preserves the saved list.
 
-### Check upstream updates
-
-Packages with `.nvchecker.toml` can be checked and updated through `pkgctl`:
+## Check and update recipes
 
 ```sh
-mise run pkg:update arch-mcp
+mise run check-installed --strict
+mise run pkg:update --list-outdated
 mise run pkg:update --apply arch-mcp
 ```
 
-Without package arguments, `pkg:update` checks entries in `.packages` **if that file selects packages**; otherwise it checks all recipes with `.nvchecker.toml`. `--apply` modifies release-based recipes and regenerates `.SRCINFO`, so review the resulting diff before committing. For Git recipes configured with `source = "git"` and `use_commit = true`, the checker compares the upstream commit with the abbreviated commit in `pkgver` rather than ordering hashes as versions. `--apply` reports changed Git recipes with a `mise run pkg:build <package> --force` command instead of overwriting their generated versions with raw commit hashes. Run that command to rebuild and publish the Git package; its `pkgver()` computes the new version during the build. `--list-outdated` and `--json` also use the commit-aware comparison.
+- `check-installed` is read-only. With `--strict`, skipped and inconclusive checks fail.
+- `pkg:update` checks explicit names, then a nonempty selection if no names were given. With neither, it checks all recipes with `.nvchecker.toml`.
+- `--list-outdated` prints package names after a complete check. Use `--json` for structured results.
+- `--apply` stages release updates and regenerates `.SRCINFO`. Review the diff before committing. For Git sources using `use_commit = true`, follow the reported `pkg:build --force` command to regenerate the version and publish the rebuild.
 
-### Google Chrome release channels
+Use the standalone Chrome recipes for Stable, Beta, Dev and Canary. When
+migrating from an older bundled Chrome/FFmpeg package, back up the browser
+profile, review pacman’s replacement prompt and refresh the selection.
+For Vivaldi codecs, run `bash packages/vivaldi-ffmpeg/update-ffmpeg-ref.sh --latest`
+from the checkout, review the changes and build `vivaldi-ffmpeg`. Direct
+updaters run outside the mise lock.
 
-OpenArsenal maintains independent `google-chrome`, `google-chrome-beta`,
-`google-chrome-dev` (Google's Debian `unstable` channel), and
-`google-chrome-canary` recipes. Each downloads Google's versioned Linux
-archives directly and tracks its corresponding entry in Google's Debian
-package index. These recipes do not import AUR changes during updates.
-Initial archive hashes and the locally vendored Google terms snapshot were
-seeded from the corresponding AUR packaging; makepkg checks the pinned
-hashes at build time. Stable, Beta, and Dev declare x86_64 and aarch64;
-Canary currently declares x86_64 only.
+## Repository and chroot maintenance
 
-```sh
-mise run pkg:update --verbose google-chrome google-chrome-beta google-chrome-dev google-chrome-canary
-mise run pkg:update --apply google-chrome
-mise run pkg:build google-chrome
-```
+| Preview | What happens when you omit `--dry-run` |
+| --- | --- |
+| `mise run repo:update --dry-run` | Index the newest matching archives |
+| `mise run repo:clean --dry-run` | Remove database entries no longer produced by local recipes |
+| `mise run repo:prune --dry-run` | Remove unindexed and old archives, keeping two versions per indexed package by default |
 
-The older `google-chrome-ffmpeg` and `google-chrome-canary-ffmpeg` recipes
-bundled the browser itself, despite their names. They have been retired in
-favor of the standalone browser recipes. Chrome ships its own media support;
-do not install a replacement shared library without evidence that the
-official browser loads it. The standalone browser recipes retain their
-legacy conflict/replacement declarations for migration. After migrating,
-refresh the package selection and preview stale published entries with
-`mise run repo:clean --dry-run` before cleaning the repository.
+**`mise run repo:maintain` applies all three operations and refreshes the host
+sync database.** Run the previews first. Use `chroot:update` to provision or
+update the build chroot. `chroot:destroy` asks for confirmation before removing it.
 
-To migrate Stable, build and publish `google-chrome`, close Chrome, then
-install the new package from the configured local repository. For the
-default repository name:
+Use the same maintenance account and mise state directory for operations
+on shared resources. Manual pacman commands, standalone scripts and other
+users or hosts can bypass the task lock. Stop other writers before inspecting
+recovery paths. Restore matching recipe files or retained archives and
+signatures before retrying.
 
-```sh
-mise run pkg:build google-chrome
-sudo pacman -S openarsenal/google-chrome
-pacman -Qo /usr/bin/google-chrome-stable
-mise run pkg:select-installed
-```
-
-The new browser declares a conflict and replacement for its matching legacy
-bundled package. Review pacman's transaction before accepting it. Chrome's
-user profile is outside the package payload and is not removed by this
-migration; back it up before switching. Canary has the equivalent migration
-from `google-chrome-canary-ffmpeg` to `google-chrome-canary`.
-
-### Vivaldi media codecs
-
-`vivaldi-ffmpeg` remains a separate expanded-codec library. It provides and
-conflicts with Arch's `vivaldi-ffmpeg-codecs`, without replacing any
-browser-owned executable or the browser's unversioned library. Its package
-version records the FFmpeg release, Chromium tag and Vivaldi major/minor
-series; the last component matches the versioned library filename.
+## Development
 
 ```sh
-mise run pkg:update --verbose vivaldi-ffmpeg
-bash packages/vivaldi-ffmpeg/update-ffmpeg-ref.sh --latest
-mise run pkg:build vivaldi-ffmpeg
-```
-
-The synchronized updater tracks Arch's browser/codec packages and the
-upstream FFmpeg 8.1 maintenance series independently of system FFmpeg.
-The Arch Chromium patch stays pinned to its original packaging tag
-across FFmpeg point releases; the build must successfully apply that patch.
-Both Chromium and Vivaldi codec recipes use the same maintenance policy.
-Run their existing updater entrypoints in the checkout. Both use the shared
-resolver at `.mise/lib/pkg/codec.py` through isolated distro Python.
-The updater refuses mismatched browser/codec series, component downgrades,
-and FFmpeg major/minor series changes pending an ABI and patch review. If
-publication is interrupted, inspect the reported recovery copies before retrying. Test playback after installing
-the built package and restarting Vivaldi. The original source pins are not
-changed merely by switching to the new package-version format.
-
-### Maintain the published repository
-
-Preview potentially destructive changes first:
-
-```sh
-mise run repo:update --dry-run
-mise run repo:clean --dry-run
-mise run repo:prune --dry-run
-```
-
-- `repo:update` indexes the newest matching package archives.
-- `repo:clean` removes database entries no longer produced by a recipe in `packages/`.
-- `repo:prune` removes unindexed archives and older versions (retaining two versions per indexed package by default).
-
-Run each task again without `--dry-run` to apply it. `mise run repo:maintain` performs update, database reconciliation, pruning, and a host pacman sync refresh in sequence; it **does modify and remove published data**. The published repository is persistent and has no `repo:destroy` task.
-
-Run packaging mutations through `mise run` as the same maintenance user, using the same mise state directory. A shared task lock serializes builds, recipe changes, chroot operations, and repository maintenance across terminals and worktrees for that user. `repo:maintain` holds the lock across its full sequence. Direct scripts (including the codec updaters), manual pacman or repo commands, and other users or hosts do not share the lock. Do not run them against the same state while a packaging task is active.
-
-If pruning reports a recovery path, stop other writers and inspect the retained archives and signatures before retrying.
-
-If a forced import or recipe update reports a retained recovery copy, stop other packaging tasks and inspect the reported path before retrying. Restore the original recipe directory or the matching `PKGBUILD` and `.SRCINFO` before building. Review newly imported recipes and updater configuration before running tooling that evaluates them. `makepkg --printsrcinfo` evaluates recipe code, and `nvchecker` configuration can invoke external programs.
-
-For chroot maintenance, use `mise run chroot:update` to provision/update it. `mise run chroot:destroy` removes **only** the configured disposable build chroot, not the published repository.
-
-Run `mise tasks` to see the full command list, including `aur:import` and `check-installed`.
-`check-installed` is read-only and uses the toolkit's explicitly provisioned
-Python environment.
-It does not provision Python or fall back to Bash. Use `--strict` to fail on
-skipped or unknown checks. `pkg:select-installed`, `pkg:clean`,
-`repo:config`, and `aur:import` use the system Python standard library
-and work before `py:sync`.
-Selection first takes recipes with a unique qualifying output. It then checks
-shared outputs in filesystem-byte order, preferring an exact directory name
-among actual providers. The saved list follows recipe traversal order.
-
-## Contributions
-
-On Arch, use the toolkit's development environment to check changes with Ruff and mise.
-
-```sh
-mise install
-mise run py:sync --dev
+mise tasks
+mise tasks validate
 mise run fmt --check
 mise run lint
-mise tasks validate
 ```
 
-If the lockfile changed or the environment was set up without Ruff, run
-`mise run py:sync --dev --rebuild` to back it up and provision a fresh one.
+Run tasks by name through mise. Other checkouts can include the pinned
+toolkit’s `.mise/tasks` directory via `task_config.includes`. Set
+`run_auto_install = false` under `[settings.task]`, supply consumer paths
+and signature policy, and share `vars.packaging_state_lock` for shared
+resources. Provision Python in the toolkit checkout.
 
-For recipe changes,
-keep `PKGBUILD` and `.SRCINFO` in sync and include any relevant build or manual
-verification notes in your [pull request](https://github.com/OpenArsenal/Packages/pulls).
+Keep `PKGBUILD` and `.SRCINFO` in sync. Include verification notes in
+[pull requests](https://github.com/OpenArsenal/Packages/pulls) and report
+problems in [GitHub Issues](https://github.com/OpenArsenal/Packages/issues).
 
-Report packaging or tooling problems in [GitHub Issues](https://github.com/OpenArsenal/Packages/issues).
-
-## Scope and licensing
-
-This repository supplies **packaging sources and local maintenance tools**. It does not publish a binary repository through GitHub Actions; published artifacts are managed at the configured local filesystem path. Building and maintenance operations assume a trusted Arch/CachyOS packaging environment.
+## Licensing
 
 The native Python toolkit and its task entrypoints carry SPDX notices for
 [GPL-3.0-or-later](LICENSES/GPL-3.0-or-later.txt). This also covers the two
