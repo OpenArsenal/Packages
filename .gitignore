@@ -7,11 +7,8 @@ node_modules
 packages/*/logs/
 repomix-instruction.md
 
-# Ignore tool caches left by earlier installations
-.mise/vendor/
-__pycache__/
-
 # Toolkit Python environment, backups, and legacy setup guard
 /.venv/
 /.venv.setup/
 /.venv-backup.*/
+__pycache__/
