@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5A contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 # MISE description="Explicitly build a fresh toolkit Python environment from uv.lock"
-# USAGE flag "--dev" help="Include the locked lint, format, and test tools"
+# USAGE flag "--dev" help="Include Ruff for linting and formatting"
 # USAGE flag "--rebuild" help="Back up and replace the toolkit environment explicitly"
 
 import sys

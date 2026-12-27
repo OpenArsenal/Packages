@@ -4,8 +4,6 @@ OpenArsenal's Arch Linux and CachyOS package recipes, with tooling to build and 
 
 This repository keeps package sources under [`packages/`](packages/) and uses [mise](https://mise.jdx.dev/) tasks to plan local dependencies, build packages in a clean chroot, check upstream versions, and maintain the repository database. **Published package archives live outside the Git checkout**; this repository is not a hosted binary mirror or an npm package.
 
-[![Tests](https://github.com/OpenArsenal/Packages/actions/workflows/tests.yml/badge.svg)](https://github.com/OpenArsenal/Packages/actions/workflows/tests.yml)
-
 ## Quick start
 
 You need Git and [mise](https://mise.jdx.dev/) 2026.11.14 or newer installed. These first steps are non-destructive and do not require an Arch host:
@@ -26,7 +24,7 @@ SigLevel = Optional TrustAll
 Server = file:///srv/pacman/repos/openarsenal/x86_64_v3
 ```
 
-`mise install` installs pinned **ShellCheck** and **uv**. If you only need packaging, use `mise install aqua:astral-sh/uv`. The `.env` file is for machine-local overrides and is ignored by Git. Printing the stanza does **not** edit your host's `/etc/pacman.conf`.
+`mise install` installs the pinned version of **uv**. The `.env` file is for machine-local overrides and is ignored by Git. Printing the stanza does **not** edit your host's `/etc/pacman.conf`.
 
 To build packages, use an **Arch Linux or CachyOS host** with the Arch packaging toolchain and root access via `sudo` (or a root shell). Check the required commands before building:
 
@@ -38,7 +36,7 @@ The doctor checks for `makepkg`, `pkgctl`, `mkarchroot`, `makechrootpkg`, `repo-
 
 The planner, installed-version checker, and `pkg:update` (including release-only
 checks) require the toolkit's native Python environment. From the toolkit checkout, run `mise run py:sync` and check it
-with `mise run doctor --python`. Add `--dev` for linting and tests. A healthy
+with `mise run doctor --python`. Add `--dev` for Ruff. A healthy
 setup is left alone. To replace an existing environment explicitly, use
 `mise run py:sync --rebuild` (add `--dev` to keep the development tools).
 Builds hold a shared lease on the toolkit environment from planning through
@@ -109,8 +107,6 @@ The pacman database may also have its normal `.db` and `.files` links. There is 
 | --- | --- |
 | [`packages/`](packages/) | Per-package `PKGBUILD`, `.SRCINFO`, and optional `.nvchecker.toml`, patches, hooks, or update scripts |
 | [`.mise/config.toml`](.mise/config.toml), [`.mise/tasks/`](.mise/tasks/) | Configuration and packaging/maintenance commands |
-| [`tests/packaging-python/`](tests/packaging-python/) | Portable workflow tests and native Arch toolkit tests |
-| [`.github/workflows/tests.yml`](.github/workflows/tests.yml) | CI tests; not a package publisher |
 
 **Signature policy:** `Optional TrustAll` allows packages without trusted signatures. It is the current local-repository default, **not a recommended setting for untrusted third-party repositories**. Review and set `REPO_SIG_LEVEL` to suit your trust model before distributing packages.
 
@@ -247,37 +243,22 @@ Selection first takes recipes with a unique qualifying output. It then checks
 shared outputs in filesystem-byte order, preferring an exact directory name
 among actual providers. The saved list follows recipe traversal order.
 
-## Tests and contributions
+## Contributions
 
-The suite exercises the toolkit and its mise tasks with temporary recipes,
-repositories, and command fixtures. CI runs the full suite on Arch without `packages/`.
-The suite does not validate individual recipes, launchers, or install hooks.
-
-On Arch, run the full pytest suite from the toolkit checkout with the
-[development environment](docs/packaging-toolkit-roadmap.md#phase-5a-handoff--python-entrypoints-and-setup).
+On Arch, use the toolkit's development environment to check changes with Ruff and mise.
 
 ```sh
 mise install
 mise run py:sync --dev
-mise run test
+mise run fmt --check
+mise run lint
+mise tasks validate
 ```
 
-If the existing environment only has runtime dependencies, upgrade it with
-`mise run py:sync --dev --rebuild`. The test task uses the uv environment under
-the toolkit's shared lease. `mise run py:test` runs the same suite.
+If the environment needs a new lockfile or was set up without Ruff, run
+`mise run py:sync --dev --rebuild` to back it up and provision a fresh one.
 
-On x86-64 Linux with Python 3.14 available, `mise run test:portable` runs the
-entrypoint, file, and workflow tests in an isolated uv environment. It uses the
-locked development dependencies and leaves the native environment untouched.
-The full suite includes these tests.
-
-Use `mise run fmt --check` and `mise run lint` for Ruff, and `mise run lint:shell`
-for the optional Arch qualification script. The
-[packaging performance baseline](docs/performance-baseline.md) describes the
-opt-in benchmark.
-
-For toolkit changes, add pytest coverage under [tests/packaging-python](tests/packaging-python/).
-Use disposable inputs for both success and failure cases. For recipe changes,
+For recipe changes,
 keep `PKGBUILD` and `.SRCINFO` in sync and include any relevant build or manual
 verification notes in your [pull request](https://github.com/OpenArsenal/Packages/pulls).
 

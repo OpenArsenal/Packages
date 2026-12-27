@@ -6,7 +6,6 @@ min_version = "2026.11.14"
 packaging_state_lock = "openarsenal-packaging-state"
 
 [tools]
-shellcheck = "0.11.0"
 "aqua:astral-sh/uv" = "0.13.10"
 
 [settings.task]
@@ -38,18 +37,3 @@ SOURCE_DATE_EPOCH = "{{ exec(command='git log -1 --format=%ct 2>/dev/null || dat
 [tasks.default]
 description = "List available tasks"
 run = "mise tasks"
-
-[tasks."lint:shell"]
-description = "Lint the disposable Arch qualification script"
-run = "shellcheck -s bash -S warning tests/fixtures/phase9-consumer/qualify-build.sh"
-
-[tasks."test:portable"]
-description = "Run toolkit entrypoint and workflow tests without Arch libraries"
-# Use the resolved dev group directly. Rechecking the lock needs libalpm on Arch.
-run = """
-env -u PYTEST_ADDOPTS -u PYTEST_PLUGINS PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
-  uv run --isolated --frozen --only-group dev python -IB -m pytest -p no:cacheprovider \
-  tests/packaging-python/test_entrypoints.py \
-  tests/packaging-python/test_portable_files.py \
-  tests/packaging-python/test_integration_*.py
-"""

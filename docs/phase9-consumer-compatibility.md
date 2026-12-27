@@ -1,5 +1,7 @@
 # Phase 9 review — Bash retirement and pinned consumer compatibility
 
+> Test commands, fixtures and CI results below refer to historical revisions.
+
 **Decision requested.** Keep using a pinned checkout of this repository. Approve only the narrow setup and installed-selection changes below after reviewing the frozen evidence. Do not extract or publish a shared toolkit in this phase. No production code is changed at this checkpoint.
 
 ## Fetched baseline
@@ -36,7 +38,7 @@ All 22 live executable file tasks under `.mise/tasks` dispatch through isolated 
 
 ## Consumer contract and replay
 
-The [example mise config](../tests/fixtures/phase9-consumer/mise.toml) includes only the sibling pinned checkout's task directory. It gives the consumer its own recipes (with spaces in the path), selected file, `satellite` repository, archive and index paths, signature statement and chroot root. This is a separate Git working tree with recipes in its own index, not an OpenArsenal worktree. The fixture uses private HOME, mise state/config/cache/data, a consumer `.venv` with a nonworking interpreter, and a poison consumer `PYTHONPATH`. It does not require a consumer Python project or an installation into one.
+The example mise config includes only the sibling pinned checkout's task directory. It gives the consumer its own recipes (with spaces in the path), selected file, `satellite` repository, archive and index paths, signature statement and chroot root. This is a separate Git working tree with recipes in its own index, not an OpenArsenal worktree. The fixture uses private HOME, mise state/config/cache/data, a consumer `.venv` with a nonworking interpreter, and a poison consumer `PYTHONPATH`. It does not require a consumer Python project or an installation into one.
 
 | Path or concern | Owner and evidence |
 | --- | --- |
@@ -69,7 +71,7 @@ The explicit install at this pin also fetches test libraries into that ignored, 
 
 In the disposable pinned clone on tmpfs, the existing native suite passed all 502 Python tests. The full shared/package test run passed 72 shared Bats, 16 package Bats and 8 contract unit tests, and checked 153 recipes, 166 local checksums, 22 install hooks and 33 launchers. ShellCheck passed. The initial restricted runner could not resolve the locked source download and added delays to nested task completion. Provisioning and qualification succeeded on retry with network access for setup and normal process handling for the replay, still using only disposable packaging state.
 
-Each [replay](../tests/fixtures/phase9-consumer/replay.py) writes `observations.json` and `calls.jsonl` in its disposable fixture root. Run each mise version in a fresh directory to compare results. The [original qualification logs](https://github.com/OpenArsenal/Packages/tree/34258277e9a2c249e832bccb6e8817229346b938/tests/fixtures/phase9-consumer) preserve both versions' observations and the shared-resource call order.
+Each replay writes `observations.json` and `calls.jsonl` in its disposable fixture root. Run each mise version in a fresh directory to compare results. The [original qualification logs](https://github.com/OpenArsenal/Packages/tree/34258277e9a2c249e832bccb6e8817229346b938/tests/fixtures/phase9-consumer) preserve both versions' observations and the shared-resource call order.
 
 ## Findings, cutover gates and rollback
 
@@ -117,7 +119,7 @@ Ponytail Review compared the complete branch with fetched `origin/main` at `fedc
 
 ### Real Arch build with independent Git and pacman state
 
-The [real-build fixture](../tests/fixtures/phase9-consumer/qualify-build.sh) uses real mise, devtools, libalpm, makepkg, repo-add and pacman. Root privileges are confined to a dedicated Arch systemd container with no host binds. It initializes the guest's distro keyring, keeps required trusted distro package signatures, and redirects only the disposable guest's default pacman configuration to the consumer. The fixture repository uses unsigned test archives. Their package code is generated in a separate Git working tree. The consumer recipe copies data from a file installed by its dependency, so it cannot finish if that dependency isn't really installed.
+The real-build fixture uses real mise, devtools, libalpm, makepkg, repo-add and pacman. Root privileges are confined to a dedicated Arch systemd container with no host binds. It initializes the guest's distro keyring, keeps required trusted distro package signatures, and redirects only the disposable guest's default pacman configuration to the consumer. The fixture repository uses unsigned test archives. Their package code is generated in a separate Git working tree. The consumer recipe copies data from a file installed by its dependency, so it cannot finish if that dependency isn't really installed.
 
 Root `mise run --skip-tools pkg:plan` ordered `phase9-dependency` before `phase9-consumer`. From `recipes/phase9-consumer`, `mise run --skip-tools pkg:build` created the real chroot, built and published the dependency, installed it, then built and published the consumer. The fixture verified both `%FILENAME%` entries against native archive queries and read the dependency's payload from the consumer archive. Replanning produced no work.
 

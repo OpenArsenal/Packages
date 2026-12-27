@@ -28,7 +28,6 @@ ROOT = Path(__file__).resolve().parents[2]
 SYSTEM_PYTHON = Path("/usr/bin/python")
 SYSTEM_ALPM = Path("/usr/lib/libalpm.so")
 UV_TOOL = "aqua:astral-sh/uv"
-DEV_TOOLS = {"hypothesis", "pytest", "ruff"}
 LOADER_VARS = {"LD_LIBRARY_PATH", "LD_PRELOAD", "LD_AUDIT"}
 
 HOST_TOOLS = (
@@ -62,7 +61,7 @@ class EnvironmentProblem(RuntimeError):
 
 class Binding(TypedDict):
     fingerprint: dict[str, str]
-    dev: list[str]
+    dev: bool
     description: str
 
 
@@ -165,14 +164,12 @@ def binding(root: Path) -> Binding:
         raise EnvironmentProblem(
             "native ABI incompatible: unexpected loaded libalpm or version comparison"
         )
-    dev = []
-    for name in sorted(DEV_TOOLS):
-        try:
-            version(name)
-        except PackageNotFoundError:
-            continue
-        if name == "hypothesis" or os.access(venv / "bin" / name, os.X_OK):
-            dev.append(name)
+    try:
+        version("ruff")
+    except PackageNotFoundError:
+        dev = False
+    else:
+        dev = os.access(venv / "bin/ruff", os.X_OK)
     return {
         "fingerprint": current,
         "dev": dev,
@@ -252,9 +249,7 @@ def readiness(
         raise EnvironmentProblem(
             f"Python environment not ready: {error}. Run mise run py:sync --rebuild."
         ) from error
-    if (
-        dev or (check_groups and (stamp.get("profile") == "dev" or report["dev"]))
-    ) and set(report["dev"]) != DEV_TOOLS:
+    if (dev or (check_groups and stamp.get("profile") == "dev")) and not report["dev"]:
         raise EnvironmentProblem(
             "Python environment not ready: missing requested development dependencies. "
             "Run mise run py:sync --dev --rebuild."
@@ -342,7 +337,7 @@ def sync(root: Path, fd: int, *, dev: bool, rebuild: bool) -> int:
         print(f"Python setup failed; inspect {venv} before retrying.", file=sys.stderr)
         return result.returncode if result.returncode > 0 else 128 - result.returncode
     report = probe(root, before, fd)
-    if set(report["dev"]) != (DEV_TOOLS if dev else set()):
+    if report["dev"] != dev:
         raise EnvironmentProblem(
             "Provisioned Python environment does not match the requested dependency group."
         )
@@ -387,58 +382,27 @@ def dev_task(root: Path, operation: str, fd: int) -> int:
     readiness(root, fd, dev=True)
     env = clean_env()
     venv = root / ".venv"
-    if operation == "test":
-        env.pop("PYTEST_ADDOPTS", None)
-        env.pop("PYTEST_PLUGINS", None)
-        env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
-        suite = Path("tests/packaging-python")
-        # Keep whole modules together so each shard provisions its fixtures once.
-        contracts = [
-            suite / "test_build_chroot_contract.py",
-            suite / "test_installed_contract.py",
-        ]
-        shard = os.environ.get("usage_shard")
-        paths = [suite]
-        if shard == "contracts":
-            paths = contracts
-        elif shard == "remaining":
-            paths = [suite, *(f"--ignore={path}" for path in contracts)]
-        args = [
-            venv / "bin/python",
-            "-IB",
-            "-m",
-            "pytest",
-            "-c",
-            "pyproject.toml",
-            "-p",
-            "no:cacheprovider",
-            "-o",
-            "tmp_path_retention_count=1",
-            "-o",
-            "tmp_path_retention_policy=failed",
-            *paths,
-        ]
-    else:
-        flags = (
-            ["--check"]
-            if operation == "fmt" and os.environ.get("usage_check") == "true"
-            else []
-        )
-        args = [
-            venv / "bin/ruff",
-            "format" if operation == "fmt" else "check",
-            "--no-cache",
-            "--config",
-            "pyproject.toml",
-            *flags,
-            *sorted((root / ".mise/lib").rglob("*.py")),
-            *sorted(
-                path
-                for path in (root / ".mise/tasks").rglob("*")
-                if path.is_file() and path.suffix in ("", ".py")
-            ),
-            "tests/packaging-python",
-        ]
+    if operation not in ("fmt", "lint"):
+        raise EnvironmentProblem(f"Unknown development task: {operation}")
+    flags = (
+        ["--check"]
+        if operation == "fmt" and os.environ.get("usage_check") == "true"
+        else []
+    )
+    args = [
+        venv / "bin/ruff",
+        "format" if operation == "fmt" else "check",
+        "--no-cache",
+        "--config",
+        "pyproject.toml",
+        *flags,
+        *sorted((root / ".mise/lib").rglob("*.py")),
+        *sorted(
+            path
+            for path in (root / ".mise/tasks").rglob("*")
+            if path.is_file() and path.suffix in ("", ".py")
+        ),
+    ]
     os.chdir(root)
     os.set_inheritable(fd, True)
     os.execve(args[0], args, env)

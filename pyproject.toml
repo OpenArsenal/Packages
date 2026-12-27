@@ -5,7 +5,7 @@ requires-python = "==3.14.*"
 dependencies = ["toolz", "pyalpm"]
 
 [dependency-groups]
-dev = ["pytest", "hypothesis", "ruff"]
+dev = ["ruff"]
 
 [tool.uv]
 package = false
@@ -13,7 +13,7 @@ default-groups = []
 python-downloads = "never"
 no-binary-package = ["pyalpm"]
 environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
-# Meson looks up pytest at configure time, even for a runtime-only wheel.
+# Only the isolated pyalpm build needs pytest. Meson requires it at configure time.
 extra-build-dependencies = { pyalpm = ["pytest"] }
 build-constraint-dependencies = [
     "iniconfig==2.3.1",

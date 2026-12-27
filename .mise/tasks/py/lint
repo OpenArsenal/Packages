@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5A contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 # MISE alias="lint"
-# MISE description="Lint the native Python toolkit and its tests"
+# MISE description="Lint the native Python toolkit"
 
 import sys
 from pathlib import Path

@@ -10,8 +10,6 @@ repomix-instruction.md
 # Ignore tool caches left by earlier installations
 .mise/vendor/
 __pycache__/
-.pytest_cache/
-.hypothesis/
 
 # Toolkit Python environment, backups, and legacy setup guard
 /.venv/

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5A contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 # MISE alias="fmt"
-# MISE description="Format the native Python toolkit and its tests"
+# MISE description="Format the native Python toolkit"
 # USAGE flag "--check" help="Check formatting without writing files"
 
 import sys

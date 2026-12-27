@@ -1,5 +1,7 @@
 # Test execution and CI latency · Phase 6
 
+> Test commands, fixtures and CI results below refer to historical revisions.
+
 Keep two independent native pytest processes in CI. The two slow contract
 modules run together and the other process discovers the rest of the suite.
 That overlaps the real 30-second timeout and one-second kill grace period

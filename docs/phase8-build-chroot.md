@@ -1,18 +1,14 @@
 # Phase 8 review decision
 
+> Test commands, fixtures and CI results below refer to historical revisions.
+
 This plan proposes separate approval gates for the chroot and build switches. The reference branch starts at the merged Phase 7 commit `4e98ec1a2eb2929e75835432f40d1e93205afd9e`. Local main was clean and matched the fetched remote exactly. This checkpoint changes the tests, their CI inputs and the plan.
 
 ## Checking the build and chroot tasks
 
 The [original source](https://github.com/OpenArsenal/Packages/tree/4e98ec1a2eb2929e75835432f40d1e93205afd9e) and [qualification archive and manifest](https://github.com/OpenArsenal/Packages/tree/34258277e9a2c249e832bccb6e8817229346b938/tests/fixtures/phase8-build-chroot) remain in Git history with their original notices. The tests cover 31 scenarios through real mise, including batched archive queries and the `findmnt` arguments for chroot removal.
 
-Run `mise run test` in the toolkit checkout as the ordinary maintenance user after `mise run py:sync --dev`. To run only the build and chroot tests, use the provisioned interpreter.
-
-```sh
-.venv/bin/python -IB -m pytest -q tests/packaging-python/test_build_chroot_contract.py
-```
-
-The [tests](../tests/packaging-python/test_build_chroot_contract.py) check each task's flags, arguments, lock, dependencies, visibility and working directory. They assert the order of native commands, status, separate output streams and changes to files and permissions in a disposable consumer. Publication checks read the ordered database records. Destruction tests cover missing confirmation, the interactive default of “No”, confirmed removal and unsafe targets.
+The tests check each task's flags, arguments, lock, dependencies, visibility and working directory. They assert the order of native commands, status, separate output streams and changes to files and permissions in a disposable consumer. Publication checks read the ordered database records. Destruction tests cover missing confirmation, the interactive default of “No”, confirmed removal and unsafe targets.
 
 The PATH allowlist uses fixture commands for privileged operations. The sudo double never escalates. The repo-add double writes an actual tar index consumed by the Phase 7 reader. The package archives and devtools operations are simulated. Host reads resolve a private DBPath. This qualifies orchestration and publication selection. Real signatures, package builds, mounting and privilege escalation need disposable native qualification before cutover.
 
@@ -57,7 +53,7 @@ All 31 behavioral cases and the six-task metadata comparison replayed against bo
 | `task.sh` | All six tasks bootstrap here. pkg and chroot functions use require_env, run_root and the defining task_lib_dir. read_args has no production caller. Remove only after the last shell consumer switches. |
 | `install-bats-libs.sh` | Config's postinstall hook and test:install-libs. These provision test dependencies. Leave it for the final retirement audit. |
 
-At the Phase 8 checkpoint, Bats consumers included build-planning, planner-handoff, consumer-reuse, chroot-config, safe-operations, file scans and test_helper/common. The shared Bats suite no longer loads the archived toolkit. Consumer policy and locking checks now run through the [repository integration tests](../tests/packaging-python/test_repo_lock.py). Python consumers include planner_reference, test_planner_cli, test_planner_core, test_repository_trust, test_environment and the installed oracle's shell setup. The native-probe tests share planner fixtures. Preserve reference imports in older frozen trees. Package recipes, hooks, launchers and runtime scripts have no cutover step.
+At the Phase 8 checkpoint, Bats consumers included build-planning, planner-handoff, consumer-reuse, chroot-config, safe-operations, file scans and test_helper/common. The shared Bats suite no longer loads the archived toolkit. Consumer policy and locking checks now run through the repository integration tests. Python consumers include planner_reference, test_planner_cli, test_planner_core, test_repository_trust, test_environment and the installed oracle's shell setup. The native-probe tests share planner fixtures. Preserve reference imports in older frozen trees. Package recipes, hooks, launchers and runtime scripts have no cutover step.
 
 ## Review findings and approval decisions
 

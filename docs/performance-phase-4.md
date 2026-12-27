@@ -96,7 +96,7 @@ in every case.
 
 ## Fixture and replay
 
-Use the [Phase 0 harness](../tests/performance/baseline.py) and its documented
+Use the Phase 0 harness and its documented
 [isolated checkout setup](performance-baseline.md) at revision
 `01088c977ec269bf582890a43027c340e97f4432`. The runner reused its fixture
 generator, monotonic timer, two warmups, cache reset and strace counters.

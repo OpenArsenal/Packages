@@ -1,5 +1,7 @@
 # Packaging toolkit roadmap
 
+> Test commands, fixtures and CI results below refer to historical revisions.
+
 ## Handoff
 
 Phase 0 is complete. [PR #71](https://github.com/OpenArsenal/Packages/pull/71) landed on `main` at `55f28624ea829584b9b9c4840deae982e1a88934`. Git range comparison matched all 12 approved patches and the merged tree was identical to the reviewed safety branch. [Post-merge GitHub Actions](https://github.com/OpenArsenal/Packages/actions/runs/46528688572) passed. The minimum supported mise version is **2026.11.14**.
@@ -129,7 +131,7 @@ planner migration and needs separate approval.
 - The toolkit checkout owns the source, root `pyproject.toml`, `uv.lock`,
   and its ignored `.venv`. mise pins uv `0.13.10` through the aqua backend.
   uv owns Toolz (including `toolz.curried`), the pyalpm source build, and
-  the optional `dev` group with pytest, Hypothesis, and Ruff. Build
+  the optional `dev` group with Ruff. Build
   isolation stays on. The lock records the source archive hash and the
   Python graph, and `pyproject.toml` constrains the Python build tools.
 - The distro owns `/usr/bin/python`, libalpm, its headers and pkg-config
@@ -474,7 +476,7 @@ This is local validation. No branch or CI run was published.
 ### Phase 4 handoff — installed version reporting
 
 Phase 4 starts from `9652473cc91473f7a46c1caf77722e5586812f70`.
-The [frozen Bash tasks](../tests/fixtures/installed-bash/) were captured
+The frozen Bash tasks were captured
 before implementing either candidate. The checker replay compares the
 new public task with the reference on the same isolated consumer inputs.
 It covers split output and first-event precedence, duplicate and malformed
@@ -621,7 +623,7 @@ host configuration, without opening a package database.
 
 From the toolkit checkout, install the pinned uv with
 `mise install aqua:astral-sh/uv` and run `mise run py:sync`. Add `--dev`
-when you want Ruff, pytest, and Hypothesis. The default on a fresh setup is
+when you want Ruff. The default on a fresh setup is
 still runtime-only. Both valid profiles are left untouched by a plain
 `py:sync`, without calling uv. Requesting development tools from a
 runtime-only environment reports the missing group. A stale project or lock,
@@ -817,9 +819,9 @@ boundaries and qualify each workflow before removing its Bash implementation.
 
 ## Phase 6 qualification
 
-The [maintenance suite](../tests/packaging-python/test_maintenance_contract.py)
+The maintenance suite
 checks 15 scenarios first qualified at [`70bfa5bf`](https://github.com/OpenArsenal/Packages/tree/70bfa5bf22e5138706f02c75569024b40b61d7a1).
-The [maintenance mock](../tests/fixtures/native/maintenance) simulates upstream and
+The maintenance mock simulates upstream and
 Arch commands. Pytest checks output streams, status, arguments, working directories,
 file contents, modes and symbolic links directly. Fault tests also exercise returns after
 actual renames and a competing importer.
@@ -969,28 +971,6 @@ and frozen source retains its existing attribution. Confirm contributor
 distribution rights before publication. See the
 [toolkit licensing scope](packaging-toolkit-license.md).
 
-**Native CI.** Docker provisions the pinned Arch userspace on the disposable
-GitHub-hosted VM. Root installs distro tools and creates the toolkit account.
-That account provisions the locked Python environment. The runner stops the
-container and extracts its filesystem as the runner user. The offline step
-runs as the matching non-root UID with zero effective capabilities in
-Bubblewrap, with private process and network namespaces, a read-only system
-tree, writable guest workspace and home, and fresh temporary directories.
-Only the Arch userspace is mounted. The step clears inherited environment
-variables and compares uv.lock with the Git commit before and after testing.
-
-The native job pins the Ubuntu 22.04 runner for nested unprivileged namespace
-support. Requalify the launcher on a successor image before the scheduled March
-2027 brownouts. GitHub will retire this runner on April 17, 2027.
-[GitHub runner retirement schedule](https://github.com/actions/runner-images/issues/14254).
-Bubblewrap is a CI fixture dependency. Restricted consumer environments
-still fail closed when they cannot create the probe's read-only view.
-The offline workflow step passed all 315 tests in the local Arch rehearsal
-(226.84 s for pytest). An independent CachyOS run with a disposable package
-database passed all 315 (185.88 s). Both runs passed lint and format checks
-and preserved the lockfile bytes. The first hosted execution occurs when the
-branch is published.
-
 Use signed reverts in reverse dependency order to roll back a cutover.
 Coordinate the updater and its safety correction together. Restoring the
 unprotected native probe would reintroduce database initialization during
@@ -1088,7 +1068,7 @@ and working directory, and resulting bytes, modes and links. The eighteenth
 verified the approved empty-apply change. All 21 task metadata and help
 comparisons passed across root, package and independent-consumer scopes.
 
-The [repository tests](../tests/packaging-python/test_repo_contract.py)
+The repository tests
 check status, output, native calls and filesystem effects directly in 17 cases,
 including batched archive queries. A separate test checks that applying an
 empty update fails without creating the repository or invoking native commands.
@@ -1257,14 +1237,14 @@ Keep `.mise/config.toml`, the thin file tasks, and `packages/mise.toml` for orch
 
 | Finding | Severity at audit | Resolution or next gate |
 | --- | --- | --- |
-| Syntax/lint failures could be missed in CI. Clean checkout exposed two ignored Windscribe install hooks required by the recipes. | High | Fixed pipeline failure propagation in [CI](../.github/workflows/tests.yml). Tracked both checksum-pinned hooks with exact exceptions in [packages/.gitignore](../packages/.gitignore). |
-| Chroot deletion and pacman sync refresh used privileged paths. Repository preview could provision state. | High | Confined destructive targets to validated paths, resolved effective DBPath, propagated failures, and kept previews read-only. See [chroot operations](../.mise/lib/chroot.py), [repository publication](../.mise/lib/repo/publication.py), and [safe-operations tests](../tests/packaging-python/test_portable_files.py). |
-| Selection and metadata scans could accept partial results, mishandle selection arguments, or discover invalid input after work began. | High | Reject incomplete scans and metadata, validate selections up front, preserve argument boundaries and saved selection files, and plan before privileged setup. See [request-file reader](../.mise/lib/pkg/request_file.py), [pkg/update](../.mise/tasks/pkg/update), and [file-scan tests](../tests/packaging-python/test_integration_selection.py). |
-| Forced imports and recipe/codec updates could lose originals on a failed replacement or interrupted rollback. | High | Stage and validate replacements first, recover originals or retain and report recovery copies, including both codec files when necessary. See [aur/import](../.mise/tasks/aur/import), [update worker](../.mise/lib/pkg/update.py), and [codec-sync tests](../tests/packaging-python/test_integration_codec.py). |
-| Publication, reconciliation, and pruning could operate on malformed or incomplete archive/index data. Symlink targets needed protection. | High | Validate complete plans before mutation, propagate scan/tool failures, refuse unsafe or inconsistent archive/index state, honor a symlinked repo root, and protect indexed archives/targets. See [published records](../.mise/lib/repo/records.py), [repo/prune](../.mise/tasks/repo/prune), and [repo maintenance tests](../tests/packaging-python/test_repo_policy.py). |
-| Installed version checks could write or report uncertainty as freshness, and upstream diagnostic output could leak. | High | Make checks read-only, validate state paths, redact untrusted source output, and fail strict checks on unknown results. See [check-installed](../.mise/tasks/check-installed) and [package metadata tests](../tests/packaging-python/test_installed_contract.py). |
-| Comparison errors could affect planning, and tests could pick up the host sync database. | High | Fail closed on malformed comparisons and isolate fixtures from host database state. See [planner](../.mise/lib/pkg/planner_core.py) and [build planning tests](../tests/packaging-python/test_planner_cli.py). |
-| Concurrent cooperating mutators could interleave reads and writes. | High | Use one mise lock for coupled state, including the full `repo:maintain` sequence. See [mise config](../.mise/config.toml) and [cross-invocation locking tests](../tests/packaging-python/test_repo_lock.py). |
+| Syntax/lint failures could be missed in CI. Clean checkout exposed two ignored Windscribe install hooks required by the recipes. | High | Fixed pipeline failure propagation in the former CI workflow. Tracked both checksum-pinned hooks with exact exceptions in [packages/.gitignore](../packages/.gitignore). |
+| Chroot deletion and pacman sync refresh used privileged paths. Repository preview could provision state. | High | Confined destructive targets to validated paths, resolved effective DBPath, propagated failures, and kept previews read-only. See [chroot operations](../.mise/lib/chroot.py), [repository publication](../.mise/lib/repo/publication.py), and safe-operations tests. |
+| Selection and metadata scans could accept partial results, mishandle selection arguments, or discover invalid input after work began. | High | Reject incomplete scans and metadata, validate selections up front, preserve argument boundaries and saved selection files, and plan before privileged setup. See [request-file reader](../.mise/lib/pkg/request_file.py), [pkg/update](../.mise/tasks/pkg/update), and file-scan tests. |
+| Forced imports and recipe/codec updates could lose originals on a failed replacement or interrupted rollback. | High | Stage and validate replacements first, recover originals or retain and report recovery copies, including both codec files when necessary. See [aur/import](../.mise/tasks/aur/import), [update worker](../.mise/lib/pkg/update.py), and codec-sync tests. |
+| Publication, reconciliation, and pruning could operate on malformed or incomplete archive/index data. Symlink targets needed protection. | High | Validate complete plans before mutation, propagate scan/tool failures, refuse unsafe or inconsistent archive/index state, honor a symlinked repo root, and protect indexed archives/targets. See [published records](../.mise/lib/repo/records.py), [repo/prune](../.mise/tasks/repo/prune), and repo maintenance tests. |
+| Installed version checks could write or report uncertainty as freshness, and upstream diagnostic output could leak. | High | Make checks read-only, validate state paths, redact untrusted source output, and fail strict checks on unknown results. See [check-installed](../.mise/tasks/check-installed) and package metadata tests. |
+| Comparison errors could affect planning, and tests could pick up the host sync database. | High | Fail closed on malformed comparisons and isolate fixtures from host database state. See [planner](../.mise/lib/pkg/planner_core.py) and build planning tests. |
+| Concurrent cooperating mutators could interleave reads and writes. | High | Use one mise lock for coupled state, including the full `repo:maintain` sequence. See [mise config](../.mise/config.toml) and cross-invocation locking tests. |
 | Repeated provider, archive, and selection transformations in Bash are hard to test independently. Repeated `pacman -Q/-Si/-Qi/-Sl/-Qp` and `vercmp` calls mix output parsing with policy. | Medium | Consolidate only confirmed equivalent call sites in Phase 1. Put structured reads and pure selection or planning behind small boundaries in later phases. Keep `.SRCINFO` for recipe metadata, not a hand parser for executable PKGBUILDs. |
 
 ## Migration phases and acceptance criteria
@@ -1285,11 +1265,10 @@ Keep `.mise/config.toml`, the thin file tasks, and `packages/mise.toml` for orch
 
 Do not replace repository-specific precedence with libalpm's defaults. The [planner](../.mise/lib/pkg/planner_core.py) distinguishes real recipe/output identities from `provides` aliases, honors compatible forced providers, and recomputes constraints against planned replacements. Preserve compatible dependency edges and deterministic order even when several providers are available. Keep range comparisons and native Arch semantics instead of treating package versions like SemVer.
 
-## Tests, review, and rollback
+## Review and rollback
 
-- Use uv and pytest to exercise toolkit behavior on disposable data. Run the full suite, including portable cases, in the isolated Arch job without `packages/`. Keep real recipe checks outside this suite.
 - Run Bash/Python parity tests on the same fixtures before replacing a task. Compare stdout/stderr, exact status, task flags and environment, ordering, and filesystem effects. Use isolated temporary repos and databases, mock privileged/destructive operations, inject failures, and confirm dry runs have no side effects. An approved read-only Arch/CachyOS validation must prove binding/interpreter/config compatibility; fixture CI alone cannot prove builds, artifact signatures, or production behavior.
-- Before merging, run `mise run test`, `mise run lint`, `mise run fmt --check`, `mise run lint:shell`, `mise tasks validate`, and `git diff --check` from the toolkit root. Run the applicable language and parity checks. Review the whole phase diff against connected code with Ponytail Review. Keep signed Conventional Commits atomic and independently reversible. Report validation and unresolved risks and stop for approval after every phase. No push, merge, history rewrite, or host mutation without authority.
+- Before merging, run `mise run lint`, `mise run fmt --check`, `mise tasks validate`, and `git diff --check` from the toolkit root. Run the applicable language and parity checks. Review the whole phase diff against connected code with Ponytail Review. Keep signed Conventional Commits atomic and independently reversible. Report validation and unresolved risks and stop for approval after every phase. No push, merge, history rewrite, or host mutation without authority.
 - Keep `main` as the safety baseline. For a cutover, keep the proven Bash implementation until parity is accepted, without a silent runtime fallback. Revert the affected phase commit(s) or restore the prior task entrypoint if a regression appears. A Git revert cannot recover external state. For failed file replacements, stop other writers, inspect the reported recovery paths, and restore a matching pair before retrying.
 
 ### Remaining limits

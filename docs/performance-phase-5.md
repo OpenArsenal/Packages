@@ -172,7 +172,7 @@ guarantees was validated.
 
 ## Fixture and replay
 
-Use the [Phase 0 harness](../tests/performance/baseline.py) and its
+Use the Phase 0 harness and its
 [isolated checkout setup](performance-baseline.md) at revision
 `07dd51460c9a87ba82a472cc6dcac531292309f9`. The comparison reused the
 fixture generator, monotonic timer, two warmups, application cache reset
