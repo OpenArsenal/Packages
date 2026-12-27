@@ -20,12 +20,11 @@ from pathlib import Path
 import pyalpm
 from toolz.curried import groupby
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from host import create_dir, refresh, required
-from records import NAME, read_packages
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pkg"))
-from catalog import recipe_facts
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pkg.catalog import recipe_facts
+from repo.host import create_dir, refresh, required
+from repo.records import NAME, read_packages
 
 
 def flag(name):

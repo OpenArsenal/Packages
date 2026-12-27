@@ -23,7 +23,7 @@ def validate(recipe):
 
 
 def build_recipe(recipe, directory, database):
-    with temporary(marker=True) as marker:
+    with temporary() as marker:
         validate(recipe)
         args = [
             "makechrootpkg",
@@ -39,7 +39,7 @@ def build_recipe(recipe, directory, database):
             args.extend(["-D", base])
         print(f"==> Building: {recipe}", file=sys.stderr)
         env = {**os.environ, "PKGDEST": str(directory), "LOGDEST": str(recipe / "logs")}
-        subprocess.run(["mkdir", "-p", env["LOGDEST"]], cwd=recipe, check=True)
+        (recipe / "logs").mkdir(exist_ok=True)
         status = subprocess.run(
             [*args, "--", "--cleanbuild"], cwd=recipe, env=env, check=False
         ).returncode

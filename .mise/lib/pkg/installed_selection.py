@@ -1,3 +1,4 @@
+#!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5B contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Select actual published outputs after checking their local provenance."""

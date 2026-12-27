@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 8 contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+["chroot:create"]
+description = "Provision the clean package-build chroot"
+lock = "{{ vars.packaging_state_lock }}"
+hide = true
+run = 'exec "$MISE_TASK_DIR/../lib/chroot.py" create'
+
+["chroot:update"]
+description = "Update the pristine package-build chroot"
+lock = "{{ vars.packaging_state_lock }}"
+depends = ["chroot:create"]
+run = 'exec "$MISE_TASK_DIR/../lib/chroot.py" update'
+
+["chroot:destroy"]
+description = "Destroy the clean package-build chroot"
+lock = "{{ vars.packaging_state_lock }}"
+hide = true
+confirm = { message = "Delete the configured build chroot?", default = "no" }
+run = 'exec "$MISE_TASK_DIR/../lib/chroot.py" destroy'

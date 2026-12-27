@@ -1,3 +1,4 @@
+#!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 6 contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Import shallow packaging clones as data, with recoverable directory replacement."""
@@ -156,3 +157,7 @@ def main() -> int:
         return 1
     except subprocess.CalledProcessError as exc:
         return exc.returncode if exc.returncode > 0 else 128 - exc.returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

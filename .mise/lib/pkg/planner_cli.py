@@ -14,25 +14,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pyalpm
-
-# -I excludes the script directory. Add only the trusted toolkit directory.
-LIB = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from native_trust import command, copy_trust
-from planner_core import (
-    Diagnostic,
-    Failure,
-    NeedHost,
-    Published,
-    Recipe,
-    candidate_index,
-    parse_recipe,
-    parse_spec,
-    plan,
-)
-
-sys.path.insert(0, str(LIB / "repo"))
-from records import read_packages
+from pkg.catalog import Recipe, candidate_index, parse_recipe, parse_spec
+from pkg.native_trust import command, copy_trust
+from pkg.planner_core import Diagnostic, Failure, NeedHost, Published, plan
+from repo.records import read_packages
 
 REPO_NAME = re.compile(r"[a-zA-Z0-9_@.+-]+")
 # pacman's --ask inverts the default affirmative answer for this libalpm question.

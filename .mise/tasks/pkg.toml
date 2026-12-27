@@ -1,0 +1,70 @@
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 8 contributors
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5B contributors
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 6 contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+["pkg:plan"]
+description = "Show the local package build order without building"
+lock = "{{ vars.packaging_state_lock }}"
+dir = "{{cwd}}"
+usage = '''
+flag "--force" help="Plan explicitly selected packages even if the same version is already published"
+arg "[package]" help="Package name or directory; omit to use PACKAGES_FILE"
+'''
+run = 'exec "$MISE_TASK_DIR/../lib/pkg/build_task.py" plan'
+
+["pkg:build"]
+description = "Build one package and its local dependencies"
+lock = "{{ vars.packaging_state_lock }}"
+dir = "{{cwd}}"
+usage = '''
+flag "--force" help="Rebuild the selected package even if the same version is already published"
+flag "--refresh-checksums" help="Recalculate all source checksums for the selected recipe before planning"
+arg "[package]" help="Package name or directory; defaults to the invocation directory"
+'''
+run = 'exec "$MISE_TASK_DIR/../lib/pkg/build_task.py" build'
+
+["pkg:build-selected"]
+description = "Build packages from PACKAGES_FILE and their local dependencies"
+lock = "{{ vars.packaging_state_lock }}"
+usage = 'flag "--force" help="Rebuild explicitly selected packages even if the same version is already published"'
+run = 'exec "$MISE_TASK_DIR/../lib/pkg/build_task.py" build-selected'
+
+["pkg:clean"]
+description = "Preview or remove package build logs"
+lock = "{{ vars.packaging_state_lock }}"
+alias = "clean"
+usage = 'flag "-f --force" help="Remove package build logs instead of only previewing"'
+run = 'exec "$MISE_TASK_DIR/../lib/pkg/clean.py"'
+
+["pkg:select-installed"]
+description = "Populate PACKAGES_FILE with packages installed from REPO_NAME"
+lock = "{{ vars.packaging_state_lock }}"
+usage = 'flag "-n --dry-run" help="Print the selected package list without writing PACKAGES_FILE"'
+run = 'exec "$MISE_TASK_DIR/../lib/pkg/installed_selection.py"'
+
+["pkg:update"]
+description = "Check or apply package updates with pkgctl"
+lock = "{{ vars.packaging_state_lock }}"
+alias = "update"
+usage = '''
+flag "-a --apply" help="Update release PKGBUILDs and report Git packages requiring a rebuild"
+flag "--no-update-checksums" help="Do not update checksums when applying"
+flag "-v --verbose" help="Show up-to-date packages too"
+flag "--json" help="Print version check results as JSON"
+flag "--list-outdated" help="Print only out-of-date package names"
+arg "[package]" var=#true help="Package names to check; defaults to PACKAGES_FILE, then all nvchecker-enabled packages"
+'''
+run = 'exec "$MISE_TASK_DIR/../lib/packaging_env.py" pkg:update'
+
+["aur:import"]
+description = "Import AUR or Arch Linux packaging into packages/"
+lock = "{{ vars.packaging_state_lock }}"
+usage = '''
+arg "<packages>" var=#true help="Package names or HTTPS packaging URLs"
+flag "--source <source>" default="auto" help="Packaging source" {
+  choices "auto" "aur" "archlinux"
+}
+flag "--force" help="Replace existing package directories after a successful import"
+'''
+run = 'exec "$MISE_TASK_DIR/../lib/aur/import_recipe.py"'

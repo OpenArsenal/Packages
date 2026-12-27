@@ -1,3 +1,4 @@
+#!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 2 contributors
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5A contributors
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5B contributors
@@ -29,6 +30,13 @@ SYSTEM_PYTHON = Path("/usr/bin/python")
 SYSTEM_ALPM = Path("/usr/lib/libalpm.so")
 UV_TOOL = "aqua:astral-sh/uv"
 LOADER_VARS = {"LD_LIBRARY_PATH", "LD_PRELOAD", "LD_AUDIT"}
+
+WORKERS = {
+    "pkg:update": "pkg/update.py",
+    "repo:clean": "repo/reconcile.py",
+    "repo:prune": "repo/prune.py",
+    "repo:update": "repo/publication.py",
+}
 
 HOST_TOOLS = (
     "arch-nspawn",
@@ -380,51 +388,22 @@ def doctor(root: Path) -> int:
 
 def dev_task(root: Path, operation: str, fd: int) -> int:
     readiness(root, fd, dev=True)
-    env = clean_env()
-    venv = root / ".venv"
     if operation not in ("fmt", "lint"):
         raise EnvironmentProblem(f"Unknown development task: {operation}")
-    flags = (
-        ["--check"]
-        if operation == "fmt" and os.environ.get("usage_check") == "true"
-        else []
-    )
     args = [
-        venv / "bin/ruff",
+        root / ".venv/bin/ruff",
         "format" if operation == "fmt" else "check",
         "--no-cache",
         "--config",
         "pyproject.toml",
-        *flags,
-        *sorted((root / ".mise/lib").rglob("*.py")),
-        *sorted(
-            path
-            for path in (root / ".mise/tasks").rglob("*")
-            if path.is_file() and path.suffix in ("", ".py")
-        ),
     ]
+    if operation == "fmt" and os.environ.get("usage_check") == "true":
+        args.append("--check")
+    args.extend(sorted((root / ".mise/lib").rglob("*.py")))
+    args.append(root / ".mise/tasks/check-installed")
     os.chdir(root)
     os.set_inheritable(fd, True)
-    os.execve(args[0], args, env)
-
-
-def installed_checker() -> int:
-    for name in ("pacman", "nvchecker", "timeout"):
-        if shutil.which(name) is None:
-            print(f"Missing tool: {name}", file=sys.stderr)
-            return 1
-    repository = (
-        os.environ.get("PKGBUILDS_ROOT") or os.environ.get("MISE_CONFIG_ROOT") or ROOT
-    )
-    source_name = os.environ.get("PACKAGES_DIR") or f"{repository}/packages"
-    source = Path(source_name)
-    if not source.is_dir() or not os.access(source, os.R_OK | os.X_OK):
-        print(
-            f"error: package source directory does not exist or is inaccessible: {source_name}",
-            file=sys.stderr,
-        )
-        return 1
-    return package_worker("pkg/installed_check.py", source.resolve())
+    os.execve(args[0], args, clean_env())
 
 
 def package_worker(script: str, *args: str | Path) -> int:
@@ -435,12 +414,7 @@ def package_worker(script: str, *args: str | Path) -> int:
             os.set_inheritable(fd, True)
             os.execve(
                 python,
-                [
-                    python,
-                    "-IB",
-                    ROOT / ".mise/lib" / script,
-                    *args,
-                ],
+                [python, "-IB", ROOT / ".mise/lib" / script, *args],
                 clean_env(),
             )
     except (EnvironmentProblem, OSError, ValueError) as error:
@@ -453,6 +427,8 @@ def main(operation: str) -> int:
         if operation == "binding":
             print(json.dumps(binding(ROOT)))
             return 0
+        if operation in WORKERS:
+            return package_worker(WORKERS[operation])
         if operation == "doctor":
             return doctor(ROOT)
         with lease(ROOT, exclusive=operation == "sync") as fd:

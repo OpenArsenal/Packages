@@ -3,31 +3,13 @@
 """Policy for the local build plan. No package manager or filesystem access."""
 
 import re
-import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path
 from typing import NoReturn
 
+from pkg.catalog import Recipe, Requirement
 from toolz.curried import groupby
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from catalog import Recipe, Requirement, candidate_index, parse_recipe, parse_spec
-
-# Existing planner clients import the shared recipe operations from this module.
-__all__ = [
-    "Diagnostic",
-    "Failure",
-    "NeedHost",
-    "Published",
-    "Recipe",
-    "Requirement",
-    "candidate_index",
-    "parse_recipe",
-    "parse_spec",
-    "plan",
-]
 
 type Comparator = Callable[[str, str], int]
 OUTPUT = re.compile(r"[a-zA-Z0-9_@+][a-zA-Z0-9._@+-]*")

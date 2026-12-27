@@ -1,4 +1,6 @@
+#!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 7 contributors
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5B contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Directory provisioning and host cache refresh, using isolated distro Python."""
 
@@ -15,6 +17,13 @@ def required(name):
     if not value:
         raise ValueError(f"{name} not set")
     return value
+
+
+def stanza() -> tuple[str, str, str]:
+    name = required("REPO_NAME")
+    directory = required("REPO_DIR")
+    policy = required("REPO_SIG_LEVEL")
+    return f"[{name}]", f"SigLevel = {policy}", f"Server = file://{directory}"
 
 
 def root_command(*args):
@@ -80,6 +89,9 @@ def refresh(repo):
 
 def main(operation):
     try:
+        if operation == "config":
+            print(*stanza(), sep="\n")
+            return 0
         if operation == "create":
             return create_dir(required("REPO_DIR"))
         if operation == "refresh-sync":
@@ -88,3 +100,7 @@ def main(operation):
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1]))

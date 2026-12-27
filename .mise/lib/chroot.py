@@ -1,3 +1,4 @@
+#!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 8 contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Provision, configure and remove a devtools build root."""
@@ -8,19 +9,20 @@ import subprocess
 import sys
 from contextlib import contextmanager
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
-LIB = Path(__file__).resolve().parent
-sys.path.insert(0, str(LIB / "repo"))
-from host import required, root_command
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from repo.host import required, root_command, stanza
 
 
 @contextmanager
-def temporary(*, marker=False):
-    path = Path(os.fsdecode(subprocess.check_output(["mktemp"])).rstrip("\n"))
-    try:
-        yield path
-    finally:
-        subprocess.run(["rm", "-f", *(["--"] if marker else []), path], check=True)
+def temporary():
+    with NamedTemporaryFile(
+        dir=os.environ.get("TMPDIR") or "/tmp", delete_on_close=False
+    ) as tmp:
+        tmp.close()
+        yield Path(tmp.name)
 
 
 def create(directory):
@@ -76,13 +78,10 @@ def create(directory):
 
 def enable_repo():
     directory = Path(required("CHROOT_DIR"))
-    name, repo, db, policy = (
-        required(k) for k in ("REPO_NAME", "REPO_DIR", "REPO_DB", "REPO_SIG_LEVEL")
-    )
+    header, *settings = map(os.fsencode, stanza())
     conf = directory / "root/etc/pacman.conf"
-    if not Path(db).exists() or not conf.is_file():
+    if not Path(required("REPO_DB")).exists() or not conf.is_file():
         return 0
-    header = os.fsencode(f"[{name}]")
     sections = []
     other = []
     active = False
@@ -100,20 +99,10 @@ def enable_repo():
                 sections[-1].append(line)
         else:
             other.append(line)
-    if len(sections) == 1 and sorted(sections[0]) == sorted(
-        map(os.fsencode, (f"SigLevel = {policy}", f"Server = file://{repo}"))
-    ):
+    if len(sections) == 1 and sorted(sections[0]) == sorted(settings):
         return 0
     with temporary() as tmp:
-        with tmp.open("wb") as stream:
-            for line in other:
-                stream.write(line + b"\n")
-            stream.write(b"\n")
-            stream.flush()
-            if subprocess.run(
-                [LIB.parent / "tasks/repo/config"], stdout=stream, check=False
-            ).returncode:
-                return 1
+        tmp.write_bytes(b"\n".join([*other, b"", header, *settings, b""]))
         return int(bool(root_command("install", "-m", "0644", tmp, conf)))
 
 
@@ -155,6 +144,8 @@ def main(operation):
             return destroy(raw)
         if operation == "create":
             return create(directory)
+        if operation != "update":
+            raise ValueError(f"unknown chroot operation: {operation}")
         root = directory / "root"
         if not (root / "etc/pacman.conf").is_file():
             raise ValueError(f"chroot is not provisioned: {root}")
@@ -162,3 +153,7 @@ def main(operation):
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1]))

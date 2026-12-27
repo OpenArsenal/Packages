@@ -9,10 +9,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from host import refresh, required
-from publication import flag, native_write, recipe_outputs
-from records import read_packages
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from repo.host import refresh, required
+from repo.publication import flag, native_write, recipe_outputs
+from repo.records import read_packages
 
 
 def desired_outputs(directory):

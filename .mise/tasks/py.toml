@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5A contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+["doctor"]
+description = "Check tools used by the package workflows"
+usage = 'flag "--python" help="Check the explicitly provisioned native Python environment"'
+run = 'exec "$MISE_TASK_DIR/../lib/packaging_env.py" doctor'
+
+["py:sync"]
+description = "Explicitly build a fresh toolkit Python environment from uv.lock"
+usage = '''
+flag "--dev" help="Include Ruff for linting and formatting"
+flag "--rebuild" help="Back up and replace the toolkit environment explicitly"
+'''
+run = 'exec "$MISE_TASK_DIR/../lib/packaging_env.py" sync'
+
+["py:fmt"]
+description = "Format the native Python toolkit"
+alias = "fmt"
+usage = 'flag "--check" help="Check formatting without writing files"'
+run = 'exec "$MISE_TASK_DIR/../lib/packaging_env.py" fmt'
+
+["py:lint"]
+description = "Lint the native Python toolkit"
+alias = "lint"
+run = 'exec "$MISE_TASK_DIR/../lib/packaging_env.py" lint'

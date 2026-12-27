@@ -20,14 +20,13 @@ from pathlib import Path
 import pyalpm
 from toolz import groupby
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from catalog import Recipe, Requirement, candidate_index, parse_spec, recipe_facts
-from native_probe import InspectionError, inspect_target
-from request_file import read_requested
-from staging import stage_recipe
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "repo"))
-from records import read_packages
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pkg.catalog import Recipe, Requirement, candidate_index, parse_spec, recipe_facts
+from pkg.native_probe import InspectionError, inspect_target
+from pkg.request_file import read_requested
+from pkg.staging import stage_recipe
+from repo.records import read_packages
 
 
 def commit_names(directory):

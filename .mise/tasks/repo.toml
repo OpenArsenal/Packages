@@ -1,0 +1,61 @@
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5B contributors
+# SPDX-FileCopyrightText: 2026 OpenArsenal Phase 7 contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+["repo:config"]
+description = "Print the pacman.conf stanza for this repository"
+run = 'exec "$MISE_TASK_DIR/../lib/repo/host.py" config'
+
+["repo:create"]
+description = "Ensure the published repository directory exists"
+lock = "{{ vars.packaging_state_lock }}"
+hide = true
+run = 'exec "$MISE_TASK_DIR/../lib/repo/host.py" create'
+
+["repo:update"]
+description = "Update the repository database"
+lock = "{{ vars.packaging_state_lock }}"
+usage = '''
+flag "--new" help="Only add packages not already present"
+flag "--prevent-downgrade" help="Skip if a newer version already exists"
+flag "--include-sigs" help="Include package signatures"
+flag "--refresh-sync" help="Refresh the host pacman sync database"
+flag "-d --dry-run" help="Print selected package archives without changing the database"
+arg "[package]" help="Package name, archive path, or glob"
+'''
+run = 'exec "$MISE_TASK_DIR/../lib/packaging_env.py" repo:update'
+
+["repo:clean"]
+description = "Remove database entries for packages no longer defined in packages/"
+lock = "{{ vars.packaging_state_lock }}"
+usage = '''
+flag "-d --dry-run" help="Print stale database package names without changing the database"
+flag "--refresh-sync" help="Refresh the host pacman sync database after changes"
+'''
+run = 'exec "$MISE_TASK_DIR/../lib/packaging_env.py" repo:clean'
+
+["repo:prune"]
+description = "Prune old versions and archives no longer indexed by the repository"
+lock = "{{ vars.packaging_state_lock }}"
+usage = '''
+flag "-q --quiet" help="Do not print removed orphan archive names"
+flag "-d --dry-run" help="Preview removals"
+flag "-k --keep <count>" help="Versions to keep per indexed package" default="2"
+flag "-a --min-atime <age>" help="Only remove old versions unused for this long" required=#false
+'''
+run = 'exec "$MISE_TASK_DIR/../lib/packaging_env.py" repo:prune'
+
+["repo:refresh-sync"]
+description = "Refresh the host pacman sync database for the published repository"
+lock = "{{ vars.packaging_state_lock }}"
+run = 'exec "$MISE_TASK_DIR/../lib/repo/host.py" refresh-sync'
+
+["repo:maintain"]
+description = "Update, reconcile, prune, and refresh the published repository"
+lock = "{{ vars.packaging_state_lock }}"
+run = [
+  "mise run repo:update",
+  "mise run repo:clean",
+  "mise run repo:prune",
+  "mise run repo:refresh-sync",
+]

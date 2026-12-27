@@ -11,11 +11,12 @@ from pathlib import Path
 
 from toolz import unique
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from host import required
-from prune_capture import entry, remove_archives, stamp
-from publication import flag, inspect_archives
-from records import FILENAME, read_packages
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from repo.host import required
+from repo.prune_capture import entry, remove_archives, stamp
+from repo.publication import flag, inspect_archives
+from repo.records import FILENAME, read_packages
 
 
 def index(packages):
