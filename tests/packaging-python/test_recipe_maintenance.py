@@ -165,7 +165,7 @@ OUTDATED = "  ! demo: upgrade from version 1 to 2\n"
     ],
 )
 def test_recipe_cli_contract(tmp_path, case, status, stderr):
-    from test_maintenance_contract import prepare
+    from maintenance_fixture import prepare
 
     args, env = prepare(tmp_path, "recipe", "release", ROOT)
     base = tmp_path / "packages"

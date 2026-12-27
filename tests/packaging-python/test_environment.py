@@ -220,7 +220,7 @@ def test_nonregular_readiness_stamp_is_not_read(toolkit):
 
 @pytest.mark.parametrize("outcome", ["success", "failure", "interrupt"])
 def test_build_lease_blocks_rebuild_until_worker_exits(toolkit, tmp_path, outcome):
-    from test_build_chroot_contract import prepare
+    from build_fixture import prepare
 
     env_dir = toolkit / ".venv"
     shutil.copytree(ROOT / ".venv", env_dir, symlinks=True)

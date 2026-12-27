@@ -8,7 +8,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".mise/lib/repo"))
 import reconcile
-from test_repo_records import ONE, archive
+from repo_fixture import ONE, archive
 
 
 @pytest.mark.parametrize(

@@ -1,15 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Temporary inputs for the portable command-line tests."""
 
-import json
 import subprocess
 import textwrap
-from pathlib import Path
 
 import pytest
+from native_fixture import ROOT, calls
 
-ROOT = Path(__file__).resolve().parents[2]
-NATIVE = ROOT / "tests/fixtures/phase6-maintenance/mock-native"
+NATIVE = ROOT / "tests/fixtures/native/maintenance"
 
 
 def stub_build_metadata(commands):
@@ -49,8 +47,7 @@ class WorkflowTest:
         path.chmod(0o755)
 
     def calls(self, command):
-        lines = (self.work / "calls").read_text().splitlines()
-        return [args for name, args, _ in map(json.loads, lines) if name == command]
+        return [args for name, _, *args in calls(self.work) if name == command]
 
     def invoke(self, *args, status=0, cwd=None, **env):
         result = subprocess.run(

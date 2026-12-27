@@ -10,7 +10,7 @@ command = Path(sys.argv[0]).name
 args = sys.argv[1:]
 root = Path(os.environ["FIXTURE"])
 with (root / "calls").open("a") as log:
-    print(json.dumps([command, args, os.getcwd()]), file=log)
+    print(json.dumps([command, os.getcwd(), *args]), file=log)
 case = os.environ["CASE"]
 ref = "ab" * 20
 if command == "curl":

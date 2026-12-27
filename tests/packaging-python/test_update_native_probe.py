@@ -221,7 +221,7 @@ def test_native_target_selection(tmp_path, target, expected):
 def test_inspection_error_stops_multi_recipe_apply(tmp_path):
     import json
 
-    from test_maintenance_contract import prepare
+    from maintenance_fixture import prepare
 
     args, env = prepare(tmp_path, "recipe", "defer", ROOT)
     (tmp_path / "database/local/ALPM_DB_VERSION").unlink()

@@ -4,15 +4,16 @@
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / ".mise/lib/repo"))
 import host
 import prune
 import publication
 import pytest
 import reconcile
-from test_repo_prune import KEEP, OLD, ORPHAN, mock_cache, prepare, report
-from test_repo_records import archive
+from repo_fixture import KEEP, OLD, ORPHAN, archive, mock_cache, prepare, report
 
 
 @pytest.fixture

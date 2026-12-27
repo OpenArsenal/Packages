@@ -2,17 +2,17 @@
 
 This plan proposes separate approval gates for the chroot and build switches. The reference branch starts at the merged Phase 7 commit `4e98ec1a2eb2929e75835432f40d1e93205afd9e`. Local main was clean and matched the fetched remote exactly. This checkpoint changes the tests, their CI inputs and the plan.
 
-## Checking the recorded contracts
+## Checking the build and chroot tasks
 
-The [original source](https://github.com/OpenArsenal/Packages/tree/4e98ec1a2eb2929e75835432f40d1e93205afd9e) and [qualification archive and manifest](https://github.com/OpenArsenal/Packages/tree/34258277e9a2c249e832bccb6e8817229346b938/tests/fixtures/phase8-build-chroot) remain in Git history with their original notices. The suite checks that every recorded case has a corresponding test scenario. Expected calls include batched archive queries and the current `findmnt` arguments for chroot removal.
+The [original source](https://github.com/OpenArsenal/Packages/tree/4e98ec1a2eb2929e75835432f40d1e93205afd9e) and [qualification archive and manifest](https://github.com/OpenArsenal/Packages/tree/34258277e9a2c249e832bccb6e8817229346b938/tests/fixtures/phase8-build-chroot) remain in Git history with their original notices. The tests cover 31 scenarios through real mise, including batched archive queries and the `findmnt` arguments for chroot removal.
 
-Run the [contract test](../tests/packaging-python/test_build_chroot_contract.py) as the ordinary maintenance user with the checkout's ready development environment. From the project root:
+Run `mise run test` in the toolkit checkout as the ordinary maintenance user after `mise run py:sync --dev`. To run only the build and chroot tests, use the provisioned interpreter.
 
 ```sh
 .venv/bin/python -IB -m pytest -q tests/packaging-python/test_build_chroot_contract.py
 ```
 
-The contract test runs the working tree through real mise in a separate consumer. It compares the results with the checked-in [observations](../tests/fixtures/phase8-build-chroot/observations.json) and [resolved task metadata](../tests/fixtures/phase8-build-chroot/task-contract.json). Records include invocation argv and cwd, separate output streams, status, ordered command argv and cwd, and resource changes with modes and content. A null change means deletion. The DB snapshot contains the individual desc records. Disposable paths and random mktemp suffixes are normalized. The interactive case captures the terminal transcript on stdout, including mise's default choice. A separate pipes-only case captures noninteractive stderr.
+The [tests](../tests/packaging-python/test_build_chroot_contract.py) check each task's flags, arguments, lock, dependencies, visibility and working directory. They assert the order of native commands, status, separate output streams and changes to files and permissions in a disposable consumer. Publication checks read the ordered database records. Destruction tests cover missing confirmation, the interactive default of “No”, confirmed removal and unsafe targets.
 
 The PATH allowlist uses fixture commands for privileged operations. The sudo double never escalates. The repo-add double writes an actual tar index consumed by the Phase 7 reader. The package archives and devtools operations are simulated. Host reads resolve a private DBPath. This qualifies orchestration and publication selection. Real signatures, package builds, mounting and privilege escalation need disposable native qualification before cutover.
 

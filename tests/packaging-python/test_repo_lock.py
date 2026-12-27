@@ -8,8 +8,8 @@ import subprocess
 import time
 
 import pytest
-from test_repo_contract import REFERENCE, ROOT
-from test_repo_records import archive
+from native_fixture import ROOT, calls, repo_commands
+from repo_fixture import archive
 from workflow_fixture import stub_build_metadata
 
 
@@ -74,17 +74,7 @@ def environment(tmp_path):
     commands = tmp_path / "bin"
     commands.mkdir()
     stub_build_metadata(commands)
-    for cmd in (
-        "pacman",
-        "repo-add",
-        "repo-remove",
-        "paccache",
-        "pacman-conf",
-        "sudo",
-        "install",
-        "id",
-    ):
-        (commands / cmd).symlink_to(REFERENCE / "mock-native")
+    repo_commands(commands)
     env = {
         key: value
         for key, value in os.environ.items()
@@ -117,10 +107,6 @@ def invoke(cwd, env, *args):
         check=False,
         timeout=60,
     )
-
-
-def calls(res):
-    return [json.loads(line) for line in (res / "calls").read_text().splitlines()]
 
 
 def test_independent_consumer_policy_and_preview(tmp_path):

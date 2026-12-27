@@ -1,27 +1,15 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 7 contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-import io
 import os
 import sys
-import tarfile
 from pathlib import Path
 
 import pytest
+from repo_fixture import ONE, archive
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".mise/lib/repo"))
 from records import Package, read_packages
-
-
-def archive(path, members, mode="w"):
-    with tarfile.open(path, mode) as stream:
-        for name, data in members:
-            member = tarfile.TarInfo(name)
-            member.size = len(data)
-            stream.addfile(member, io.BytesIO(data))
-
-
-ONE = b"%NAME%\none\n\n%VERSION%\n1\n\n%PROVIDES%\nplain\nvirtual=2\n"
 
 
 @pytest.mark.parametrize("mode", ["w", "w:bz2", "w:xz", "w:gz", "w:zst"])

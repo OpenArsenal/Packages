@@ -818,10 +818,10 @@ boundaries and qualify each workflow before removing its Bash implementation.
 ## Phase 6 qualification
 
 The [maintenance suite](../tests/packaging-python/test_maintenance_contract.py)
-checks 15 cases recorded at [`70bfa5bf`](https://github.com/OpenArsenal/Packages/tree/70bfa5bf22e5138706f02c75569024b40b61d7a1).
-The [fixture](../tests/fixtures/phase6-maintenance/) supplies controlled native
-commands and expected streams, statuses, arguments, working directories, file
-contents, modes and symbolic links. Fault tests also exercise returns after
+checks 15 scenarios first qualified at [`70bfa5bf`](https://github.com/OpenArsenal/Packages/tree/70bfa5bf22e5138706f02c75569024b40b61d7a1).
+The [maintenance mock](../tests/fixtures/native/maintenance) simulates upstream and
+Arch commands. Pytest checks output streams, status, arguments, working directories,
+file contents, modes and symbolic links directly. Fault tests also exercise returns after
 actual renames and a competing importer.
 
 | Workflow | Production path and native boundary | Qualified behavior |
@@ -1089,7 +1089,7 @@ verified the approved empty-apply change. All 21 task metadata and help
 comparisons passed across root, package and independent-consumer scopes.
 
 The [repository tests](../tests/packaging-python/test_repo_contract.py)
-compare 17 cases with the [expected results](../tests/fixtures/phase7-repo/observations.json),
+check status, output, native calls and filesystem effects directly in 17 cases,
 including batched archive queries. A separate test checks that applying an
 empty update fails without creating the repository or invoking native commands.
 Git history preserves the [original workers and qualification metadata](https://github.com/OpenArsenal/Packages/tree/c5c2ae33da78744077bb6d3c5f0ca5e4dafcec0b/tests/fixtures/phase7-repo).
@@ -1184,7 +1184,7 @@ entering the toolkit environment. The worker consumes the completed planner
 tuple directly, calls Phase 7's fresh-output publisher once per recipe, and
 refreshes the host after all planned recipes have published. Native mise still
 holds the consumer's packaging lock across nested setup, build and refresh.
-[Reference observations, caller inventory and rollback](phase8-build-chroot.md)
+[Build tests, caller inventory and rollback](phase8-build-chroot.md)
 
 The approved shared environment lease now spans the native build. In the
 paused-build regression a competing rebuild reports busy and preserves the

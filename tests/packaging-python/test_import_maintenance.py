@@ -118,7 +118,7 @@ def test_sources_do_not_evaluate_shell_words():
 def test_multiple_imports_preserve_partial_progress(tmp_path):
     import json
 
-    from test_maintenance_contract import prepare
+    from maintenance_fixture import prepare
 
     task, env = prepare(tmp_path, "aur", "import", ROOT)
     (tmp_path / "packages/existing").mkdir()
@@ -132,7 +132,7 @@ def test_multiple_imports_preserve_partial_progress(tmp_path):
     assert not (tmp_path / "packages/last").exists()
     assert not (tmp_path / "executed").exists()
     [clone] = (tmp_path / "calls").read_text().splitlines()
-    assert json.loads(clone)[1][-2] == "https://aur.archlinux.org/first.git"
+    assert json.loads(clone)[-2] == "https://aur.archlinux.org/first.git"
 
 
 def test_os_error_starting_install_restores_original(tmp_path, monkeypatch):

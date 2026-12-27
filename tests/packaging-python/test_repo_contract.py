@@ -1,56 +1,41 @@
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 7 contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Check current repository operations against recorded behavioral contracts."""
+"""Exercise repository tasks against disposable archives and sync data."""
 
-import hashlib
-import io
-import json
 import os
-import stat
-import subprocess
-import tarfile
-from pathlib import Path
 
 import pytest
+from native_fixture import (
+    ROOT,
+    calls,
+    install_repo,
+    invoke,
+    repo_commands,
+    sync_files,
+    tree,
+)
+from repo_fixture import archive
 
-ROOT = Path(__file__).resolve().parents[2]
-REFERENCE = ROOT / "tests/fixtures/phase7-repo"
-CASES = {
-    "create": ("existing", "missing"),
-    "refresh-sync": ("sync", "sync-failure"),
-    "update": ("preview", "apply", "publish-failure", "named", "glob"),
-    "clean": ("preview", "apply", "split", "invalid-recipe"),
-    "prune": ("preview", "apply", "quiet", "links"),
-}
 
-
-def observe(task, case, root):
-    root.mkdir(exist_ok=True)
-    commands = root / "bin"
+@pytest.fixture
+def repository(tmp_path):
+    commands = tmp_path / "bin"
     commands.mkdir()
-    for name in (
-        "id",
-        "sudo",
-        "install",
-        "pacman",
-        "pacman-conf",
-        "repo-add",
-        "repo-remove",
-        "paccache",
-    ):
-        (commands / name).symlink_to(REFERENCE / "mock-native")
+    repo_commands(commands)
+    return tmp_path
+
+
+def run(root, task, case):
+    commands = root / "bin"
     repo = root / "repo"
     db = repo / "custom.db"
-    archive = "kept-1-1-any.pkg.tar.gz"
+    kept = repo / "kept-1-1-any.pkg.tar.gz"
     if case not in ("missing", "empty-apply"):
         repo.mkdir()
-        with tarfile.open(db, "w") as stream:
-            data = f"%NAME%\nkept\n\n%VERSION%\n1-1\n\n%FILENAME%\n{archive}\n".encode()
-            entry = tarfile.TarInfo("kept/desc")
-            entry.size = len(data)
-            stream.addfile(entry, io.BytesIO(data))
+        data = f"%NAME%\nkept\n\n%VERSION%\n1-1\n\n%FILENAME%\n{kept.name}\n".encode()
+        archive(db, [("kept/desc", data)])
         for name in (
-            archive,
+            kept.name,
             "other-1-1-any.pkg.tar.gz",
             "other-1-1-any.pkg.tar.gz.sig",
         ):
@@ -59,8 +44,8 @@ def observe(task, case, root):
             (repo / "kept-2-1-any.pkg.tar.gz").touch()
             (repo / "kept-extra-1-1-any.pkg.tar.gz").touch()
         elif case == "links":
-            (repo / archive).rename(repo / "backing.pkg.tar.gz")
-            (repo / archive).symlink_to("middle.pkg.tar.gz")
+            kept.rename(repo / "backing.pkg.tar.gz")
+            kept.symlink_to("middle.pkg.tar.gz")
             (repo / "middle.pkg.tar.gz").symlink_to("backing.pkg.tar.gz")
     sync = root / "host/sync"
     sync.mkdir(parents=True)
@@ -93,53 +78,157 @@ def observe(task, case, root):
         usage_include_sigs="true",
         usage_prevent_downgrade="true",
     )
-    result = subprocess.run(
-        [ROOT / ".mise/tasks/repo" / task],
-        cwd=root,
-        env=env,
-        capture_output=True,
-        check=False,
-    )
+    expected = state(root)
+    result = invoke([ROOT / ".mise/tasks/repo" / task], root, env)
+    return result, calls(root), expected
 
-    def norm(value):
-        return value.replace(str(root), "<fixture>")
 
-    calls = root / "calls"
-    files = {}
-    for path in [repo, *repo.glob("*"), *sync.iterdir()]:
-        if path.exists() or path.is_symlink():
-            mode = path.lstat().st_mode
-            content = (
-                os.readlink(path)
-                if path.is_symlink()
-                else hashlib.sha256(path.read_bytes()).hexdigest()
-                if path.is_file()
-                else ""
-            )
-            files[str(path.relative_to(root))] = [stat.S_IMODE(mode), content]
-    return {
-        "out": norm(os.fsdecode(result.stdout)),
-        "err": norm(os.fsdecode(result.stderr)),
-        "status": result.returncode,
-        "calls": [
-            json.loads(norm(line))
-            for line in (calls.read_text().splitlines() if calls.exists() else [])
-        ],
-        "files": files,
-    }
+def state(root):
+    return tree(root / "repo", root / "host/sync", root / "recipes")
+
+
+@pytest.mark.parametrize("case", ["existing", "missing"])
+def test_create(repository, case):
+    repo = repository / "repo"
+    result, log, expected = run(repository, "create", case)
+    assert result.returncode == 0 and not result.stderr
+    if case == "missing":
+        assert result.stdout == f"Creating repository directory: {repo}\n"
+        assert log == install_repo(repository, repo)
+        expected[repo] = (0o775, None)
+    else:
+        assert not result.stdout and not log
+    assert state(repository) == expected
+
+
+@pytest.mark.parametrize("case", ["sync", "sync-failure"])
+def test_refresh_only_removes_target_sync_files(repository, case):
+    result, log, expected = run(repository, "refresh-sync", case)
+    files = sync_files(repository / "host/sync", "custom")
+    cwd = str(repository)
+    assert log == [
+        ["pacman-conf", cwd, "DBPath"],
+        ["sudo", cwd, "rm", "-f", "--", *map(str, files)],
+        ["sudo", cwd, "pacman", "-Sy", "--noconfirm"],
+        ["pacman", cwd, "-Sy", "--noconfirm"],
+    ]
+    assert not result.stdout
+    if case == "sync-failure":
+        assert result.returncode == 1
+        assert (
+            result.stderr
+            == "error: failed to refresh pacman sync database for: custom\n"
+        )
+    else:
+        assert result.returncode == 0 and not result.stderr
+    for path in files:
+        del expected[path]
+    assert state(repository) == expected
 
 
 @pytest.mark.parametrize(
-    "task,case",
-    [(t, c) for t in CASES for c in CASES[t]],
+    "case", ["preview", "apply", "publish-failure", "named", "glob"]
 )
-def test_public_repo(task, case, tmp_path):
-    expected = json.loads((REFERENCE / "observations.json").read_text())
-    assert observe(task, case, tmp_path) == expected[f"{task}/{case}"]
+def test_update_checks_candidates_and_publishes_newest(repository, case):
+    result, log, expected = run(repository, "update", case)
+    repo = repository / "repo"
+    kept = str(repo / "kept-1-1-any.pkg.tar.gz")
+    other = str(repo / "other-1-1-any.pkg.tar.gz")
+    latest = str(repo / "kept-2-1-any.pkg.tar.gz")
+    extra = str(repo / "kept-extra-1-1-any.pkg.tar.gz")
+    selected = [kept, other]
+    candidates = selected
+    if case in ("named", "glob"):
+        candidates = [kept, latest, extra]
+        selected = [latest] if case == "named" else [latest, extra]
+    query, *publish = log
+    assert query == [
+        "pacman",
+        str(repo if case == "named" else repository),
+        "-Qp",
+        "--",
+        *candidates,
+    ]
+    assert result.returncode == (42 if case == "publish-failure" else 0)
+    assert not result.stderr
+    if case == "preview":
+        assert result.stdout == f"{kept}\n{other}\n"
+        assert not publish
+    else:
+        assert not result.stdout
+        assert publish == [
+            ["repo-add", str(repository), "--help"],
+            [
+                "repo-add",
+                str(repository),
+                "--wait-for-lock",
+                "--new",
+                "--prevent-downgrade",
+                "--include-sigs",
+                str(repo / "custom.db"),
+                *selected,
+            ],
+        ]
+    assert state(repository) == expected
 
 
-def test_empty_apply_leaves_repository_absent(tmp_path):
-    actual = observe("update", "empty-apply", tmp_path)
-    assert actual["status"] == 1
-    assert "repo" not in actual["files"]
-    assert not actual["calls"]
+def test_empty_apply_leaves_repository_absent(repository):
+    result, log, expected = run(repository, "update", "empty-apply")
+    assert result.returncode == 1
+    assert not log and not (repository / "repo").exists()
+    assert state(repository) == expected
+
+
+@pytest.mark.parametrize("case", ["preview", "apply", "split", "invalid-recipe"])
+def test_clean_obeys_recipe_outputs(repository, case):
+    result, log, expected = run(repository, "clean", case)
+    assert result.returncode == (1 if case == "invalid-recipe" else 0)
+    assert result.stderr == (
+        f"error: missing or unreadable package outputs: {repository}/recipes/renamed\n"
+        if case == "invalid-recipe"
+        else ""
+    )
+    assert (
+        result.stdout
+        == {
+            "preview": "kept\n",
+            "apply": "Removing stale repository entries:\n  kept\n",
+            "split": "Repository database already matches packages/.\n",
+            "invalid-recipe": "",
+        }[case]
+    )
+    if case == "apply":
+        assert log == [
+            ["repo-remove", str(repository), "--help"],
+            [
+                "repo-remove",
+                str(repository),
+                "--wait-for-lock",
+                str(repository / "repo/custom.db"),
+                "kept",
+            ],
+        ]
+    else:
+        assert not log
+    assert state(repository) == expected
+
+
+@pytest.mark.parametrize("case", ["preview", "apply", "quiet", "links"])
+def test_prune_preserves_indexed_archives_and_link_targets(repository, case):
+    result, log, expected = run(repository, "prune", case)
+    repo = repository / "repo"
+    orphan = repo / "other-1-1-any.pkg.tar.gz"
+    signature = orphan.with_name(orphan.name + ".sig")
+    assert result.returncode == 0 and not result.stderr
+    assert log == [
+        ["paccache", str(repository), "-d", "-v", "-c", str(repo), "-k", "2"],
+        ["pacman", str(repository), "-Qp", "--", str(orphan)],
+    ]
+    if case == "preview":
+        assert result.stdout == f"{orphan}\n{signature}\n"
+    else:
+        assert result.stdout == (
+            "" if case == "quiet" else f"Removing unindexed archive: {orphan}\n"
+        )
+        del expected[orphan], expected[signature]
+    assert state(repository) == expected
