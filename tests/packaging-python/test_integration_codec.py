@@ -1,38 +1,34 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Exercise both public codec wrappers and the two-file publication boundary."""
+"""Exercise the toolkit codec worker and two-file publication with a synthetic recipe."""
 
 import io
 import os
 import runpy
-import shutil
 import sys
 from contextlib import redirect_stderr
 from unittest.mock import patch
 
+import pytest
 from workflow_fixture import NATIVE, ROOT, WorkflowTest
 
 REF = "ab" * 20
-LATEST = "8.1.2_156.0.8078.99_8.3"
+LATEST = "8.1.2_156.0.8078.99"
 CURRENT = "8.1.1_156.0.8078.91"
 
 
-class CodecTests(WorkflowTest):
-    def prepare(self, name="vivaldi-ffmpeg"):
-        (self.work / ".mise").symlink_to(ROOT / ".mise")
+class TestCodec(WorkflowTest):
+    def prepare(self):
+        # The worker selects the composite version format by directory name.
+        name = "chromium-ffmpeg"
         directory = self.packages / name
         directory.mkdir()
-        self.wrapper = directory / "update-ffmpeg-ref.sh"
         self.build = directory / "PKGBUILD"
         self.info = directory / ".SRCINFO"
-        for filename in (self.wrapper.name, ".nvchecker.toml"):
-            shutil.copyfile(ROOT / "packages" / name / filename, directory / filename)
+        (directory / ".nvchecker.toml").write_text(f"[{name}]\n")
         version = "${_ffmpeg_pkgver}_${_chromium_version}"
-        if name == "vivaldi-ffmpeg":
-            version += "_${_vivaldi_major_version}"
         self.build.write_text(
             f"pkgname={name}\n"
             "_ffmpeg_pkgver=8.1.1\n_chromium_version=156.0.8078.91\n"
-            "_vivaldi_major_version=8.0\n"
             f"pkgver={version}\n"
             "pkgrel=3\n"
             "# Chromium 156.0.8078.91 third_party/ffmpeg submodule commit.\n"
@@ -40,7 +36,7 @@ class CodecTests(WorkflowTest):
             'source=("sigs.base64::https://example.invalid/${_chromium_ffmpeg_ref}")\n'
             "sha256sums=('old')\n"
         )
-        self.env.update(CASE="ok", TARGET=LATEST, SERIES="8.3")
+        self.env.update(CASE="ok", TARGET=LATEST)
         for tool in ("vercmp", "git", "curl"):
             (self.bin / tool).symlink_to(NATIVE)
         self.stub(
@@ -57,13 +53,8 @@ class CodecTests(WorkflowTest):
             if os.environ["CASE"] == "query":
                 sys.exit(42)
             name = Path.cwd().name
-            versions = {name: os.environ["TARGET"]}
-            if name == "vivaldi-ffmpeg":
-                versions[name + ":vivaldi"] = "8.3"
-                versions[name + ":codec-series"] = os.environ["SERIES"]
-            for key, version in versions.items():
-                assert key in config
-                print(json.dumps({"event": "updated", "name": key, "version": version}))
+            assert name in config
+            print(json.dumps({"event": "updated", "name": name, "version": os.environ["TARGET"]}))
             """,
         )
         self.stub(
@@ -103,22 +94,28 @@ pkgname = $pkgname"
         return self.build.read_bytes(), self.info.read_bytes()
 
     def latest(self, **options):
-        return self.invoke("bash", self.wrapper, "--latest", **options)
+        return self.invoke(
+            "/usr/bin/python3",
+            "-IB",
+            ROOT / ".mise/lib/pkg/codec.py",
+            self.build.parent,
+            "--latest",
+            **options,
+        )
 
-    def test_vivaldi_latest(self):
+    def test_latest_updates_pair(self):
         self.prepare()
         self.latest()
         lines = self.build.read_text().splitlines()
-        self.assertIn("_ffmpeg_pkgver=8.1.2", lines)
-        self.assertIn("_chromium_version=156.0.8078.99", lines)
-        self.assertIn("_vivaldi_major_version=8.3", lines)
-        self.assertIn(f"_chromium_ffmpeg_ref={REF}", lines)
+        assert "_ffmpeg_pkgver=8.1.2" in lines
+        assert "_chromium_version=156.0.8078.99" in lines
+        assert f"_chromium_ffmpeg_ref={REF}" in lines
         (curl,) = self.calls("curl")
-        self.assertTrue(curl[-1].endswith("/156.0.8078.99/DEPS?format=TEXT"))
-        self.assertIn(f"pkgver = {LATEST}", self.info.read_text())
-        self.assertIn("sha256sums = refreshed", self.info.read_text())
+        assert curl[-1].endswith("/156.0.8078.99/DEPS?format=TEXT")
+        assert f"pkgver = {LATEST}" in self.info.read_text()
+        assert "sha256sums = refreshed" in self.info.read_text()
 
-    def test_failed_updates_preserve_both_files(self):
+    def test_failed_updates_preserve_both_files(self, subtests):
         self.prepare()
         original = self.pair()
         for case, error in (
@@ -127,50 +124,38 @@ pkgname = $pkgname"
             ("metadata", "exit status 44"),
             ("wrong", "generated .SRCINFO does not match"),
         ):
-            with self.subTest(case=case):
+            with subtests.test(case=case):
                 result = self.latest(status=1, CASE=case)
-                self.assertIn(error, result.stderr)
-                self.assertEqual(self.pair(), original)
+                assert error in result.stderr
+                assert self.pair() == original
         self.stub("curl", 'print("503", end="")')
         result = self.latest(status=1)
-        self.assertIn("could not fetch Chromium DEPS", result.stderr)
-        self.assertEqual(self.pair(), original)
+        assert "could not fetch Chromium DEPS" in result.stderr
+        assert self.pair() == original
 
-    def test_reject_unreviewed_version_changes(self):
+    def test_reject_unreviewed_version_changes(self, subtests):
         self.prepare()
         original = self.pair()
         for version, error in (
-            ("8.1.2_155.0.8000.1_8.3", "refusing to downgrade"),
-            ("9.0_156.0.8078.99_8.3", "FFmpeg major changed"),
-            ("8.2.0_156.0.8078.99_8.3", "FFmpeg maintenance series changed"),
+            ("8.1.2_155.0.8000.1", "refusing to downgrade"),
+            ("9.0_156.0.8078.99", "FFmpeg major changed"),
+            ("8.2.0_156.0.8078.99", "FFmpeg maintenance series changed"),
         ):
-            with self.subTest(version=version):
+            with subtests.test(version=version):
                 result = self.latest(status=1, TARGET=version)
-                self.assertIn(error, result.stderr)
-                self.assertEqual(self.pair(), original)
+                assert error in result.stderr
+                assert self.pair() == original
 
     def test_repair_pin_once(self):
-        self.prepare("chromium-ffmpeg")
-        self.latest(TARGET=CURRENT)
-        self.assertIn("pkgrel=4", self.build.read_text().splitlines())
-        self.assertIn("pkgrel = 4", self.info.read_text())
-        repaired = self.pair()
-        self.assertIn("already synchronized", self.latest(TARGET=CURRENT).stdout)
-        self.assertEqual(self.pair(), repaired)
-
-    def test_vivaldi_series_must_match(self):
         self.prepare()
-        target = CURRENT + "_8.3"
-        original = self.pair()
-        result = self.latest(status=1, TARGET=target, SERIES="8.2")
-        self.assertIn("are not synchronized", result.stderr)
-        self.assertEqual(self.pair(), original)
-        self.latest(TARGET=target)
-        self.assertIn("_vivaldi_major_version=8.3", self.build.read_text().splitlines())
-        self.assertIn("pkgrel=1", self.build.read_text().splitlines())
-        self.assertIn(f"pkgver = {target}", self.info.read_text())
+        self.latest(TARGET=CURRENT)
+        assert "pkgrel=4" in self.build.read_text().splitlines()
+        assert "pkgrel = 4" in self.info.read_text()
+        repaired = self.pair()
+        assert "already synchronized" in self.latest(TARGET=CURRENT).stdout
+        assert self.pair() == repaired
 
-    def test_second_rename_failure_and_interruption(self):
+    def test_second_rename_failure_and_interruption(self, subtests):
         with patch.object(sys, "path", sys.path.copy()):
             codec = runpy.run_path(str(ROOT / ".mise/lib/pkg/codec.py"))
         candidate = self.work / "candidate"
@@ -182,7 +167,7 @@ pkgname = $pkgname"
             ("restore-fails", ValueError),
             ("interrupt", KeyboardInterrupt),
         ):
-            with self.subTest(case=case):
+            with subtests.test(case=case):
                 directory = self.work / case
                 directory.mkdir()
                 self.build = directory / "PKGBUILD"
@@ -203,17 +188,17 @@ pkgname = $pkgname"
                 with (
                     patch.object(os, "replace", inject),
                     redirect_stderr(io.StringIO()) as log,
-                    self.assertRaises(error) as exc,
+                    pytest.raises(error) as exc,
                 ):
                     codec["install_pair"](directory, candidate, "new info", original)
                 if case == "rollback":
-                    self.assertEqual(self.pair(), tuple(original))
-                    self.assertEqual(list(directory.glob(".*.codec-*")), [])
+                    assert self.pair() == tuple(original)
+                    assert list(directory.glob(".*.codec-*")) == []
                     continue
                 expected = b"new info" if case == "interrupt" else original[1]
-                self.assertEqual(self.pair(), (b"new build", expected))
-                report = log.getvalue() if case == "interrupt" else str(exc.exception)
+                assert self.pair() == (b"new build", expected)
+                report = log.getvalue() if case == "interrupt" else str(exc.value)
                 for name, data in zip(("PKGBUILD", ".SRCINFO"), original, strict=True):
                     (backup,) = directory.glob(f".{name}.codec-*")
-                    self.assertEqual(backup.read_bytes(), data)
-                    self.assertIn(str(backup), report)
+                    assert backup.read_bytes() == data
+                    assert str(backup) in report

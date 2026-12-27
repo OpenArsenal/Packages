@@ -5,6 +5,7 @@
 import io
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -36,7 +37,10 @@ def desc(name, url="https://example.invalid", *, local=False):
 
 def recipe(path, name, dependencies=()):
     path.mkdir()
-    (path / "PKGBUILD").write_text(f"pkgname={name}\npkgver=1\npkgrel=1\narch=(any)\n")
+    (path / "PKGBUILD").write_text(
+        f"pkgname={name}\npkgver=1\npkgrel=1\narch=(any)\n"
+        f"depends=({shlex.join(dependencies)})\n"
+    )
     (path / ".SRCINFO").write_text(
         f"pkgbase = {name}\n\tpkgver = 1\n\tpkgrel = 1\n\tarch = any\n"
         + "".join(f"\tdepends = {dep}\n" for dep in dependencies)
@@ -101,8 +105,11 @@ def make_consumer(root, name, toolkit, lock="phase9-shared", resource=None):
     )
     recipe(sources / "lib source", "satellite-lib")
     recipe(sources / "installed source", "published-app")
-    for dest in ("ollama-cuda12", "second"):
-        shutil.copytree(toolkit / "packages/ollama-cuda12", sources / dest)
+    for dest in ("fixture-client", "second"):
+        recipe(sources / dest, dest, ("fixture-runtime=1",))
+        (sources / dest / ".nvchecker.toml").write_text(
+            f'[{dest}]\nsource = "github"\nrepo = "example/demo"\n'
+        )
     (checkout / "requested.txt").write_bytes(b"# from the consumer\r\napp source\r\n")
     subprocess.run(["/usr/bin/git", "init", "-q", checkout], check=True)
     subprocess.run(
@@ -312,12 +319,12 @@ def main(root, pin):
     assert saved.read_bytes() == b"installed source\n"
     before = snapshot(primary / "recipe sources", resource / "host")
     assert (
-        "Deferred ollama-cuda12: exact dependency unavailable: ollama=0.40.20"
+        "Deferred fixture-client: exact dependency unavailable: fixture-runtime=2"
         in run(
             primary,
             "pkg:update",
             "--apply",
-            "ollama-cuda12",
+            "fixture-client",
         ).stderr
     )
     assert snapshot(primary / "recipe sources", resource / "host") == before
@@ -327,7 +334,9 @@ def main(root, pin):
     marker.unlink()
     before = snapshot(primary / "recipe sources", resource / "host")
     inspected = len(calls.read_text().splitlines())
-    failure = run(primary, "pkg:update", "--apply", "ollama-cuda12", "second", status=1)
+    failure = run(
+        primary, "pkg:update", "--apply", "fixture-client", "second", status=1
+    )
     assert "ALPM_DB_VERSION" in failure.stderr and "Deferred" not in failure.stderr
     assert [
         json.loads(line)[0] for line in calls.read_text().splitlines()[inspected:]

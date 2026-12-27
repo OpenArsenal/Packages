@@ -6,11 +6,11 @@ import io
 import os
 import subprocess
 import sys
-import tempfile
-import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
+
+import pytest
 
 LIB = Path(__file__).resolve().parents[2] / ".mise/lib"
 sys.path.insert(0, str(LIB))
@@ -22,38 +22,37 @@ import installed_selection
 from request_file import read_requested
 
 
-class FileTaskTests(unittest.TestCase):
-    def setUp(self):
-        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+class TestFileTask:
+    @pytest.fixture(autouse=True)
+    def workspace(self, tmp_path):
+        self.root = tmp_path
 
-    def test_requested_file(self):
+    def test_requested_file(self, subtests):
         selection = self.root / "saved selection"
         selection.write_bytes(b"  # comment\r\n  demo  # selected\r\n\nother\n")
-        self.assertEqual(read_requested(str(selection)), ["demo", "other"])
+        assert read_requested(str(selection)) == ["demo", "other"]
         with (
             patch.object(Path, "read_bytes", side_effect=OSError("read failed")),
-            self.assertRaisesRegex(ValueError, "unable to read package selection"),
+            pytest.raises(ValueError, match="unable to read package selection"),
         ):
             read_requested(str(selection))
         selection.write_bytes(b"")
-        self.assertEqual(read_requested(str(selection)), [])
+        assert read_requested(str(selection)) == []
         selection.unlink()
-        self.assertEqual(read_requested(str(selection)), [])
+        assert read_requested(str(selection)) == []
         dangling = self.root / "dangling"
         dangling.symlink_to(selection)
         for invalid in (self.root, dangling, self.root / "missing-parent/.packages"):
             with (
-                self.subTest(invalid=invalid),
-                self.assertRaisesRegex(ValueError, "invalid package selection file"),
+                subtests.test(invalid=invalid),
+                pytest.raises(ValueError, match="invalid package selection file"),
             ):
                 read_requested(str(invalid))
 
     def test_writer_rejects_directory(self):
-        with self.assertRaisesRegex(
-            ValueError, "invalid package selection destination"
-        ):
+        with pytest.raises(ValueError, match="invalid package selection destination"):
             installed_selection.write_selected(str(self.root), ["demo"])
-        self.assertEqual(list(self.root.iterdir()), [])
+        assert list(self.root.iterdir()) == []
 
     def test_partial_recipe_metadata_preserves_selection(self):
         recipes = self.root / "source tree"
@@ -82,17 +81,17 @@ class FileTaskTests(unittest.TestCase):
             patch.object(installed_selection, "qualifying") as qualify,
             redirect_stdout(io.StringIO()) as stdout,
         ):
-            self.assertEqual(installed_selection.main(), 1)
+            assert installed_selection.main() == 1
             generate.assert_called_once_with(["makepkg", "--printsrcinfo"], cwd=demo)
             qualify.assert_not_called()
-            self.assertEqual(stdout.getvalue(), "")
-        self.assertEqual(saved.read_bytes(), b"# original\n")
-        self.assertEqual(saved.stat().st_mode & 0o777, 0o640)
-        self.assertEqual(list(self.root.glob("saved selection.*")), [])
+            assert stdout.getvalue() == ""
+        assert saved.read_bytes() == b"# original\n"
+        assert saved.stat().st_mode & 0o777 == 0o640
+        assert list(self.root.glob("saved selection.*")) == []
         with patch.object(subprocess, "check_output", return_value=b"pkgname = demo\n"):
-            self.assertEqual(
-                installed_selection.candidates(recipes),
-                (["demo"], {b"demo": ["demo"]}),
+            assert installed_selection.candidates(recipes) == (
+                ["demo"],
+                {b"demo": ["demo"]},
             )
 
     def test_ambiguous_outputs_use_actual_providers(self):
@@ -107,20 +106,17 @@ class FileTaskTests(unittest.TestCase):
             (directory / "PKGBUILD").touch()
             (directory / ".SRCINFO").write_text(f"pkgname = {output}\n")
         directories, index = installed_selection.candidates(recipes)
-        self.assertEqual(
-            installed_selection.resolve(directories, index, [b"shared"]),
-            (
-                [],
-                [
-                    "warning: ambiguous installed package 'shared'; skipping source selection"
-                ],
-            ),
+        assert installed_selection.resolve(directories, index, [b"shared"]) == (
+            [],
+            [
+                "warning: ambiguous installed package 'shared'; skipping source selection"
+            ],
         )
         (recipes / "shared/.SRCINFO").write_text("pkgname = shared\n")
         directories, index = installed_selection.candidates(recipes)
-        self.assertEqual(
-            installed_selection.resolve(directories, index, [b"shared"]),
-            (["shared"], []),
+        assert installed_selection.resolve(directories, index, [b"shared"]) == (
+            ["shared"],
+            [],
         )
 
     def test_clean_refuses_partial_scan(self):
@@ -142,34 +138,34 @@ class FileTaskTests(unittest.TestCase):
             redirect_stdout(io.StringIO()) as stdout,
             redirect_stderr(io.StringIO()) as stderr,
         ):
-            self.assertEqual(clean.clean(str(self.root), True), 1)
-        self.assertEqual(stdout.getvalue(), "")
-        self.assertIn("unable to enumerate package build logs", stderr.getvalue())
-        self.assertTrue(all(path.is_dir() for path in logs))
+            assert clean.clean(str(self.root), True) == 1
+        assert stdout.getvalue() == ""
+        assert "unable to enumerate package build logs" in stderr.getvalue()
+        assert all(path.is_dir() for path in logs)
         with redirect_stdout(io.StringIO()) as preview:
-            self.assertEqual(clean.clean(str(self.root), False), 0)
-        self.assertCountEqual(
-            preview.getvalue().splitlines(),
+            assert clean.clean(str(self.root), False) == 0
+        assert sorted(preview.getvalue().splitlines()) == sorted(
             [
                 *map(str, logs),
                 "Preview only. Re-run with --force to remove these log directories.",
-            ],
+            ]
         )
-        self.assertTrue(all(path.is_dir() for path in logs))
+        assert all(path.is_dir() for path in logs)
         with redirect_stdout(io.StringIO()) as applied:
-            self.assertEqual(clean.clean(str(self.root), True), 0)
-        self.assertCountEqual(applied.getvalue().splitlines(), list(map(str, logs)))
-        self.assertFalse(any(path.exists() for path in logs))
+            assert clean.clean(str(self.root), True) == 0
+        assert sorted(applied.getvalue().splitlines()) == sorted(map(str, logs))
+        assert not any(path.exists() for path in logs)
 
 
-class ChrootTests(unittest.TestCase):
-    def setUp(self):
-        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+class TestChroot:
+    @pytest.fixture(autouse=True)
+    def workspace(self, tmp_path):
+        root = tmp_path.resolve()
         self.base = root / "base"
         self.directory = self.base / "build root"
         self.repo = root / "served repo"
         self.db = self.repo / "local.db"
-        self.enterContext(
+        with (
             patch.dict(
                 os.environ,
                 CHROOT_BASE=str(self.base),
@@ -179,11 +175,13 @@ class ChrootTests(unittest.TestCase):
                 REPO_DB=str(self.db),
                 REPO_SIG_LEVEL="Required TrustedOnly",
                 TMPDIR=str(root),
-            )
-        )
-        self.privileged = self.enterContext(patch.object(chroot, "root_command"))
+            ),
+            patch.object(chroot, "root_command") as privileged,
+        ):
+            self.privileged = privileged
+            yield
 
-    def test_destroy_requires_a_direct_child_and_disjoint_repository(self):
+    def test_destroy_requires_a_direct_child_and_disjoint_repository(self, subtests):
         self.directory.mkdir(parents=True)
         (self.base / "escape").symlink_to(self.base.parent)
         (self.base / "alias").symlink_to(self.directory)
@@ -199,8 +197,8 @@ class ChrootTests(unittest.TestCase):
                 self.directory / "nested",
             ):
                 with (
-                    self.subTest(path=path),
-                    self.assertRaisesRegex(ValueError, "refusing"),
+                    subtests.test(path=path),
+                    pytest.raises(ValueError, match="refusing"),
                 ):
                     chroot.destroy(str(path))
             for key, path in (
@@ -211,16 +209,16 @@ class ChrootTests(unittest.TestCase):
                 ("REPO_DB", self.directory / "published.db"),
             ):
                 with (
-                    self.subTest(key=key, path=path),
+                    subtests.test(key=key, path=path),
                     patch.dict(os.environ, {key: str(path)}),
-                    self.assertRaisesRegex(ValueError, "refusing|overlaps"),
+                    pytest.raises(ValueError, match="refusing|overlaps"),
                 ):
                     chroot.destroy(str(self.directory))
             inspect.assert_not_called()
         self.privileged.assert_not_called()
-        self.assertTrue(self.directory.is_dir())
+        assert self.directory.is_dir()
 
-    def test_destroy_checks_mounts_before_requesting_removal(self):
+    def test_destroy_checks_mounts_before_requesting_removal(self, subtests):
         self.directory.mkdir(parents=True)
         target = os.fsencode(self.directory).replace(b" ", rb"\x20")
         args = ["findmnt", "--raw", "--noheadings", "--output", "TARGET"]
@@ -233,8 +231,8 @@ class ChrootTests(unittest.TestCase):
             ):
                 inspect.return_value = subprocess.CompletedProcess(args, status, output)
                 with (
-                    self.subTest(output=output),
-                    self.assertRaisesRegex(ValueError, "mount"),
+                    subtests.test(output=output),
+                    pytest.raises(ValueError, match="mount"),
                 ):
                     chroot.destroy(str(self.directory))
             self.privileged.assert_not_called()
@@ -242,13 +240,13 @@ class ChrootTests(unittest.TestCase):
                 args, 0, b"/\n" + target + b"-other/mount\n"
             )
             self.privileged.return_value = 0
-            self.assertEqual(chroot.destroy(str(self.directory)), 0)
+            assert chroot.destroy(str(self.directory)) == 0
             inspect.assert_called_with(args, stdout=subprocess.PIPE, check=False)
         self.privileged.assert_called_once_with(
             "rm", "-rf", "--one-file-system", "--", self.directory
         )
 
-    def test_create_requires_usable_mount_options(self):
+    def test_create_requires_usable_mount_options(self, subtests):
         args = [
             "findmnt",
             "--noheadings",
@@ -260,14 +258,14 @@ class ChrootTests(unittest.TestCase):
         for status, output in ((47, b"rw\n"), (0, b""), (0, b"rw,nosuid,nodev\n")):
             result = subprocess.CompletedProcess(args, status, output)
             with (
-                self.subTest(output=output),
+                subtests.test(output=output),
                 patch.object(subprocess, "run", return_value=result) as inspect,
-                self.assertRaisesRegex(ValueError, "mount"),
+                pytest.raises(ValueError, match="mount"),
             ):
                 chroot.create(self.directory)
             inspect.assert_called_once_with(args, stdout=subprocess.PIPE, check=False)
         self.privileged.assert_not_called()
-        self.assertFalse(self.base.exists())
+        assert not self.base.exists()
 
     def test_repair_stale_repo_stanzas(self):
         conf = self.directory / "root/etc/pacman.conf"
@@ -281,7 +279,7 @@ class ChrootTests(unittest.TestCase):
         expected = options + core + "\n" + local
 
         def install(cmd, mode, perms, source, dest):
-            self.assertEqual((cmd, mode, perms, dest), ("install", "-m", "0644", conf))
+            assert (cmd, mode, perms, dest) == ("install", "-m", "0644", conf)
             dest.write_bytes(source.read_bytes())
             return 0
 
@@ -293,7 +291,7 @@ class ChrootTests(unittest.TestCase):
         ):
             conf.write_text(original)
             self.privileged.reset_mock()
-            self.assertEqual(chroot.enable_repo(), 0)
-            self.assertEqual(conf.read_text(), expected)
-            self.assertEqual(chroot.enable_repo(), 0)
+            assert chroot.enable_repo() == 0
+            assert conf.read_text() == expected
+            assert chroot.enable_repo() == 0
             self.privileged.assert_called_once()

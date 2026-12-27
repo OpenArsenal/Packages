@@ -3,6 +3,7 @@
 
 from pathlib import Path
 
+import pytest
 from workflow_fixture import ROOT, WorkflowTest
 
 TASK = ROOT / ".mise/tasks/pkg/select-installed"
@@ -10,9 +11,9 @@ MOCK = Path(__file__).with_name("installed-mock-command")
 ORIGINAL = b"existing-package\n# keep this comment\n"
 
 
-class SelectionTests(WorkflowTest):
-    def setUp(self):
-        super().setUp()
+class TestSelection(WorkflowTest):
+    @pytest.fixture(autouse=True)
+    def inputs(self, workspace):
         self.saved.write_bytes(ORIGINAL)
         self.saved.chmod(0o640)
         (self.bin / "pacman-conf").symlink_to(MOCK)
@@ -54,11 +55,11 @@ class SelectionTests(WorkflowTest):
         )
 
     def assert_preserved(self):
-        self.assertEqual(self.saved.read_bytes(), ORIGINAL)
-        self.assertEqual(self.saved.stat().st_mode & 0o777, 0o640)
-        self.assertEqual(list(self.work.glob("saved selection.*")), [])
+        assert self.saved.read_bytes() == ORIGINAL
+        assert self.saved.stat().st_mode & 0o777 == 0o640
+        assert list(self.work.glob("saved selection.*")) == []
 
-    def test_failed_queries_preserve_selection(self):
+    def test_failed_queries_preserve_selection(self, subtests):
         local = "Name : demo\nVersion : 1-1\n"
         remote = "Repository : fixture\n" + local
         for query, reply, status, warning in (
@@ -75,7 +76,7 @@ class SelectionTests(WorkflowTest):
             ("-Si", remote + "Packager : partial\n", 48, ""),
         ):
             for preview in ("false", "true"):
-                with self.subTest(query=query, reply=reply, preview=preview):
+                with subtests.test(query=query, reply=reply, preview=preview):
                     result = self.invoke(
                         TASK,
                         status=1,
@@ -85,28 +86,28 @@ class SelectionTests(WorkflowTest):
                         STATUS=str(status),
                         WARNING=warning,
                     )
-                    self.assertEqual(result.stdout, "")
+                    assert result.stdout == ""
                     if query == "-Q":
-                        self.assertIn("unable to list installed", result.stderr)
+                        assert "unable to list installed" in result.stderr
                     elif query == "-Sl":
-                        self.assertIn("repository", result.stderr)
+                        assert "repository" in result.stderr
                     else:
-                        self.assertIn("package metadata", result.stderr)
-                        self.assertIn("demo", result.stderr)
+                        assert "package metadata" in result.stderr
+                        assert "demo" in result.stderr
                     self.assert_preserved()
 
-    def test_invalid_source_directory(self):
+    def test_invalid_source_directory(self, subtests):
         file = self.work / "file"
         file.touch()
         for path in (self.work / "missing", file):
-            with self.subTest(path=path):
+            with subtests.test(path=path):
                 result = self.invoke(TASK, status=1, PACKAGES_DIR=str(path))
-                self.assertIn(str(path), result.stderr)
+                assert str(path) in result.stderr
                 self.assert_preserved()
 
     def preview(self, expected):
         result = self.invoke(TASK, usage_dry_run="true")
-        self.assertEqual((result.stdout, result.stderr), (expected + "\n", ""))
+        assert (result.stdout, result.stderr) == (expected + "\n", "")
         self.assert_preserved()
 
     def test_absent_and_matching_sync_entries(self):
@@ -116,7 +117,7 @@ class SelectionTests(WorkflowTest):
         sync.write_text("fixture demo 1-1 [installed]\n")
         self.preview("demo")
         self.invoke(TASK)
-        self.assertEqual(self.saved.read_bytes(), b"demo\n")
+        assert self.saved.read_bytes() == b"demo\n"
 
     def test_overlapping_providers_under_spaced_root(self):
         self.recipe("alternate", "exclusive", "shared")
@@ -127,5 +128,5 @@ class SelectionTests(WorkflowTest):
         self.preview("shared")
         self.installed("exclusive", "shared")
         result = self.invoke(TASK)
-        self.assertEqual(result.stdout, f"Wrote 1 package(s) to {self.saved}\n")
-        self.assertEqual(self.saved.read_bytes(), b"alternate\n")
+        assert result.stdout == f"Wrote 1 package(s) to {self.saved}\n"
+        assert self.saved.read_bytes() == b"alternate\n"

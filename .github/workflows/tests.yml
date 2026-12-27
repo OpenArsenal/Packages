@@ -9,56 +9,9 @@ permissions:
   contents: read
 
 jobs:
-  tests:
-    name: Shared workflow tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install pinned test tools with mise
-        uses: jdx/mise-action@v5
-        with:
-          install_args: bats shellcheck
-      - name: Check Bash helper and task syntax
-        run: |
-          set -o pipefail
-          bash -n tests/check-srcinfo.sh
-          bash -n tests/bats/test_helper/common.bash
-          bash tests/toolkit-shell-files.sh | xargs -0 -r -n1 bash -n
-      - name: Check the stdlib Python entrypoints and libraries
-        run: |
-          python3 -IB -c '
-          import ast
-          import sys
-          from pathlib import Path
-          for name in sys.argv[1:]:
-              ast.parse(Path(name).read_bytes(), filename=name, feature_version=(3, 11))
-          ' .mise/lib/packaging_env.py .mise/tasks/doctor .mise/tasks/py/* \
-            .mise/tasks/chroot/* .mise/lib/chroot.py .mise/lib/pkg/{build_task,request_file}.py \
-            .mise/tasks/check-installed .mise/tasks/pkg/{build,build-selected,plan,clean,select-installed} .mise/tasks/repo/{config,create,refresh-sync,clean,update,prune} \
-            .mise/lib/pkg/{clean,installed_selection,codec,staging}.py .mise/lib/repo/{config,host}.py \
-            .mise/tasks/aur/import .mise/lib/aur/import_recipe.py
-      - name: Lint Bash helpers and mise tasks with ShellCheck
-        run: mise run lint:shell
-      - name: Run portable Python tests and verify Bats helpers
-        run: |
-          mise run -j 2 test:unit ::: test:integration
-
-  package-tests:
-    name: Package contracts and regressions
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install pinned test tools with mise
-        uses: jdx/mise-action@v5
-        with:
-          install_args: bats
-      - name: Run contracts and regressions
-        run: |
-          mise run -j 2 test:contracts ::: test:regressions
-
   native-python:
-    name: Native Python on Arch
-    # Pin the hosted VM used for nested unprivileged user namespaces.
+    name: Arch toolkit tests
+    # The hosted VM launches the isolated Arch userspace. All checks run inside Arch.
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     env:
@@ -67,6 +20,9 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0, Node 24
         with:
           persist-credentials: false
+          sparse-checkout: |
+            .mise
+            tests
       - name: Prepare the namespace launcher
         run: |
           if ! command -v bwrap >/dev/null; then
@@ -86,17 +42,12 @@ jobs:
             useradd --uid "$1" --create-home toolkit
             install -d -o toolkit -g toolkit /work
           ' -- "$(id -u)"
-          git archive HEAD .mise pyproject.toml uv.lock tests/packaging-python \
-            tests/check-local-source-checksums.py tests/check-srcinfo.sh \
-            tests/fixtures/planner-contract.json \
-            tests/fixtures/phase6-maintenance/{mock-native,observations.json} \
-            tests/fixtures/phase7-repo/{mock-native,observations.json} \
-            tests/fixtures/phase8-build-chroot/{mock-native,observations.json,task-contract.json} \
-            packages/{chromium-ffmpeg,vivaldi-ffmpeg}/{update-ffmpeg-ref.sh,.nvchecker.toml} |
+          git archive HEAD .mise pyproject.toml uv.lock tests |
             docker exec -i -u toolkit "$container" tar -x -C /work
           docker exec -u toolkit -w /work "$container" bash -euc '
+            test ! -e packages
             mise trust .mise/config.toml
-            mise install aqua:astral-sh/uv
+            mise install aqua:astral-sh/uv shellcheck
             mise run py:sync --dev
           '
           docker stop "$container"
@@ -118,9 +69,10 @@ jobs:
             /usr/bin/bash -euc '
               id -u | grep -Exq "[1-9][0-9]*"
               grep -Eq "^CapEff:[[:space:]]+0+$" /proc/self/status
+              test ! -e packages
               mise run doctor --python
-              mise run py:lint
-              mise run py:fmt --check
-              mise run -j 2 --timings py:test --shard contracts ::: py:test --shard remaining
+              mise run lint:shell ::: lint ::: fmt --check
+              mise run -j 2 --timings test --shard contracts ::: test --shard remaining
+              test ! -e packages
             '
           git show HEAD:uv.lock | cmp - "$root/work/uv.lock"

@@ -68,11 +68,6 @@ def prepare(root, workflow, case, toolkit):
         if case == "symlink":
             recipe.rename(directory / "original")
             recipe.symlink_to("original")
-        wrapper = directory / "update-ffmpeg-ref.sh"
-        wrapper.write_bytes(
-            (toolkit / "packages/chromium-ffmpeg/update-ffmpeg-ref.sh").read_bytes()
-        )
-        (root / ".mise").symlink_to(toolkit / ".mise")
         if case == "noop":
             recipe.write_text(
                 CODEC.replace("1.2.3.1", "1.2.3.2")
@@ -86,7 +81,13 @@ def prepare(root, workflow, case, toolkit):
                 + "\npkgname = chromium-ffmpeg\n"
             )
         args = ["--latest"] if case in {"latest", "noop"} else ["1.2.3.2", str(recipe)]
-        return ["bash", str(wrapper), *args], env
+        return [
+            "/usr/bin/python3",
+            "-IB",
+            toolkit / ".mise/lib/pkg/codec.py",
+            directory,
+            *args,
+        ], env
     if workflow == "aur":
         if case == "forced":
             (packages / "demo").mkdir()
@@ -169,8 +170,6 @@ def observe(root, workflow, case):
 
     tree = {}
     for entry in sorted((root / "packages").rglob("*")):
-        if entry.name == "update-ffmpeg-ref.sh":
-            continue
         mode = entry.lstat().st_mode
         data = (
             os.readlink(entry)

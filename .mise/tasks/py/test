@@ -1,7 +1,8 @@
 #!/usr/bin/env -S -u LD_LIBRARY_PATH -u LD_PRELOAD -u LD_AUDIT /usr/bin/python3 -IB
 # SPDX-FileCopyrightText: 2026 OpenArsenal Phase 5A contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-# MISE description="Test the native binding against isolated package data"
+# MISE alias="test"
+# MISE description="Run the complete toolkit pytest suite on Arch"
 # USAGE flag "--shard <shard>" help="Run one of the two disjoint CI test shards" default="all" {
 # USAGE   choices "all" "contracts" "remaining"
 # USAGE }

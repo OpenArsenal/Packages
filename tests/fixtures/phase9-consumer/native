@@ -56,11 +56,21 @@ if name == "paccache":
 if name == "pkgctl":
     assert args[:2] == ["version", "upgrade"]
     recipe = Path(args[-1]) / "PKGBUILD"
-    recipe.write_text(recipe.read_text().replace("0.40.19", "0.40.20"))
+    recipe.write_text(
+        recipe.read_text()
+        .replace("pkgver=1", "pkgver=2")
+        .replace("fixture-runtime=1", "fixture-runtime=2")
+    )
     sys.exit(0)
 if name == "makepkg":
-    assert args == ["--printsrcinfo"] and cwd.name == "ollama-cuda12"
-    assert "pkgver=0.40.20" in (cwd / "PKGBUILD").read_text()
-    print((cwd / ".SRCINFO").read_text().replace("0.40.19", "0.40.20"), end="")
+    assert args == ["--printsrcinfo"] and cwd.name == "fixture-client"
+    assert "pkgver=2" in (cwd / "PKGBUILD").read_text()
+    print(
+        (cwd / ".SRCINFO")
+        .read_text()
+        .replace("pkgver = 1", "pkgver = 2")
+        .replace("fixture-runtime=1", "fixture-runtime=2"),
+        end="",
+    )
     sys.exit(0)
 sys.exit(f"unexpected boundary: {name}")

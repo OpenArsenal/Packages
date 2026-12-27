@@ -3,18 +3,19 @@
 
 import json
 import subprocess
-import tempfile
 import textwrap
-import unittest
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 NATIVE = ROOT / "tests/fixtures/phase6-maintenance/mock-native"
 
 
-class WorkflowTest(unittest.TestCase):
-    def setUp(self):
-        self.work = Path(self.enterContext(tempfile.TemporaryDirectory()))
+class WorkflowTest:
+    @pytest.fixture(autouse=True)
+    def workspace(self, tmp_path):
+        self.work = tmp_path
         self.bin = self.work / "bin"
         self.bin.mkdir()
         self.packages = self.work / "source tree"
@@ -52,5 +53,5 @@ class WorkflowTest(unittest.TestCase):
             check=False,
             timeout=30,
         )
-        self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+        assert result.returncode == status, result.stdout + result.stderr
         return result

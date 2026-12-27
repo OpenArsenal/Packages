@@ -7,9 +7,11 @@ node_modules
 packages/*/logs/
 repomix-instruction.md
 
-# Mise-managed, locally fetched Bats helper libraries
+# Ignore tool caches left by earlier installations
 .mise/vendor/
-tests/contracts/__pycache__/
+__pycache__/
+.pytest_cache/
+.hypothesis/
 
 # Toolkit Python environment, backups, and legacy setup guard
 /.venv/

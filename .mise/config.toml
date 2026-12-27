@@ -6,7 +6,6 @@ min_version = "2026.11.14"
 packaging_state_lock = "openarsenal-packaging-state"
 
 [tools]
-bats = "1.14.0"
 shellcheck = "0.11.0"
 "aqua:astral-sh/uv" = "0.13.10"
 
@@ -17,7 +16,6 @@ run_auto_install = false
 _.file = ".env"
 
 PKGBUILDS_ROOT = "{{ config_root }}"
-BATS_LIB_PATH = "{{ config_root }}/.mise/vendor/bats"
 PACKAGES_DIR = "{{ get_env(name='PACKAGES_DIR', default=env.PKGBUILDS_ROOT ~ '/packages') }}"
 PACKAGES_FILE = "{{ get_env(name='PACKAGES_FILE', default=env.PKGBUILDS_ROOT ~ '/.packages') }}"
 
@@ -37,45 +35,21 @@ CHROOT_PACMAN_CONF = "{{ get_env(name='CHROOT_PACMAN_CONF', default='') }}"
 PACKAGER = "{{ get_env(name='PACKAGER', default='OpenArsenal Contributors <arch-packaging-team(at)openarsenal(dot)com>') }}"
 SOURCE_DATE_EPOCH = "{{ exec(command='git log -1 --format=%ct 2>/dev/null || date -u +%s') | trim }}"
 
-[tasks."test:install-libs"]
-description = "Install pinned Bats helper libraries into the ignored mise vendor directory"
-run = "bash .mise/lib/install-bats-libs.sh"
-
-[tasks."lint:shell"]
-description = "Run ShellCheck on packaging Bash helpers and mise task scripts (opt-in)"
-shell = "bash -o pipefail -c"
-run = "bash tests/toolkit-shell-files.sh | xargs -0 -r shellcheck -s bash -S warning"
-
 [tasks.default]
 description = "List available tasks"
 run = "mise tasks"
 
-[tasks.test]
-description = "Run all tests"
-depends = ["test:unit", "test:integration", "test:contracts", "test:regressions"]
+[tasks."lint:shell"]
+description = "Lint the disposable Arch qualification script"
+run = "shellcheck -s bash -S warning tests/fixtures/phase9-consumer/qualify-build.sh"
 
-[tasks."test:unit"]
-description = "Run portable Python toolkit tests"
-run = [
-  "python3 -IB -m unittest discover -s tests/packaging-python -p test_entrypoints.py",
-  "python3 -IB -m unittest discover -s tests/packaging-python -p test_portable_files.py",
-]
-
-[tasks."test:integration"]
-description = "Run portable Python workflow tests and check the Bats helpers"
-depends = ["test:install-libs"]
-run = [
-  "python3 -IB -m unittest discover -s tests/packaging-python -p 'test_integration_*.py'",
-  "bats tests/bats/mise-libraries.bats",
-]
-
-[tasks."test:contracts"]
-description = "Validate every package recipe and execute reusable capability contracts"
-run = [
-  "python3 -m unittest discover -s tests/contracts -p 'test_*.py'",
-  "python3 tests/contracts/check.py all",
-]
-
-[tasks."test:regressions"]
-description = "Run package-specific Bats regressions once, including shared variant suites"
-run = "bats tests/packages"
+[tasks."test:portable"]
+description = "Run toolkit entrypoint and workflow tests without Arch libraries"
+# Use the resolved dev group directly. Rechecking the lock needs libalpm on Arch.
+run = """
+env -u PYTEST_ADDOPTS -u PYTEST_PLUGINS PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+  uv run --isolated --frozen --only-group dev python -IB -m pytest -p no:cacheprovider \
+  tests/packaging-python/test_entrypoints.py \
+  tests/packaging-python/test_portable_files.py \
+  tests/packaging-python/test_integration_*.py
+"""
